@@ -78,6 +78,8 @@ extern NSString * const kVLCPreferencesVersion;
 + (void)relaunchApplication;
 
 @property (readonly) BOOL isTerminating;
+/// Started by opening files (Finder, the Dock icon) rather than on its own.
+@property (readonly) BOOL launchedToOpenFiles;
 
 @property (readonly) VLCAudioEffectsWindowController *audioEffectsPanel;
 @property (readonly) VLCBookmarksWindowController *bookmarks;

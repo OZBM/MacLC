@@ -39,8 +39,20 @@
 
     if (screen != nil) {
         if (@available(macOS 10.15, *)) {
-            if ([screen respondsToSelector:@selector(localizedName)] && screen.localizedName.length > 0) {
-                localizedName = screen.localizedName;
+            /* A display keeps its name; asking for it costs an IOKit lookup. */
+            static NSMutableDictionary<NSNumber *, NSString *> *names;
+            NSNumber * const displayID = screen.deviceDescription[@"NSScreenNumber"];
+            NSString *name = displayID ? names[displayID] : nil;
+            if (name == nil && [screen respondsToSelector:@selector(localizedName)]) {
+                name = screen.localizedName;
+                if (displayID != nil && name.length > 0) {
+                    if (names == nil)
+                        names = [NSMutableDictionary dictionary];
+                    names[displayID] = name;
+                }
+            }
+            if (name.length > 0) {
+                localizedName = name;
             }
             if ([screen respondsToSelector:@selector(maximumPotentialExtendedDynamicRangeColorComponentValue)]) {
                 potentialHeadroom = screen.maximumPotentialExtendedDynamicRangeColorComponentValue;
@@ -56,14 +68,22 @@
         }
     }
 
-    BOOL onBattery = NO;
-    CFTypeRef powerInfo = IOPSCopyPowerSourcesInfo();
-    if (powerInfo != NULL) {
-        CFStringRef powerSourceType = IOPSGetProvidingPowerSourceType(powerInfo);
-        if (powerSourceType != NULL) {
-            onBattery = (CFStringCompare(powerSourceType, CFSTR(kIOPMBatteryPowerKey), 0) == kCFCompareEqualTo);
+    /* An IPC to powerd: asked again at most every two seconds (the HDR
+     * controller refreshes on every player event). Main thread only. */
+    static BOOL onBattery = NO;
+    static CFAbsoluteTime powerCheckedAt = 0.0;
+    const CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (now - powerCheckedAt >= 2.0) {
+        powerCheckedAt = now;
+        onBattery = NO;
+        CFTypeRef powerInfo = IOPSCopyPowerSourcesInfo();
+        if (powerInfo != NULL) {
+            CFStringRef powerSourceType = IOPSGetProvidingPowerSourceType(powerInfo);
+            if (powerSourceType != NULL) {
+                onBattery = (CFStringCompare(powerSourceType, CFSTR(kIOPMBatteryPowerKey), 0) == kCFCompareEqualTo);
+            }
+            CFRelease(powerInfo);
         }
-        CFRelease(powerInfo);
     }
 
     BOOL lowPowerMode = NO;

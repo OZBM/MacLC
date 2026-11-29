@@ -62,6 +62,9 @@
 #import "menus/MacLCGlassMenuPopover.h"
 #import "menus/VLCMainMenu.h"
 #import "windows/video/MacLCStatsOverlay.h"
+#import <objc/runtime.h>
+
+static char kBadgeStyleKey;
 #include "../../../../video_output/apple/maclc_upscale_vars.h"
 
 @interface VLCMainVideoViewControlsBar ()
@@ -586,6 +589,14 @@
 {
     /* On reads at a glance: the accent fill and white text of a switched-on
      * control. Off is an outline; unavailable is a faint outline. */
+    /* Playback metrics call this every second: a new title relays out the
+     * whole bar, so only a real change restyles. */
+    NSString * const style = [NSString stringWithFormat:@"%@|%d|%d|%@", title, filled, dimmed,
+                              button.effectiveAppearance.name];
+    if ([objc_getAssociatedObject(button, &kBadgeStyleKey) isEqualToString:style])
+        return;
+    objc_setAssociatedObject(button, &kBadgeStyleKey, style, OBJC_ASSOCIATION_COPY_NONATOMIC);
+
     NSColor * const textColor = filled ? NSColor.whiteColor
                               : dimmed ? MacLCDesign.tertiaryLabel : MacLCDesign.primaryLabel;
     button.attributedTitle =

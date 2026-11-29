@@ -66,6 +66,8 @@
 #import "cast/MacLCCastStatusView.h"
 #import "torrent/MacLCTorrentLoadingView.h"
 
+#import "MacLC-Swift.h"
+
 NSString * const VLCUseClassicVideoPlayerLayoutKey = @"VLCUseClassicVideoPlayerLayoutKey";
 
 /* The back and play queue glass circles: the large control size, the
@@ -138,6 +140,7 @@ static const CGFloat VLCMainVideoTopButtonGap = 14.0;
 @property NSWindow *retainedWindow;
 @property (readonly) BOOL classic;
 @property (readwrite) BOOL voutTaken;
+@property BOOL supportPromptShown;
 
 @end
 
@@ -559,6 +562,59 @@ static const CGFloat VLCMainVideoTopButtonGap = 14.0;
     // New item playing, dismiss playback end view
     [self.playbackEndViewController.countdownTimer invalidate];
     [self.playbackEndViewController.view removeFromSuperview];
+
+    /* After the HDR card has had its six seconds. The first call into Swift
+     * would load SwiftUI's type data in the middle of a start of playback:
+     * only when a pill was shown. */
+    if (_supportPromptShown) {
+        _supportPromptShown = NO;
+        [MacLCSupport dismissPromptIn:self.view];
+    }
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(askForSupportIfDue:)
+                                               object:nil];
+    [self performSelector:@selector(askForSupportIfDue:) withObject:@0 afterDelay:8.0];
+}
+
+/* Now and then, a few seconds into a film, a pill offers Support MacLC;
+ * MacLCSupportNudge.swift decides when (never at every film). One count per
+ * film even when several video views see it start; a film still buffering
+ * (a torrent) is looked at again for about a minute. */
+- (void)askForSupportIfDue:(NSNumber *)attempt
+{
+    static NSString *lastFilm;
+    NSWindow * const window = self.view.window;
+    if (window == nil || !window.isVisible || self.view.hiddenOrHasHiddenAncestor)
+        return;
+    if (!(window.occlusionState & NSWindowOcclusionStateVisible))
+        return;
+    VLCPlayerController * const player =
+        VLCMain.sharedInstance.playQueueController.playerController;
+    NSString * const film = player.currentMedia.MRL;
+    if (film == nil || [film isEqualToString:lastFilm] || player.currentMediaIsAudioOnly)
+        return;
+    if (player.playerState != VLC_PLAYER_STATE_PLAYING || player.length <= 0) {
+        if (attempt.integerValue < 8)
+            [self performSelector:@selector(askForSupportIfDue:)
+                       withObject:@(attempt.integerValue + 1)
+                       afterDelay:8.0];
+        return;
+    }
+    if (player.length < VLC_TICK_FROM_SEC(20 * 60))
+        return;
+    lastFilm = film;
+    if (![MacLCSupport shouldAskForFilm])
+        return;
+    _supportPromptShown = YES;
+    [MacLCSupport presentPromptIn:self.view fullScreen:player.fullscreen support:^{
+        const BOOL wasPlaying = player.playerState == VLC_PLAYER_STATE_PLAYING;
+        if (wasPlaying)
+            [player pause];
+        [MacLCSupport presentSheetIn:self.view.window completion:^{
+            if (wasPlaying)
+                [player resume];
+        }];
+    }];
 }
 
 - (void)playerCurrentItemTrackListChanged:(NSNotification *)notification

@@ -43,7 +43,10 @@
     /* The core holds an unretained pointer to this object while this is
      * set: see -unregisterFromCore. */
     BOOL _registeredWithCore;
+    BOOL _dialogsLoaded;
 }
+
+- (void)loadDialogsIfNeeded;
 
 - (void)cancelDialog:(vlc_dialog_id *)dialogID;
 
@@ -199,7 +202,6 @@ static void updateProgressCallback(void *p_data,
 
     if (self) {
         msg_Dbg(getIntf(), "Register dialog provider");
-        [[NSBundle mainBundle] loadNibNamed:@"CoreDialogs" owner:self topLevelObjects:nil];
 
         intf_thread_t *p_intf = getIntf();
         /* subscribe to various interactive dialogues */
@@ -260,6 +262,16 @@ static void updateProgressCallback(void *p_data,
     [self unregisterFromCore];
 }
 
+- (void)loadDialogsIfNeeded
+{
+    if (_dialogsLoaded) {
+        return;
+    }
+    _dialogsLoaded = YES;
+    /* Deferred from -init so launch skips nib decoding until a dialog shows. */
+    [[NSBundle mainBundle] loadNibNamed:@"CoreDialogs" owner:self topLevelObjects:nil];
+}
+
 -(void)awakeFromNib
 {
     [_authenticationLoginLabel setStringValue: _NS("Username")];
@@ -287,6 +299,8 @@ static void updateProgressCallback(void *p_data,
                   username:(NSString *)username
                 askToStore:(BOOL)askToStore
 {
+    [self loadDialogsIfNeeded];
+
     [_authenticationTitleLabel setStringValue:title];
     _authenticationWindow.title = title;
     [_authenticationDescriptionLabel setStringValue:text];
@@ -377,6 +391,8 @@ static void updateProgressCallback(void *p_data,
                      position:(float)position
                   cancelTitle:(NSString *)cancelTitle
 {
+    [self loadDialogsIfNeeded];
+
     /* One window: a second dialog waits for the first to go. */
     if (_progressDialogID != NULL && _progressDialogID != dialogID) {
         if (_pendingProgressDialogs == nil) {
@@ -436,6 +452,7 @@ static void updateProgressCallback(void *p_data,
     if (dialogID == NULL) {
         return;
     }
+    [self loadDialogsIfNeeded];
     _progressDialogID = NULL;
     [_progressIndicator stopAnimation:self];
     [_progressWindow orderOut:self];
@@ -488,6 +505,7 @@ static void updateProgressCallback(void *p_data,
         }
         return; /* waiting for the window, or dismissed meanwhile */
     }
+    [self loadDialogsIfNeeded];
     if (!_progressIndicator.indeterminate) {
         _progressIndicator.doubleValue = position;
     }

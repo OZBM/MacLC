@@ -78,6 +78,8 @@
 #import "library/VLCLibrarySegment.h"
 #import "medialib/shell/MacLCLibraryRouter.h"
 
+#import "MacLC-Swift.h"
+
 #import <vlc_configuration.h>
 #import <vlc_interface.h>
 
@@ -186,6 +188,14 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
 
     [self initStrings];
     [self setupKeyboardShortcuts];
+
+    NSMenuItem * const supportItem =
+        [[NSMenuItem alloc] initWithTitle:_NS("Support MacLC…")
+                                   action:@selector(showSupport:)
+                            keyEquivalent:@""];
+    supportItem.target = self;
+    supportItem.image = [MacLCSupport sidebarTileWithSide:16.0];
+    [_about.menu insertItem:supportItem atIndex:[_about.menu indexOfItem:_about] + 1];
 
     NSInteger netIndex = [_fileMenu indexOfItem:_open_net];
     if (netIndex != -1) {
@@ -1690,6 +1700,11 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
         _aboutWindowController = [[VLCAboutWindowController alloc] init];
 
     [_aboutWindowController showAbout];
+}
+
+- (IBAction)showSupport:(id)sender
+{
+    [MacLCSupport presentSheetIn:VLCMain.sharedInstance.libraryWindow completion:nil];
 }
 
 - (IBAction)showLicense:(id)sender

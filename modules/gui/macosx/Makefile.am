@@ -137,7 +137,10 @@ libmacosx_plugin_la_SWIFT_srcs = \
 	gui/macosx/addons/watch/MacLCWatchDetailPage.swift \
 	gui/macosx/addons/watch/MacLCWatchHero.swift \
 	gui/macosx/addons/watch/MacLCWatchPages.swift \
-	gui/macosx/addons/watch/MacLCWatchShelves.swift
+	gui/macosx/addons/watch/MacLCWatchShelves.swift \
+	gui/macosx/support/MacLCSupport.swift \
+	gui/macosx/support/MacLCSupportNudge.swift \
+	gui/macosx/support/MacLCWhatsNew.swift
 # The bridging header and every header it imports (for rebuilds).
 libmacosx_plugin_la_SWIFT_deps = \
 	gui/macosx/MacLC-Bridging-Header.h \
@@ -153,7 +156,8 @@ libmacosx_plugin_la_SWIFT_deps = \
 	gui/macosx/addons/watch/MacLCWatchSections.h \
 	gui/macosx/addons/watch/MacLCWatchLibrarySections.h \
 	gui/macosx/medialib/sections/MacLCLibrarySectionViewController.h \
-	gui/macosx/medialib/MacLCLibraryTypes.h
+	gui/macosx/medialib/MacLCLibraryTypes.h \
+	gui/macosx/theme/MacLCGlyphTile.h
 
 gui/macosx/MacLC-Swift.h: $(libmacosx_plugin_la_SWIFT_srcs) $(libmacosx_plugin_la_SWIFT_deps)
 	$(AM_V_at)$(MKDIR_P) gui/macosx
@@ -757,6 +761,8 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/theme/MacLCCardView.m \
 	gui/macosx/theme/MacLCDesign.h \
 	gui/macosx/theme/MacLCDesign.m \
+	gui/macosx/theme/MacLCGlyphTile.h \
+	gui/macosx/theme/MacLCGlyphTile.m \
 	gui/macosx/theme/MacLCFormatBadgeView.h \
 	gui/macosx/theme/MacLCFormatBadgeView.m \
 	gui/macosx/theme/MacLCGlassContainerView.h \
@@ -885,6 +891,8 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/windows/video/VLCMainVideoViewAudioMediaDecorativeView.m \
 	gui/macosx/windows/video/MacLCStatsOverlay.h \
 	gui/macosx/windows/video/MacLCStatsOverlay.m \
+	gui/macosx/windows/video/MacLCTimelinePreviews.h \
+	gui/macosx/windows/video/MacLCTimelinePreviews.m \
 	gui/macosx/windows/video/VLCMainVideoViewController.h \
 	gui/macosx/windows/video/VLCMainVideoViewController.m \
 	gui/macosx/windows/video/VLCMainVideoViewOverlayView.h \

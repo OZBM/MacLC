@@ -837,13 +837,6 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
     _avoidedView = avoidedView;
     _debugOverlay = [NSProcessInfo.processInfo.environment[@"MACLC_DEBUG_TORRENT_OVERLAY"] isEqualToString:@"1"];
 
-    _overlay = [[MacLCTorrentLoadingView alloc] initWithFrame:NSZeroRect];
-    /* Pinned by autoresizing (frame = bounds of the target), never by constraints. */
-    _overlay.translatesAutoresizingMaskIntoConstraints = YES;
-    _overlay.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    __weak MacLCTorrentLoadingController * const weakSelf = self;
-    _overlay.cancelHandler = ^{ [weakSelf cancel]; };
-
     NSNotificationCenter * const center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(refresh:)
                    name:MacLCTorrentMonitorDidUpdateNotification object:nil];
@@ -912,6 +905,19 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
 
 #pragma mark Placement
 
+- (void)ensureOverlay
+{
+    if (_overlay != nil)
+        return;
+    /* Deferred from -initWithHostView: so non-torrent launches skip building the view. */
+    _overlay = [[MacLCTorrentLoadingView alloc] initWithFrame:NSZeroRect];
+    /* Pinned by autoresizing (frame = bounds of the target), never by constraints. */
+    _overlay.translatesAutoresizingMaskIntoConstraints = YES;
+    _overlay.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    __weak MacLCTorrentLoadingController * const weakSelf = self;
+    _overlay.cancelHandler = ^{ [weakSelf cancel]; };
+}
+
 /* Over the video when that view is on screen; else over the library
  * window's content area (it shows its video only once the tracks exist). */
 - (void)placeOverlay
@@ -938,6 +944,7 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
         [self restoreWindowAppearance];
         return;
     }
+    [self ensureOverlay];
     NSView * const current = _overlay.superview;
     BOOL ordered = current == target;
     if (ordered) {

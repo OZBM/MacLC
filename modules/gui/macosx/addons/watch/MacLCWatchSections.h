@@ -149,7 +149,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// position.
 /// Activating a poster calls section showDetailForItem:showStreams:NO; the
 /// carousel's Details too, its Play with showStreams:YES.
-/// With MACLC_SWIFTUI_WATCH=1 the section's root is the SwiftUI version of
+/// By default (MACLC_SWIFTUI_WATCH=0 for AppKit) the section's root is the SwiftUI version of
 /// this page instead (MacLCWatchBrowseHostController, MacLCWatchBrowsePage.swift).
 @interface MacLCWatchBrowseViewController : NSViewController
 - (instancetype)initWithSection:(MacLCWatchSectionViewController *)section;
@@ -168,7 +168,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// pages of the catalog appended as the last row comes into view (skip =
 /// items so far) while the add-on keeps answering with new titles (stop on
 /// an empty page or a page of titles already shown).
-/// With MACLC_SWIFTUI_WATCH=1 the SwiftUI browse page pushes the SwiftUI
+/// By default (MACLC_SWIFTUI_WATCH=0 for AppKit) the SwiftUI browse page pushes the SwiftUI
 /// version of this page and of the collection page instead
 /// (MacLCWatchPages.swift).
 @interface MacLCWatchCatalogViewController : NSViewController
@@ -224,7 +224,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Streams: Play (or an episode card) opens "Choose a Version", the sheet
 /// MacLCStreamPickerController (addons/watch/MacLCStreamPicker.h) on the
 /// window, for the item and the episode. The old popover is gone.
-/// With MACLC_SWIFTUI_WATCH=1 showDetailForItem:showStreams: pushes the
+/// By default (MACLC_SWIFTUI_WATCH=0 for AppKit) showDetailForItem:showStreams: pushes the
 /// SwiftUI version instead (MacLCWatchDetailHostController,
 /// MacLCWatchDetailPage.swift).
 @interface MacLCWatchDetailViewController : NSViewController

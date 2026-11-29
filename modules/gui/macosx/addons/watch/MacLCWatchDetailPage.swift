@@ -19,7 +19,7 @@
  *****************************************************************************/
 
 /* MacLCWatchDetailViewController (MacLCWatchDetail.m) in SwiftUI, behind
- * MACLC_SWIFTUI_WATCH=1: the header picture, logo, facts, description, Play
+ * the default since 2.0 (MACLC_SWIFTUI_WATCH=0: AppKit): the header picture, logo, facts, description, Play
  * and its companions, the credits; a show's season pop-up and episodes; About;
  * More Like This (contract in MacLCWatchSections.h; where it and the .m
  * differ, this follows the code). The stream picker stays AppKit
@@ -34,7 +34,7 @@ import SwiftUI
 
 // MARK: - Objective-C's way in
 
-/// The title page when MACLC_SWIFTUI_WATCH=1: MacLCWatchSectionViewController
+/// The title page (the default since 2.0): MacLCWatchSectionViewController
 /// showDetailForItem:showStreams: pushes it instead of
 /// MacLCWatchDetailViewController.
 @objc(MacLCWatchDetailHostController)

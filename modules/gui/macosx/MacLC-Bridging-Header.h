@@ -37,3 +37,4 @@
 #import "addons/watch/MacLCWatchPlayback.h"
 #import "addons/watch/MacLCWatchSections.h"
 #import "addons/watch/MacLCWatchLibrarySections.h"
+#import "theme/MacLCGlyphTile.h"

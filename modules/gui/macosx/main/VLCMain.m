@@ -121,6 +121,8 @@
 #import "main/VLCMain+Sparkle.h"
 #endif
 
+#import "MacLC-Swift.h"
+
 NSString *VLCConfigurationChangedNotification = @"VLCConfigurationChangedNotification";
 
 NSString * const kVLCPreferencesVersion = @"VLCPreferencesVersion";
@@ -437,9 +439,14 @@ static VLCMain *sharedInstance = nil;
         [_libraryWindowController.window installTouchContextMenuGesture];
     }
 
-    /* Play on TV (Chromecast discovery, AirPlay route) and the Sound modes,
-     * whose filters live on the player's audio output. */
-    [MacLCCastController.sharedController start];
+    /* Play on TV (Chromecast discovery, AirPlay route) starts 2 s later, so
+     * the first frame does not wait on AVFoundation and renderer discovery
+     * (anything that needs it earlier starts it); the Sound modes apply now,
+     * their filters live on the player's audio output. */
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (getIntf() != NULL && !self->_interfaceIsTerminating)
+            [MacLCCastController.sharedController start];
+    });
     [MacLCSoundMode.sharedMode applyToAudioOutput];
 
     /* Developer hook for headless UI checks: MACLC_DEBUG_OPEN_BROWSE=home opens
@@ -542,6 +549,22 @@ static VLCMain *sharedInstance = nil;
                 [MacLCLibraryRouter routerForLibraryWindow:window].currentSection;
             if (page.length > 0 && [section isKindOfClass:MacLCYouTubeSectionViewController.class])
                 [(MacLCYouTubeSectionViewController *)section debugOpen:page];
+        });
+    }
+
+    /* What a new version brings, once, after launch has settled
+     * (MACLC_WHATS_NEW=1 shows it every time); never over a film opened
+     * from the Finder: it waits for the next launch. */
+    if (!_launchedToOpenFiles) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [MacLCWhatsNew presentIfNeededIn:self->_libraryWindowController.window];
+        });
+    }
+    /* MACLC_DEBUG_SUPPORT=1 opens the Support MacLC sheet 2.5 s after launch
+     * (headless captures). */
+    if (getenv("MACLC_DEBUG_SUPPORT") != NULL) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [MacLCSupport presentSheetIn:self->_libraryWindowController.window completion:nil];
         });
     }
 
@@ -950,6 +973,8 @@ static VLCMain *sharedInstance = nil;
         [o_result addObject:inputMetadata];
     }
 
+    if (!_launched && o_result.count > 0)
+        _launchedToOpenFiles = YES;
     [_playQueueController addPlayQueueItems:o_result];
 }
 

@@ -19,7 +19,7 @@
  *****************************************************************************/
 
 /* MacLCWatchBrowseViewController (MacLCWatchBrowse.m) in SwiftUI, behind
- * MACLC_SWIFTUI_WATCH=1: the same page, sections, data and behaviour (see the
+ * the default since 2.0 (MACLC_SWIFTUI_WATCH=0: AppKit): the same page, sections, data and behaviour (see the
  * contract in MacLCWatchSections.h; where it and MacLCWatchBrowse.m differ,
  * this follows the code). All SwiftUI except the explainer's info button
  * (MacLCExplainer, hosted) and the menus built by MacLCWatchActions. Rows:
@@ -35,14 +35,15 @@ import SwiftUI
 
 // MARK: - Objective-C's way in
 
-/// The root of a Watch section when MACLC_SWIFTUI_WATCH=1
+/// The root of a Watch section (the default since 2.0)
 /// (MacLCWatchSectionViewController makeRootViewControllerForViewMode:).
 /// Answers what the section asks MacLCWatchBrowseViewController.
 @objc(MacLCWatchBrowseHostController)
 final class WatchBrowseHostController: NSViewController {
-    /// MACLC_SWIFTUI_WATCH=1 in the environment: Watch shows this page.
+    /// Watch shows this page since 2.0; MACLC_SWIFTUI_WATCH=0 in the
+    /// environment brings back the AppKit one.
     @objc nonisolated static var isEnabled: Bool {
-        ProcessInfo.processInfo.environment["MACLC_SWIFTUI_WATCH"] == "1"
+        ProcessInfo.processInfo.environment["MACLC_SWIFTUI_WATCH"] != "0"
     }
 
     private let model: WatchBrowseModel

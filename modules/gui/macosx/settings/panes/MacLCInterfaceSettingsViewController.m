@@ -29,6 +29,8 @@
 #import "playqueue/VLCPlayQueueTableCellView.h"
 #import "views/VLCPlaybackEndViewController.h"
 
+#import "MacLC-Swift.h"
+
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #import "extensions/NSString+Helpers.h"
@@ -55,6 +57,7 @@
 @property (nonatomic, strong) MacLCSettingsRow *trackNumberRow;
 @property (nonatomic, strong) MacLCSettingsRow *endOfPlaybackRow;
 @property (nonatomic, strong) MacLCSettingsRow *notificationsRow;
+@property (nonatomic, strong) MacLCSettingsRow *supportAskRow;
 
 @property (nonatomic, strong) MacLCCardView *advancedCard;
 @property (nonatomic, strong) NSButton *advancedDisclosureButton;
@@ -243,6 +246,15 @@
     _notificationsRow.defaultHint = _NS("Default: Off");
     [queueCard.contentStackView addArrangedSubview:_notificationsRow];
 
+    _supportAskRow = [MacLCSettingsRow checkboxRowWithTitle:_NS("Suggest Supporting MacLC Now and Then")
+                                                explanation:_NS("Once in a while, a small pill at the start of a film offers a way to give. Never more than once a week, and never for a year after a gift.")
+                                                      state:YES
+                                                     action:^(BOOL __unused checked) {
+        weakSelf.hasUnsavedChanges = YES;
+    }];
+    _supportAskRow.defaultHint = _NS("Default: On");
+    [queueCard.contentStackView addArrangedSubview:_supportAskRow];
+
     // Card 4: the web remote, which the lua interface provides. On a build
     // without lua the option does not exist, so the card is not built at all:
     // a control that cannot do anything is worse than a missing one.
@@ -368,6 +380,7 @@
 
     BOOL notif = [self hasModule:@"growl" inConfig:"control"];
     _notificationsRow.checkboxButton.state = notif ? NSControlStateValueOn : NSControlStateValueOff;
+    _supportAskRow.checkboxButton.state = MacLCSupport.askingEnabled ? NSControlStateValueOn : NSControlStateValueOff;
 
     if (_httpRemoteRow) {
         BOOL http = [self hasModule:@"http" inConfig:"extraintf"];
@@ -404,6 +417,7 @@
     [defaults setBool:_endOfPlaybackRow.checkboxButton.state == NSControlStateValueOn forKey:VLCPlaybackEndViewEnabledKey];
 
     [self setModule:@"growl" inConfig:"control" enabled:_notificationsRow.checkboxButton.state == NSControlStateValueOn];
+    MacLCSupport.askingEnabled = _supportAskRow.checkboxButton.state == NSControlStateValueOn;
 
     if (_httpRemoteRow) {
         BOOL http = _httpRemoteRow.checkboxButton.state == NSControlStateValueOn;
@@ -419,6 +433,7 @@
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     [defaults removeObjectForKey:VLCDisplayTrackNumberPlayQueueKey];
     [defaults removeObjectForKey:VLCPlaybackEndViewEnabledKey];
+    MacLCSupport.askingEnabled = YES;
 
     module_config_t *item;
     if ((item = config_FindConfig("macosx-statusicon"))) MacLCConfigPutInt("macosx-statusicon", item->orig.i);

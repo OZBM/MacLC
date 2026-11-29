@@ -21,7 +21,7 @@
 /* MacLCWatchCatalogViewController ("See All") and
  * MacLCWatchCollectionViewController (a collection of The Edit) from
  * MacLCWatchBrowse.m in SwiftUI, pushed by the SwiftUI browse page
- * (MACLC_SWIFTUI_WATCH=1); contracts in MacLCWatchSections.h. Each is a
+ * (the default since 2.0; MACLC_SWIFTUI_WATCH=0: AppKit); contracts in MacLCWatchSections.h. Each is a
  * vertical page with a poster grid (WatchPosterGrid, which the browse page's
  * search results use too), in an NSHostingController pushed on the section.
  * Same rules as the browse page: no SwiftUI animation while a scroll view

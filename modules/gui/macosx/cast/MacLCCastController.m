@@ -122,7 +122,9 @@ static void * const kAirPlayKVOContext = (void *)&kAirPlayKVOContext;
     NSMutableArray<VLCRendererItem *> *_discoveredItems;
     NSArray<VLCRendererItem *> *_rendererItems;
 
+    AVPlayer *_airPlayPlayer;
     AVRouteDetector *_routeDetector;
+    NSHashTable<AVRoutePickerView *> *_airPlayPickers;
     NSTimer *_probeRemovalTimer;
     NSTimer *_airplayDisconnectTimer;
     id<NSObject> _itemDidPlayToEndObserver;
@@ -159,6 +161,7 @@ static void * const kAirPlayKVOContext = (void *)&kAirPlayKVOContext;
         _rendererDiscoveries = [NSMutableArray array];
         _discoveredItems = [NSMutableArray array];
         _rendererItems = @[];
+        _airPlayPickers = [NSHashTable weakObjectsHashTable];
     }
     return self;
 }
@@ -183,7 +186,7 @@ static void * const kAirPlayKVOContext = (void *)&kAirPlayKVOContext;
 - (void)start
 {
     NSAssert(NSThread.isMainThread, @"MacLCCastController must be started on the main thread");
-    if (_started) {
+    if (_started || getIntf() == NULL) {
         return;
     }
     _started = YES;
@@ -192,6 +195,8 @@ static void * const kAirPlayKVOContext = (void *)&kAirPlayKVOContext;
     [self setupRouteDetector];
     [self startRendererDiscoveries];
     [self setupPlayerObservers];
+    /* Sync route detection if media started before the deferred 2 s start. */
+    [self playerCurrentMediaItemChanged:nil];
 
     /* Developer hook: MACLC_DEBUG_AIRPLAY_RENDERER=<seconds> switches to the
      * AirPlay renderer that long after launch, without any receiver: the
@@ -236,10 +241,17 @@ static void * const kAirPlayKVOContext = (void *)&kAirPlayKVOContext;
                                            selector:@selector(applicationWillTerminate:)
                                                name:NSApplicationWillTerminateNotification
                                              object:nil];
+
+    for (AVRoutePickerView *picker in _airPlayPickers) {
+        picker.player = _airPlayPlayer;
+    }
 }
 
 - (void)applicationWillTerminate:(NSNotification *)note
 {
+    if (!_started) {
+        return;
+    }
     intf_thread_t * const p_intf = getIntf();
     if (p_intf != NULL) {
         libvlc_int_t * const p_instance = vlc_object_instance(p_intf);
@@ -359,6 +371,10 @@ static void * const kAirPlayKVOContext = (void *)&kAirPlayKVOContext;
 
 - (void)routePickerViewWillBeginPresentingRoutes:(AVRoutePickerView *)routePickerView
 {
+    [self start];
+    if (routePickerView.player != _airPlayPlayer) {
+        routePickerView.player = _airPlayPlayer;
+    }
     if (_destinationIsAirPlay || _airPlayPlayer.isExternalPlaybackActive) {
         return;
     }
@@ -590,9 +606,16 @@ static void * const kAirPlayKVOContext = (void *)&kAirPlayKVOContext;
     return _destinationIsAirPlay;
 }
 
+- (AVPlayer *)airPlayPlayer
+{
+    [self start];
+    return _airPlayPlayer;
+}
+
 - (void)playOnRendererItem:(nullable VLCRendererItem *)item
 {
     NSAssert(NSThread.isMainThread, @"playOnRendererItem must be called on main thread");
+    [self start];
     VLCPlayerController * const pc = VLCMain.sharedInstance.playQueueController.playerController;
 
     if (_destinationIsAirPlay) {
@@ -614,6 +637,7 @@ static void * const kAirPlayKVOContext = (void *)&kAirPlayKVOContext;
 - (void)populateCastMenu:(NSMenu *)menu
 {
     NSAssert(NSThread.isMainThread, @"populateCastMenu must be called on main thread");
+    [self start];
     [menu removeAllItems];
 
     VLCPlayerController * const pc = VLCMain.sharedInstance.playQueueController.playerController;
@@ -666,6 +690,7 @@ static void * const kAirPlayKVOContext = (void *)&kAirPlayKVOContext;
 {
     AVRoutePickerView * const picker = [[AVRoutePickerView alloc] initWithFrame:NSMakeRect(0, 0, 24, 24)];
     picker.player = _airPlayPlayer;
+    [_airPlayPickers addObject:picker];
     picker.delegate = self;
     picker.routePickerButtonBordered = NO;
     [picker setRoutePickerButtonColor:tint forState:AVRoutePickerViewButtonStateNormal];

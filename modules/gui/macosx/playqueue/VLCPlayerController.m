@@ -1117,7 +1117,27 @@ static int BossCallback(vlc_object_t *p_this,
     _currentMedia = nil;
 }
 
+/* Asking Music or Spotify anything is a synchronous Apple Event, which took
+ * the main thread at every start of playback: they go through one serial
+ * queue instead, which also orders a pause before its resume. */
+- (dispatch_queue_t)otherPlayersQueue
+{
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        queue = dispatch_queue_create("org.maclc.other-players", DISPATCH_QUEUE_SERIAL);
+    });
+    return queue;
+}
+
 - (void)stopOtherAudioPlaybackApps
+{
+    dispatch_async(self.otherPlayersQueue, ^{
+        [self stopOtherAudioPlaybackAppsNow];
+    });
+}
+
+- (void)stopOtherAudioPlaybackAppsNow
 {
     intf_thread_t *p_intf = getIntf();
     if (p_intf == NULL)
@@ -1170,6 +1190,20 @@ static int BossCallback(vlc_object_t *p_this,
 }
 
 - (void)resumeOtherAudioPlaybackApps
+{
+    /* At quit, before the process goes. */
+    if (atomic_load(&_terminating)) {
+        dispatch_sync(self.otherPlayersQueue, ^{
+            [self resumeOtherAudioPlaybackAppsNow];
+        });
+        return;
+    }
+    dispatch_async(self.otherPlayersQueue, ^{
+        [self resumeOtherAudioPlaybackAppsNow];
+    });
+}
+
+- (void)resumeOtherAudioPlaybackAppsNow
 {
     intf_thread_t *p_intf = getIntf();
     if (p_intf != NULL && var_InheritInteger(p_intf, "macosx-control-itunes") > 1) {

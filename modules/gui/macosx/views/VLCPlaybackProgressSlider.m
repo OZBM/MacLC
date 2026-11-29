@@ -27,11 +27,16 @@
 #import "main/CompatibilityFixes.h"
 #import "torrent/MacLCTorrentBufferViews.h"
 #import "views/VLCPlaybackProgressSliderCell.h"
+#import "windows/video/MacLCTimelinePreviews.h"
 
 @implementation VLCPlaybackProgressSlider {
     NSTrackingArea *_hoverTrackingArea;
     NSWindow *_hoverWindow;
+    NSImageView *_hoverImageView;
     NSTextField *_hoverLabel;
+    BOOL _hoverPictureHasAppeared;
+    CGFloat _lastHoverXInSlider;
+    vlc_tick_t _lastHoverTime;
 }
 
 + (Class)cellClass
@@ -209,6 +214,19 @@
         return;
     }
     [self installHoverTrackingAreaIfNeeded];
+
+    /* MACLC_DEBUG_TIMELINE_HOVER=<0..1> hovers the timeline there 8 s and
+     * 11 s after the slider appears (headless captures of the preview). */
+    const char * const debugHover = getenv("MACLC_DEBUG_TIMELINE_HOVER");
+    if (debugHover != NULL) {
+        const double fraction = atof(debugHover);
+        for (int i = 0; i < 2; i++) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((8.0 + 3.0 * i) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                const NSRect track = [(NSSliderCell *)self.cell barRectFlipped:NO];
+                [self reportHoverAtPoint:NSMakePoint(NSMinX(track) + fraction * NSWidth(track), NSMidY(track))];
+            });
+        }
+    }
 }
 
 - (void)dealloc
@@ -227,6 +245,13 @@
         return;
     }
 
+    _hoverImageView = [[NSImageView alloc] initWithFrame:NSZeroRect];
+    _hoverImageView.imageScaling = NSImageScaleProportionallyUpOrDown;
+    _hoverImageView.wantsLayer = YES;
+    _hoverImageView.layer.cornerRadius = 6.0;
+    _hoverImageView.layer.masksToBounds = YES;
+    _hoverImageView.hidden = YES;
+
     _hoverLabel = [NSTextField labelWithString:@""];
     _hoverLabel.font =
         [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize
@@ -238,6 +263,7 @@
     contentView.wantsLayer = YES;
     contentView.layer.borderWidth = 0.5;
     contentView.layer.cornerRadius = 9.0;
+    [contentView addSubview:_hoverImageView];
     [contentView addSubview:_hoverLabel];
 
     _hoverWindow = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 60, 20)
@@ -259,6 +285,10 @@
     if (_hoverWindow == nil) {
         return;
     }
+    const CGFloat scale = self.window.backingScaleFactor > 0.0 ? self.window.backingScaleFactor : 2.0;
+    _hoverImageView.layer.borderWidth = 1.0 / scale;
+    _hoverImageView.layer.borderColor = [NSColor colorWithWhite:1.0 alpha:0.12].CGColor;
+
     NSView * const contentView = _hoverWindow.contentView;
     if (@available(macOS 11.0, *)) {
         /* Always a dark capsule: it floats over the picture. */
@@ -277,6 +307,12 @@
 
 - (void)hideHoverWindow
 {
+    _hoverPictureHasAppeared = NO;
+    if (_hoverImageView != nil) {
+        _hoverImageView.image = nil;
+        _hoverImageView.hidden = YES;
+        _hoverImageView.alphaValue = 1.0;
+    }
     if (_hoverWindow == nil) {
         return;
     }
@@ -287,7 +323,9 @@
     [_hoverWindow orderOut:nil];
 }
 
-- (void)showHoverAtSliderX:(CGFloat)xInSlider time:(vlc_tick_t)time
+- (void)layoutHoverWindowAtSliderX:(CGFloat)xInSlider
+                              time:(vlc_tick_t)time
+                             image:(nullable NSImage *)image
 {
     NSWindow * const parentWindow = self.window;
     if (parentWindow == nil) {
@@ -296,6 +334,9 @@
 
     [self createHoverWindowIfNeeded];
 
+    const CGFloat scale = parentWindow.backingScaleFactor > 0.0 ? parentWindow.backingScaleFactor : 2.0;
+    _hoverImageView.layer.borderWidth = 1.0 / scale;
+
     _hoverLabel.stringValue = [NSString stringWithTimeFromTicks:time];
     [_hoverLabel sizeToFit];
 
@@ -303,10 +344,53 @@
     const CGFloat horizontalPadding = 9.0;
     const CGFloat verticalPadding = 3.0;
     const CGFloat verticalGap = 8.0;
-    const NSSize windowSize = NSMakeSize(textSize.width + horizontalPadding * 2.0,
-                                         textSize.height + verticalPadding * 2.0);
-    _hoverLabel.frame = NSMakeRect(horizontalPadding, verticalPadding,
-                                   textSize.width, textSize.height);
+    const CGFloat pictureWidth = 192.0;
+    const CGFloat picturePadding = 6.0;
+
+    NSSize windowSize;
+    if (image != nil) {
+        const NSSize imageSize = image.size;
+        const CGFloat pictureHeight = (imageSize.width > 0.0 && imageSize.height > 0.0)
+            ? MAX(1.0, pictureWidth * imageSize.height / imageSize.width)
+            : 108.0;
+        const CGFloat windowWidth = MAX(pictureWidth + picturePadding * 2.0,
+                                        textSize.width + horizontalPadding * 2.0);
+        const CGFloat windowHeight = verticalPadding + textSize.height + picturePadding + pictureHeight + picturePadding;
+        windowSize = NSMakeSize(windowWidth, windowHeight);
+
+        _hoverLabel.frame = NSMakeRect(floor((windowWidth - textSize.width) / 2.0),
+                                       verticalPadding,
+                                       textSize.width,
+                                       textSize.height);
+        _hoverImageView.frame = NSMakeRect(floor((windowWidth - pictureWidth) / 2.0),
+                                           verticalPadding + textSize.height + picturePadding,
+                                           pictureWidth,
+                                           pictureHeight);
+        _hoverImageView.image = image;
+        _hoverImageView.hidden = NO;
+        _hoverWindow.contentView.layer.cornerRadius = 12.0;
+
+        if (!_hoverPictureHasAppeared) {
+            _hoverPictureHasAppeared = YES;
+            if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+                _hoverImageView.alphaValue = 1.0;
+            } else {
+                _hoverImageView.alphaValue = 0.0;
+                [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+                    context.duration = 0.15;
+                    self->_hoverImageView.animator.alphaValue = 1.0;
+                } completionHandler:nil];
+            }
+        }
+    } else {
+        windowSize = NSMakeSize(textSize.width + horizontalPadding * 2.0,
+                                textSize.height + verticalPadding * 2.0);
+        _hoverLabel.frame = NSMakeRect(horizontalPadding, verticalPadding,
+                                       textSize.width, textSize.height);
+        _hoverImageView.image = nil;
+        _hoverImageView.hidden = YES;
+        _hoverWindow.contentView.layer.cornerRadius = 9.0;
+    }
 
     const NSRect sliderOnScreen =
         [parentWindow convertRectToScreen:[self convertRect:self.bounds toView:nil]];
@@ -326,6 +410,44 @@
     } else if (!_hoverWindow.visible) {
         [_hoverWindow orderFront:nil];
     }
+}
+
+- (void)showHoverAtSliderX:(CGFloat)xInSlider time:(vlc_tick_t)time
+{
+    if (self.window == nil) {
+        return;
+    }
+
+    _lastHoverXInSlider = xInSlider;
+    _lastHoverTime = time;
+    const vlc_tick_t duration = self.mediaDuration;
+
+    __weak typeof(self) weakSelf = self;
+    NSImage * const previewImage = [[MacLCTimelinePreviews sharedPreviews]
+        previewNearTime:time
+               duration:duration
+             completion:^(NSImage *image, vlc_tick_t previewTime) {
+        VLCPlaybackProgressSlider * const strongSelf = weakSelf;
+        if (strongSelf == nil || strongSelf->_hoverWindow == nil || !strongSelf->_hoverWindow.visible) {
+            return;
+        }
+        const vlc_tick_t currentDuration = strongSelf.mediaDuration;
+        if (currentDuration <= 0 || currentDuration != duration) {
+            return;
+        }
+        const int64_t expectedBucket = [MacLCTimelinePreviews bucketForTime:strongSelf->_lastHoverTime
+                                                                    duration:currentDuration];
+        const int64_t returnedBucket = [MacLCTimelinePreviews bucketForTime:previewTime
+                                                                    duration:currentDuration];
+        if (expectedBucket != returnedBucket) {
+            return;
+        }
+        [strongSelf layoutHoverWindowAtSliderX:strongSelf->_lastHoverXInSlider
+                                          time:strongSelf->_lastHoverTime
+                                         image:image];
+    }];
+
+    [self layoutHoverWindowAtSliderX:xInSlider time:time image:previewImage];
 }
 
 - (void)reportHoverAtPoint:(NSPoint)locationInSelf
