@@ -136,6 +136,7 @@ NSString * const VLCLibraryWindowEmbeddedVideoPlaybackActiveKey = @"embeddedVide
     NSHashTable<NSScrollView *> *_liveScrollViews;
     BOOL _appCursorRectsSuspended;
     BOOL _sectionShown;
+    BOOL _sectionDeferred;
 }
 
 @property NSTimer *searchInputTimer;
@@ -428,9 +429,11 @@ static int ShowController(vlc_object_t * __unused p_this,
      * that the video output waits for. The section comes when the video
      * closes (-disableVideoPlaybackAppearance), or after 1.5 s if no video
      * took the window (audio, an error, a separate video window). */
-    if (!_sectionShown && !self.embeddedVideoPlaybackActive &&
+    if (!_sectionShown && !_sectionDeferred && !self.embeddedVideoPlaybackActive &&
         (VLCMain.sharedInstance.launchedToOpenFiles ||
          self.playerController.playerState != VLC_PLAYER_STATE_STOPPED)) {
+        /* Once only: the second call builds it. */
+        _sectionDeferred = YES;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             if (!self->_sectionShown && !self.embeddedVideoPlaybackActive)
                 [self setViewForSelectedSegment];

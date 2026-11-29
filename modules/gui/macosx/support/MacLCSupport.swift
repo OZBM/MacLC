@@ -166,9 +166,11 @@ final class SupportModel {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
             let (data, _) = try await URLSession.shared.data(for: request)
             let order = try JSONDecoder().decode(SupportOrder.self, from: data)
+            let host = order.approveUrl?.host()?.lowercased() ?? ""
+            // PayPal itself over HTTPS ("evilpaypal.com" must not pass), or the local test server.
             if let approveUrl = order.approveUrl,
-               approveUrl.host()?.hasSuffix("paypal.com") == true
-                || (SupportServer.testSite != nil && approveUrl.host() == SupportServer.testSite?.host()) {
+               (approveUrl.scheme == "https" && (host == "paypal.com" || host.hasSuffix(".paypal.com")))
+                || (SupportServer.testSite != nil && host == SupportServer.testSite?.host()) {
                 openPayPal(approveUrl, window: window)
             } else if order.error == "unknown payment button" {
                 // A server without the app's path yet: the website takes the gift.
