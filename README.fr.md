@@ -251,7 +251,7 @@ MacLC est un projet personnel : pas de publicité, pas d'abonnement, aucune donn
   <img src=".github/readme/donation-milestones-light.svg" width="100%" alt="Ce que débloquent les dons : 99 €, fini Ouvrir quand même (notarisation Apple) ; 400 €, Play on TV sort de bêta ; 900 €, un deuxième écran HDR pour les tests ; 1 600 €, une passe complète sur l'accessibilité ; 2 500 €, une application qui se met à jour toute seule.">
 </picture>
 
-**Chaque don s'accompagne d'un vœu.** Dites-moi ce que MacLC devrait faire ensuite, ou soutenez un vœu déjà proposé : les plus soutenus passent en premier. Réglez par PayPal ou par carte sur [la page de dons](https://www.hazenstudio.com/maclc/donate/), où le montant collecté s'affiche en direct.
+**Chaque don s'accompagne d'un vœu.** Dites-moi ce que MacLC devrait faire ensuite, ou soutenez un vœu déjà proposé : les plus soutenus passent en premier. Réglez par PayPal ou par carte sur [la page de dons](https://www.hazenstudio.com/maclc/donate/), où le montant collecté s'affiche en direct. Depuis la 2.0, vous pouvez aussi donner sans quitter l'application : menu **MacLC › Support MacLC…**, ou le cœur en bas de la barre latérale.
 
 <p align="center">
   <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="Faire un don et formuler un vœu" src="https://img.shields.io/badge/Donate%20and%20make%20a%20wish-%E2%82%AC5%20%C2%B7%20%E2%82%AC15%20%C2%B7%20%E2%82%AC30%20%C2%B7%20%E2%82%AC99-e8640c?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>

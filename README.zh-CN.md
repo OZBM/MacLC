@@ -251,7 +251,7 @@ MacLC 是一个个人项目：无广告、无订阅、没有数据可卖。捐�
   <img src=".github/readme/donation-milestones-light.svg" width="100%" alt="捐款解锁目标：99 欧元，告别“仍要打开”（完成 Apple 公证）；400 欧元，Play on TV 结束测试转正；900 欧元，购入第二块 HDR 屏幕用于测试；1,600 欧元，全面适配辅助功能；2,500 欧元，支持应用自动更新。">
 </picture>
 
-**每份心意都附带一个心愿。** 告诉我你希望 MacLC 接下来做什么，或者支持列表中已有的心愿：支持人数最多的心愿优先开发。可在[捐款页面](https://www.hazenstudio.com/maclc/donate/)使用 PayPal 或银行卡支付，页面实时显示已筹总额。
+**每份心意都附带一个心愿。** 告诉我你希望 MacLC 接下来做什么，或者支持列表中已有的心愿：支持人数最多的心愿优先开发。可在[捐款页面](https://www.hazenstudio.com/maclc/donate/)使用 PayPal 或银行卡支付，页面实时显示已筹总额。从 2.0 起，也可以直接在应用内捐款：菜单 **MacLC › Support MacLC…**，或侧边栏底部的爱心按钮。
 
 <p align="center">
   <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="捐款并许下心愿" src="https://img.shields.io/badge/Donate%20and%20make%20a%20wish-%E2%82%AC5%20%C2%B7%20%E2%82%AC15%20%C2%B7%20%E2%82%AC30%20%C2%B7%20%E2%82%AC99-e8640c?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>

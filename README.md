@@ -256,7 +256,7 @@ MacLC is a personal project: no ads, no subscription, no data to sell. Donations
   <img src=".github/readme/donation-milestones-light.svg" width="100%" alt="What donations unlock: 99 euros, no more Open Anyway (Apple notarisation); 400 euros, Play on TV out of beta; 900 euros, a second HDR screen for testing; 1,600 euros, a full accessibility pass; 2,500 euros, an app that updates itself.">
 </picture>
 
-**Every gift comes with a wish.** Tell me what MacLC should do next, or back a wish already on the list: the wishes with the most supporters go first. Pay with PayPal or a card on [the donation page](https://www.hazenstudio.com/maclc/donate/), where the total raised is live.
+**Every gift comes with a wish.** Tell me what MacLC should do next, or back a wish already on the list: the wishes with the most supporters go first. Pay with PayPal or a card on [the donation page](https://www.hazenstudio.com/maclc/donate/), where the total raised is live. Since 2.0 you can also give from inside the app: **MacLC › Support MacLC…**, or the heart at the bottom of the sidebar.
 
 <p align="center">
   <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="Donate and make a wish" src="https://img.shields.io/badge/Donate%20and%20make%20a%20wish-%E2%82%AC5%20%C2%B7%20%E2%82%AC15%20%C2%B7%20%E2%82%AC30%20%C2%B7%20%E2%82%AC99-e8640c?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>

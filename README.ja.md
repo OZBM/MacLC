@@ -251,7 +251,7 @@ MacLCは個人プロジェクトです。広告もサブスクリプションも
   <img src=".github/readme/donation-milestones-light.svg" width="100%" alt="寄付で実現すること：99ユーロで「このまま開く」が不要に（Apple の公証）、400ユーロで Play on TV の正式版化、900ユーロでテスト用の2台目のHDR画面、1,600ユーロでアクセシビリティの全面対応、2,500ユーロで自動アップデート機能。">
 </picture>
 
-**すべての寄付に「リクエスト権」が付いてきます。** MacLCに次に実現してほしいことを伝えるか、すでにリストにあるリクエストを後押ししてください。賛同者の多いものから優先して取り組みます。[寄付ページ](https://www.hazenstudio.com/maclc/donate/)ではPayPalまたはカードで支払うことができ、集まった総額もリアルタイムで表示されています。
+**すべての寄付に「リクエスト権」が付いてきます。** MacLCに次に実現してほしいことを伝えるか、すでにリストにあるリクエストを後押ししてください。賛同者の多いものから優先して取り組みます。[寄付ページ](https://www.hazenstudio.com/maclc/donate/)ではPayPalまたはカードで支払うことができ、集まった総額もリアルタイムで表示されています。2.0からはアプリ内からも寄付できます。メニューの **MacLC › Support MacLC…**、またはサイドバー下部のハートから。
 
 <p align="center">
   <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="寄付してリクエストを送る" src="https://img.shields.io/badge/Donate%20and%20make%20a%20wish-%E2%82%AC5%20%C2%B7%20%E2%82%AC15%20%C2%B7%20%E2%82%AC30%20%C2%B7%20%E2%82%AC99-e8640c?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
