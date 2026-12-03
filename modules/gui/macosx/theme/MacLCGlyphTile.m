@@ -1,5 +1,5 @@
 /*****************************************************************************
- * MacLCGlyphTile.m: SF Symbols on coloured tiles, for the sidebar
+ * MacLCGlyphTile.m: SF Symbols on coloured tiles, for What's New and Support
  *****************************************************************************
  * Copyright (C) 2026 Hazen Studio
  *
@@ -92,16 +92,4 @@ NSImage *MacLCGlyphTile(NSString *symbolName, NSColor *color, CGFloat side,
     tile.accessibilityDescription = accessibilityLabel;
     [cache setObject:tile forKey:key];
     return tile;
-}
-
-CGFloat MacLCGlyphTileSideForRowSize(NSTableViewRowSizeStyle rowSize)
-{
-    switch (rowSize) {
-        case NSTableViewRowSizeStyleSmall:
-            return 18.0;
-        case NSTableViewRowSizeStyleLarge:
-            return 26.0;
-        default:
-            return 22.0;
-    }
 }

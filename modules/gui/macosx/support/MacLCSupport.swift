@@ -734,8 +734,9 @@ final class SupportCenter: NSObject {
         }
     }
 
-    /// The sidebar footer and the menu item.
-    @objc static func sidebarTile(side: CGFloat) -> NSImage {
-        MacLCGlyphTile("heart.fill", .systemPink, side, "Support MacLC")
+    /// The sidebar footer and the menu item: a template symbol, as Liquid
+    /// Glass sidebars and menus draw them.
+    @objc static func sidebarSymbol() -> NSImage {
+        NSImage(systemSymbolName: "heart.fill", accessibilityDescription: "Support MacLC")!
     }
 }

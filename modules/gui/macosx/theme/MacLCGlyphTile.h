@@ -1,5 +1,5 @@
 /*****************************************************************************
- * MacLCGlyphTile.h: SF Symbols on coloured tiles, for the sidebar
+ * MacLCGlyphTile.h: SF Symbols on coloured tiles, for What's New and Support
  *****************************************************************************
  * Copyright (C) 2026 Hazen Studio
  *
@@ -26,13 +26,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// top, the way System Settings draws its rows. `side` is in points. The
 /// image draws itself on demand, so it follows the appearance (system colours
 /// are brighter in Dark Mode), the backing scale and Increase Contrast; it is
-/// not a template, so a source list shows it as it is instead of tinting it.
+/// not a template, so it keeps its colour where symbols would be tinted.
 /// Cached per symbol, colour and side.
 NSImage *MacLCGlyphTile(NSString *symbolName, NSColor *color, CGFloat side,
                         NSString * _Nullable accessibilityLabel);
 
-/// The tile side that matches a sidebar's row size (System Settings ▸
-/// Appearance ▸ Sidebar icon size): 18, 22 or 26 points.
-CGFloat MacLCGlyphTileSideForRowSize(NSTableViewRowSizeStyle rowSize);
 
 NS_ASSUME_NONNULL_END

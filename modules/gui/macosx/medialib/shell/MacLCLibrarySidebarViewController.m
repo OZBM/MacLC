@@ -31,7 +31,6 @@
 #import "main/VLCMain.h"
 
 #import "theme/MacLCDesign.h"
-#import "theme/MacLCGlyphTile.h"
 
 #import "MacLC-Swift.h"
 
@@ -46,10 +45,9 @@
 /// are flagged as headers.
 @interface MacLCSidebarItem : NSObject
 @property (copy) NSString *title;
-/// The row's glyph tile (MacLCGlyphTile): a symbol on one system colour, the
-/// same colour for the same meaning in every group (film purple, TV teal…).
+/// The row's SF Symbol, outline style: the source list tints it with the
+/// accent colour, as the macOS 26 sidebars of Finder and Music do.
 @property (copy) NSString *symbol;
-@property (strong) NSColor *tint;
 @property NSInteger segmentType;
 @property BOOL isHeader;
 @property (strong) NSMutableArray<MacLCSidebarItem *> *children;
@@ -71,22 +69,33 @@
 }
 @end
 
-static MacLCSidebarItem *MacLCSidebarRow(NSString *title, NSString *symbol, NSColor *tint,
+static MacLCSidebarItem *MacLCSidebarRow(NSString *title, NSString *symbol,
                                          NSInteger segmentType)
 {
     MacLCSidebarItem * const row = [[MacLCSidebarItem alloc] init];
     row.title = title;
     row.symbol = symbol;
-    row.tint = tint;
     row.segmentType = segmentType;
     return row;
 }
 
 static MacLCSidebarItem *MacLCSidebarHeader(NSString *title, NSInteger segmentType)
 {
-    MacLCSidebarItem * const header = MacLCSidebarRow(title, nil, nil, segmentType);
+    MacLCSidebarItem * const header = MacLCSidebarRow(title, nil, segmentType);
     header.isHeader = YES;
     return header;
+}
+
+static CGFloat MacLCSidebarSymbolSize(NSTableViewRowSizeStyle rowSize)
+{
+    switch (rowSize) {
+        case NSTableViewRowSizeStyleSmall:
+            return 12.0;
+        case NSTableViewRowSizeStyleLarge:
+            return 16.0;
+        default:
+            return 14.0;
+    }
 }
 
 // MARK: - Private
@@ -159,17 +168,18 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
     [container addSubview:_scrollView];
 
     /* A way to give that stays in sight without being a row: rows navigate,
-     * this opens a sheet. */
+     * this opens a sheet. A Liquid Glass capsule; only the heart is coloured,
+     * the glass itself is never tinted. */
     NSButton * const supportButton =
         [NSButton buttonWithTitle:_NS("Support MacLC")
-                            image:[MacLCSupport sidebarTileWithSide:20.0]
+                            image:[[MacLCSupport sidebarSymbol] imageWithSymbolConfiguration:
+                                      [NSImageSymbolConfiguration configurationWithPaletteColors:@[NSColor.systemPinkColor]]]
                            target:self
                            action:@selector(showSupport:)];
-    supportButton.bordered = NO;
+    supportButton.bezelStyle = NSBezelStyleGlass;
+    supportButton.controlSize = NSControlSizeLarge;
     supportButton.imagePosition = NSImageLeading;
     supportButton.imageHugsTitle = YES;
-    supportButton.font = MacLCDesign.callout;
-    supportButton.contentTintColor = MacLCDesign.secondaryLabel;
     supportButton.toolTip = _NS("Support MacLC with a gift through PayPal");
     supportButton.translatesAutoresizingMaskIntoConstraints = NO;
     [container addSubview:supportButton];
@@ -182,8 +192,8 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
         [_scrollView.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
         [supportButton.leadingAnchor constraintEqualToAnchor:container.leadingAnchor
                                                     constant:MacLCDesign.spacingL],
-        [supportButton.trailingAnchor constraintLessThanOrEqualToAnchor:container.trailingAnchor
-                                                               constant:-MacLCDesign.spacingM],
+        [supportButton.trailingAnchor constraintEqualToAnchor:container.trailingAnchor
+                                                     constant:-MacLCDesign.spacingL],
         [supportButton.bottomAnchor constraintEqualToAnchor:container.bottomAnchor
                                                    constant:-MacLCDesign.spacingM],
     ]];
@@ -254,12 +264,12 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
     MacLCSidebarItem * const watchHeader =
         MacLCSidebarHeader(_NS("Watch"), VLCLibraryWatchHomeSegmentType);
     [watchHeader.children addObjectsFromArray:@[
-        MacLCSidebarRow(_NS("Home"), @"play.tv.fill", NSColor.systemIndigoColor, VLCLibraryWatchHomeSegmentType),
-        MacLCSidebarRow(_NS("Movies"), @"film.stack.fill", NSColor.systemPurpleColor, VLCLibraryWatchMoviesSegmentType),
-        MacLCSidebarRow(_NS("TV Shows"), @"tv.fill", NSColor.systemTealColor, VLCLibraryWatchShowsSegmentType),
-        MacLCSidebarRow(_NS("Favorites"), @"heart.fill", NSColor.systemPinkColor, VLCLibraryWatchFavoritesSegmentType),
-        MacLCSidebarRow(_NS("History"), @"clock.fill", NSColor.systemGrayColor, VLCLibraryWatchHistorySegmentType),
-        MacLCSidebarRow(_NS("Add-ons"), @"puzzlepiece.extension.fill", NSColor.systemGreenColor, VLCLibraryWatchAddonsSegmentType),
+        MacLCSidebarRow(_NS("Home"), @"play.tv", VLCLibraryWatchHomeSegmentType),
+        MacLCSidebarRow(_NS("Movies"), @"film.stack", VLCLibraryWatchMoviesSegmentType),
+        MacLCSidebarRow(_NS("TV Shows"), @"tv", VLCLibraryWatchShowsSegmentType),
+        MacLCSidebarRow(_NS("Favorites"), @"heart", VLCLibraryWatchFavoritesSegmentType),
+        MacLCSidebarRow(_NS("History"), @"clock", VLCLibraryWatchHistorySegmentType),
+        MacLCSidebarRow(_NS("Add-ons"), @"puzzlepiece.extension", VLCLibraryWatchAddonsSegmentType),
     ]];
     [items addObject:watchHeader];
 
@@ -267,12 +277,12 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
     MacLCSidebarItem * const youTubeHeader =
         MacLCSidebarHeader(_NS("YouTube"), VLCLibraryYouTubeHomeSegmentType);
     [youTubeHeader.children addObjectsFromArray:@[
-        MacLCSidebarRow(_NS("Home"), @"house.fill", NSColor.systemRedColor, VLCLibraryYouTubeHomeSegmentType),
-        MacLCSidebarRow(_NS("Subscriptions"), @"play.square.stack.fill", NSColor.systemRedColor, VLCLibraryYouTubeSubscriptionsSegmentType),
-        MacLCSidebarRow(_NS("History"), @"clock.arrow.circlepath", NSColor.systemGrayColor, VLCLibraryYouTubeHistorySegmentType),
-        MacLCSidebarRow(_NS("Watch Later"), @"clock.fill", NSColor.systemOrangeColor, VLCLibraryYouTubeWatchLaterSegmentType),
-        MacLCSidebarRow(_NS("Liked Videos"), @"hand.thumbsup.fill", NSColor.systemCyanColor, VLCLibraryYouTubeLikedSegmentType),
-        MacLCSidebarRow(_NS("Playlists"), @"list.and.film", NSColor.systemBrownColor, VLCLibraryYouTubePlaylistsSegmentType),
+        MacLCSidebarRow(_NS("Home"), @"house", VLCLibraryYouTubeHomeSegmentType),
+        MacLCSidebarRow(_NS("Subscriptions"), @"play.square.stack", VLCLibraryYouTubeSubscriptionsSegmentType),
+        MacLCSidebarRow(_NS("History"), @"clock.arrow.circlepath", VLCLibraryYouTubeHistorySegmentType),
+        MacLCSidebarRow(_NS("Watch Later"), @"clock", VLCLibraryYouTubeWatchLaterSegmentType),
+        MacLCSidebarRow(_NS("Liked Videos"), @"hand.thumbsup", VLCLibraryYouTubeLikedSegmentType),
+        MacLCSidebarRow(_NS("Playlists"), @"list.and.film", VLCLibraryYouTubePlaylistsSegmentType),
     ]];
     [items addObject:youTubeHeader];
 
@@ -282,14 +292,14 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
         MacLCSidebarItem * const libHeader =
             MacLCSidebarHeader(_NS("Library"), VLCLibraryHeaderSegmentType);
         [libHeader.children addObjectsFromArray:@[
-            MacLCSidebarRow(_NS("Overview"), @"square.grid.2x2.fill", NSColor.systemIndigoColor, VLCLibraryHomeSegmentType),
-            MacLCSidebarRow(_NS("Videos"), @"film.fill", NSColor.systemPurpleColor, VLCLibraryVideoSegmentType),
-            MacLCSidebarRow(_NS("Shows"), @"tv.fill", NSColor.systemTealColor, VLCLibraryShowsVideoSubSegmentType),
-            MacLCSidebarRow(_NS("Artists"), @"music.mic", NSColor.systemPinkColor, VLCLibraryArtistsMusicSubSegmentType),
-            MacLCSidebarRow(_NS("Albums"), @"square.stack.fill", NSColor.systemRedColor, VLCLibraryAlbumsMusicSubSegmentType),
-            MacLCSidebarRow(_NS("Songs"), @"music.note", NSColor.systemOrangeColor, VLCLibrarySongsMusicSubSegmentType),
-            MacLCSidebarRow(_NS("Genres"), @"guitars.fill", NSColor.systemBrownColor, VLCLibraryGenresMusicSubSegmentType),
-            MacLCSidebarRow(_NS("Favorites"), @"star.fill", NSColor.systemYellowColor, VLCLibraryFavoritesSegmentType),
+            MacLCSidebarRow(_NS("Overview"), @"square.grid.2x2", VLCLibraryHomeSegmentType),
+            MacLCSidebarRow(_NS("Videos"), @"film", VLCLibraryVideoSegmentType),
+            MacLCSidebarRow(_NS("Shows"), @"tv", VLCLibraryShowsVideoSubSegmentType),
+            MacLCSidebarRow(_NS("Artists"), @"music.mic", VLCLibraryArtistsMusicSubSegmentType),
+            MacLCSidebarRow(_NS("Albums"), @"square.stack", VLCLibraryAlbumsMusicSubSegmentType),
+            MacLCSidebarRow(_NS("Songs"), @"music.note", VLCLibrarySongsMusicSubSegmentType),
+            MacLCSidebarRow(_NS("Genres"), @"guitars", VLCLibraryGenresMusicSubSegmentType),
+            MacLCSidebarRow(_NS("Favorites"), @"star", VLCLibraryFavoritesSegmentType),
         ]];
         [items addObject:libHeader];
 
@@ -302,7 +312,7 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
     MacLCSidebarItem * const locationsHeader =
         MacLCSidebarHeader(_NS("Locations"), VLCLibraryBrowseSegmentType);
     [locationsHeader.children addObject:
-        MacLCSidebarRow(_NS("Browse"), @"folder.fill", NSColor.systemCyanColor, VLCLibraryBrowseSegmentType)];
+        MacLCSidebarRow(_NS("Browse"), @"folder", VLCLibraryBrowseSegmentType)];
 
     // Bookmarked locations
     NSArray<NSString *> * const bookmarkMrls =
@@ -314,7 +324,7 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
             continue;
         }
         MacLCSidebarItem * const row =
-            MacLCSidebarRow(mrl.lastPathComponent, @"folder.fill", NSColor.systemCyanColor,
+            MacLCSidebarRow(mrl.lastPathComponent, @"folder",
                             VLCLibraryBrowseBookmarkedLocationSubSegmentType);
         row.bookmark = [[VLCLibrarySegmentBookmarkedLocation alloc]
             initWithSegmentType:VLCLibraryBrowseBookmarkedLocationSubSegmentType
@@ -333,7 +343,7 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
     for (VLCMediaLibraryPlaylist * const playlist in
          [MacLCLibraryStore.sharedStore itemsInCollection:MacLCLibraryCollectionPlaylists]) {
         MacLCSidebarItem * const row =
-            MacLCSidebarRow(playlist.displayString, @"music.note.list", NSColor.systemMintColor,
+            MacLCSidebarRow(playlist.displayString, @"music.note.list",
                             VLCLibraryPlaylistsSegmentType);
         row.playlist = playlist;
         [rows addObject:row];
@@ -415,10 +425,11 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
         cell = [[NSTableCellView alloc] init];
         cell.identifier = kRowCellID;
 
-        /* Sized by its tile, which follows the sidebar icon size setting. */
+        /* A fixed column, so labels line up whatever the symbol's width. */
         NSImageView * const imageView = [[NSImageView alloc] init];
         imageView.translatesAutoresizingMaskIntoConstraints = NO;
         imageView.wantsLayer = YES;
+        imageView.imageScaling = NSImageScaleNone;
         [cell addSubview:imageView];
         cell.imageView = imageView;
 
@@ -434,6 +445,7 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
             [imageView.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor
                                                     constant:MacLCDesign.spacingXS],
             [imageView.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+            [imageView.widthAnchor constraintEqualToConstant:24.0],
             [label.leadingAnchor constraintEqualToAnchor:imageView.trailingAnchor
                                                 constant:MacLCDesign.spacingS],
             [label.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor
@@ -442,10 +454,15 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
         ]];
     }
 
+    /* Template image: the source list tints it with the accent colour and
+     * draws it white on the selected row. Sized by the sidebar icon size
+     * setting (System Settings > Appearance). */
     cell.imageView.image =
-        MacLCGlyphTile(sidebarItem.symbol, sidebarItem.tint,
-                       MacLCGlyphTileSideForRowSize(outlineView.effectiveRowSizeStyle),
-                       sidebarItem.title);
+        [NSImage imageWithSystemSymbolName:sidebarItem.symbol accessibilityDescription:nil];
+    cell.imageView.symbolConfiguration =
+        [NSImageSymbolConfiguration configurationWithPointSize:MacLCSidebarSymbolSize(outlineView.effectiveRowSizeStyle)
+                                                        weight:NSFontWeightRegular
+                                                         scale:NSImageSymbolScaleMedium];
     cell.textField.stringValue = sidebarItem.title;
 
     return cell;
@@ -463,7 +480,7 @@ static NSUserInterfaceItemIdentifier const kOutlineColumnID = @"MacLCSidebarOutl
         return;
     }
 
-    /* The picked tile settles from a slight press, like a button. */
+    /* The picked symbol settles from a slight press, like a button. */
     CALayer * const tileLayer =
         ((NSTableCellView *)[_outlineView viewAtColumn:0 row:_outlineView.selectedRow
                                        makeIfNecessary:NO]).imageView.layer;

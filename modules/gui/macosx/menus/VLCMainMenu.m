@@ -194,7 +194,7 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
                                    action:@selector(showSupport:)
                             keyEquivalent:@""];
     supportItem.target = self;
-    supportItem.image = [MacLCSupport sidebarTileWithSide:16.0];
+    supportItem.image = [MacLCSupport sidebarSymbol];
     [_about.menu insertItem:supportItem atIndex:[_about.menu indexOfItem:_about] + 1];
 
     NSInteger netIndex = [_fileMenu indexOfItem:_open_net];
