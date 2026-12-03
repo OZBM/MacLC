@@ -207,7 +207,7 @@ Una ventana, una barra lateral y un campo de búsqueda. Cada fila indica qué ha
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="Descargar MacLC" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
 </p>
 
-1. Descarga `maclc-1.9.dmg` (58,1 MB) desde [la última versión](https://github.com/OZBM/MacLC/releases/latest).
+1. Descarga `maclc-2.0.dmg` (58,1 MB) desde [la última versión](https://github.com/OZBM/MacLC/releases/latest).
 2. Ábrelo y arrastra **MacLC** a **Aplicaciones**.
 3. Abre MacLC. La primera vez, macOS lo detiene: haz clic en **OK**, abre **Ajustes del Sistema › Privacidad y seguridad**, baja hasta **Seguridad** y haz clic en **Abrir igualmente** junto a "Se bloqueó MacLC". Confirma con Touch ID o con tu contraseña. Solo haces esto una vez por versión.
 
@@ -223,10 +223,10 @@ En lugar de **Abrir igualmente**, puedes quitar la marca de "descargado de inter
 xattr -dr com.apple.quarantine /Applications/MacLC.app
 ```
 
-Comprueba que tu copia sea exactamente la publicada (el valor esperado está en la página de la versión; para la 1.9 es `bcad431f7b0d8886d0bd5fe348c2b946174ee325e86ef3dc8a654ed0d0146ddb`):
+Comprueba que tu copia sea exactamente la publicada (el valor esperado está en la página de la versión; para la 2.0 es `d4db26d875a18f4dec796f2dbad0bcec1e4a8a5126f9f5b921df8ba6f2c4d95f`):
 
 ```bash
-shasum -a 256 ~/Downloads/maclc-1.9.dmg
+shasum -a 256 ~/Downloads/maclc-2.0.dmg
 ```
 
 Si alguna vez macOS dice que MacLC "está dañado y no se puede abrir", la descarga está incompleta: elimínala y descárgala de nuevo. No omitas ese mensaje.

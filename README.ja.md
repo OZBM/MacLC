@@ -207,7 +207,7 @@ MacLCに映画、番組、ストリームは一切同梱されていません。
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="MacLC をダウンロード" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
 </p>
 
-1. [最新リリース](https://github.com/OZBM/MacLC/releases/latest)から `maclc-1.9.dmg`（58.1 MB）をダウンロードします。
+1. [最新リリース](https://github.com/OZBM/MacLC/releases/latest)から `maclc-2.0.dmg`（58.1 MB）をダウンロードします。
 2. ファイルを開き、**MacLC** を **アプリケーション** にドラッグします。
 3. MacLCを開きます。初回はmacOSによって停止されるため、**完了** をクリックしてから **システム設定 › プライバシーとセキュリティ** を開き、**セキュリティ** までスクロールして「MacLC はブロックされました」の横にある **このまま開く** をクリックします。Touch IDまたはパスワードで確認してください。この操作はバージョンごとに1回だけです。
 
@@ -223,10 +223,10 @@ MacLCに映画、番組、ストリームは一切同梱されていません。
 xattr -dr com.apple.quarantine /Applications/MacLC.app
 ```
 
-お手元のファイルが公開されているものと完全に一致するか確認します（期待値はリリースページに記載されています。1.9 では `bcad431f7b0d8886d0bd5fe348c2b946174ee325e86ef3dc8a654ed0d0146ddb` です）：
+お手元のファイルが公開されているものと完全に一致するか確認します（期待値はリリースページに記載されています。2.0 では `d4db26d875a18f4dec796f2dbad0bcec1e4a8a5126f9f5b921df8ba6f2c4d95f` です）：
 
 ```bash
-shasum -a 256 ~/Downloads/maclc-1.9.dmg
+shasum -a 256 ~/Downloads/maclc-2.0.dmg
 ```
 
 もしmacOSにMacLCは「壊れているため開けません」と表示された場合は、ダウンロードが不完全です。削除してもう一度ダウンロードしてください。そのメッセージは回避しないでください。

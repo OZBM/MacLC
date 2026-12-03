@@ -207,7 +207,7 @@ MacLC 不附带任何电影、剧集或流媒体源。扩展插件均为第三�
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="下载 MacLC" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
 </p>
 
-1. 从[最新发布页面](https://github.com/OZBM/MacLC/releases/latest)下载 `maclc-1.9.dmg`（58.1 MB）。
+1. 从[最新发布页面](https://github.com/OZBM/MacLC/releases/latest)下载 `maclc-2.0.dmg`（58.1 MB）。
 2. 打开它，将 **MacLC** 拖入**应用程序**。
 3. 打开 MacLC。首次打开时 macOS 会拦截：点击**完成**，然后打开**系统设置 › 隐私与安全性**，滚动到**安全性**，点击“已阻止使用 MacLC”旁边的**仍要打开**，再用 Touch ID 或密码确认。每个版本只需操作这一次。
 
@@ -223,10 +223,10 @@ MacLC 不附带任何电影、剧集或流媒体源。扩展插件均为第三�
 xattr -dr com.apple.quarantine /Applications/MacLC.app
 ```
 
-核对你下载的文件与发布版本完全一致（预期值见发布页面；1.9 版本为 `bcad431f7b0d8886d0bd5fe348c2b946174ee325e86ef3dc8a654ed0d0146ddb`）：
+核对你下载的文件与发布版本完全一致（预期值见发布页面；2.0 版本为 `d4db26d875a18f4dec796f2dbad0bcec1e4a8a5126f9f5b921df8ba6f2c4d95f`）：
 
 ```bash
-shasum -a 256 ~/Downloads/maclc-1.9.dmg
+shasum -a 256 ~/Downloads/maclc-2.0.dmg
 ```
 
 如果 macOS 提示 MacLC“已损坏，无法打开”，说明下载不完整：请将其删除并重新下载，切勿绕过该提示。

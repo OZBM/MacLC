@@ -207,7 +207,7 @@ Une seule fenêtre, une barre latérale et un champ de recherche. Chaque ligne d
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="Télécharger MacLC" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
 </p>
 
-1. Téléchargez `maclc-1.9.dmg` (57,7 Mo) depuis [la dernière version](https://github.com/OZBM/MacLC/releases/latest).
+1. Téléchargez `maclc-2.0.dmg` (58,1 Mo) depuis [la dernière version](https://github.com/OZBM/MacLC/releases/latest).
 2. Ouvrez l'image disque et glissez **MacLC** dans **Applications**.
 3. Ouvrez MacLC. La première fois, macOS bloque l'ouverture : cliquez sur **Terminé**, puis ouvrez **Réglages Système › Confidentialité et sécurité**, descendez jusqu'à **Sécurité** et cliquez sur **Ouvrir quand même** à côté du message « L'ouverture de MacLC a été bloquée pour protéger votre Mac ». Confirmez avec Touch ID ou votre mot de passe. Vous ne le faites qu'une seule fois par version.
 
@@ -223,10 +223,10 @@ Plutôt que **Ouvrir quand même**, vous pouvez retirer l'attribut « téléchar
 xattr -dr com.apple.quarantine /Applications/MacLC.app
 ```
 
-Vérifiez que votre copie est identique à celle publiée (la valeur attendue figure sur la page de la version ; pour la 1.9, c'est `bcad431f7b0d8886d0bd5fe348c2b946174ee325e86ef3dc8a654ed0d0146ddb`) :
+Vérifiez que votre copie est identique à celle publiée (la valeur attendue figure sur la page de la version ; pour la 2.0, c'est `d4db26d875a18f4dec796f2dbad0bcec1e4a8a5126f9f5b921df8ba6f2c4d95f`) :
 
 ```bash
-shasum -a 256 ~/Downloads/maclc-1.9.dmg
+shasum -a 256 ~/Downloads/maclc-2.0.dmg
 ```
 
 Si macOS indique un jour que MacLC « est endommagé et ne peut pas être ouvert », le téléchargement est incomplet : supprimez-le et téléchargez-le de nouveau. Ne contournez pas ce message.
