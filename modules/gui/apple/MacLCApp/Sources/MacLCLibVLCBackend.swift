@@ -32,6 +32,13 @@ import CLibVLC
 import Foundation
 import MacLCUI
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+typealias MacLCPlatformView = UIView
+#else
+import AppKit
+typealias MacLCPlatformView = NSView
+#endif
 
 public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     private let instance: OpaquePointer
@@ -50,6 +57,11 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     /// queued while the backend goes away finds nil instead of freed memory.
     private final class Box { weak var backend: MacLCLibVLCBackend? }
     private let box = Box()
+    /// libvlc's drawable for the backend's whole life. The player's video
+    /// surfaces come and go (a track change, the player closing); they host
+    /// this view instead of handing libvlc a new one, so a video output that
+    /// opens between two surfaces still has somewhere to draw.
+    private let videoContainer = MacLCPlatformView()
 
     public init(arguments: [String]) {
         // An option the core rejects makes libvlc_new fail: start without the
@@ -102,6 +114,16 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
         table.initialize(to: callbacks)
         box.backend = self
         player = libvlc_media_player_new(instance, table, Unmanaged.passRetained(box).toOpaque())
+        #if canImport(UIKit)
+        videoContainer.backgroundColor = .black
+        videoContainer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        // Taps belong to the player (controls, drag to close), not to
+        // libvlc's own tap recognizer for disc menus.
+        videoContainer.isUserInteractionEnabled = false
+        #else
+        videoContainer.autoresizingMask = [.width, .height]
+        #endif
+        libvlc_media_player_set_nsobject(player, Unmanaged.passUnretained(videoContainer).toOpaque())
     }
 
     private let table: UnsafeMutablePointer<libvlc_media_player_cbs>
@@ -174,7 +196,9 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
             libvlc_media_tracklist_delete(list)
         }
         playerStore?.tracks = tracks
-        playerStore?.isVideo = tracks.contains { $0.kind == .video }
+        // The list empties when a media ends: keep the last answer until the
+        // next media's tracks arrive, or the video surface would go and come back.
+        if !tracks.isEmpty { playerStore?.isVideo = tracks.contains { $0.kind == .video } }
     }
 
     private func reloadChapters() {
@@ -273,13 +297,14 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
         _ = libvlc_media_player_set_equalizer(player, eq)
     }
     public func attachVideo(to view: AnyObject) {
-        libvlc_media_player_set_nsobject(player, Unmanaged.passUnretained(view).toOpaque())
+        guard let host = view as? MacLCPlatformView else { return }
+        videoContainer.removeFromSuperview()
+        videoContainer.frame = host.bounds
+        host.addSubview(videoContainer)
     }
     public func detachVideo(from view: AnyObject) {
-        // A new surface can attach before the old one goes away: leave it alone.
-        if libvlc_media_player_get_nsobject(player) == Unmanaged.passUnretained(view).toOpaque() {
-            libvlc_media_player_set_nsobject(player, nil)
-        }
+        // A new surface can take the view before the old one goes away.
+        if videoContainer.superview === view as? MacLCPlatformView { videoContainer.removeFromSuperview() }
     }
 
     // MARK: PlayQueueBackend

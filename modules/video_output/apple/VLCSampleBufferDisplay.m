@@ -44,6 +44,31 @@
 #include "maclc_hdr_vars.h"
 #include "maclc_upscale_vars.h"
 #include "maclc_sdr2hdr.h"
+#include <vlc_configuration.h>
+
+/* The maclc-hdr-* options are declared by the Mac interface module. Where it
+ * is not built (iOS, visionOS) they do not exist, and var_Inherit would read a
+ * missing option: fall back to the defaults (auto, no hint, unknown peak). */
+static char *InheritHDRString(vout_display_t *vd, const char *name)
+{
+    return config_FindConfig(name) ? var_InheritString(vd, name) : NULL;
+}
+
+static bool InheritHDRBool(vout_display_t *vd, const char *name)
+{
+    return config_FindConfig(name) ? var_InheritBool(vd, name) : false;
+}
+
+static float InheritHDRFloat(vout_display_t *vd, const char *name)
+{
+    return config_FindConfig(name) ? var_InheritFloat(vd, name) : 0.0f;
+}
+
+/* var_Create inherits through the same lookup. */
+static int InheritFlag(const char *name)
+{
+    return config_FindConfig(name) ? VLC_VAR_DOINHERIT : 0;
+}
 
 #if TARGET_OS_OSX
 #import <IOKit/ps/IOPowerSources.h>
@@ -2418,12 +2443,12 @@ static int Open (vout_display_t *vd,
             return VLC_EGENERIC;
         }
 #endif
-        char *request = var_InheritString(vd, MACLC_HDR_VAR_PRESENTATION);
+        char *request = InheritHDRString(vd, MACLC_HDR_VAR_PRESENTATION);
         const enum maclc_hdr_presentation presentation =
             maclc_hdr_presentation_parse(request);
         free(request);
         const bool has_dovi = fmt->dovi.rpu_present ||
-                              var_InheritBool(vd, MACLC_HDR_VAR_DOVI_HINT);
+                              InheritHDRBool(vd, MACLC_HDR_VAR_DOVI_HINT);
 
         if (fmt->dovi.profile == 5) {
             msg_Dbg(vd, "Dolby Vision profile 5 has no standard base layer; "
@@ -2445,7 +2470,7 @@ static int Open (vout_display_t *vd,
          * RPU changes the picture. */
         if (has_dovi && presentation == MACLC_HDR_PRESENTATION_AUTO) {
             const float display_peak =
-                var_InheritFloat(vd, MACLC_HDR_VAR_DISPLAY_PEAK);
+                InheritHDRFloat(vd, MACLC_HDR_VAR_DISPLAY_PEAK);
             const unsigned max_cll = fmt->lighting.MaxCLL
                                    ? fmt->lighting.MaxCLL
                                    : vd->source->lighting.MaxCLL;
@@ -2608,13 +2633,13 @@ static int Open (vout_display_t *vd,
 
         /* MacLC presentation and picture mode: read once, then kept live on
          * the video output thread, which is what the interface reaches. */
-        char *presentation = var_InheritString(vd, MACLC_HDR_VAR_PRESENTATION);
+        char *presentation = InheritHDRString(vd, MACLC_HDR_VAR_PRESENTATION);
         sys.maclcPresentation = maclc_hdr_presentation_parse(presentation);
         free(presentation);
-        char *picture = var_InheritString(vd, MACLC_HDR_VAR_PICTURE);
+        char *picture = InheritHDRString(vd, MACLC_HDR_VAR_PICTURE);
         sys.maclcPicture = maclc_hdr_picture_parse(picture);
         free(picture);
-        char *hlg = var_InheritString(vd, MACLC_HDR_VAR_HLG);
+        char *hlg = InheritHDRString(vd, MACLC_HDR_VAR_HLG);
         sys.maclcHLG = maclc_hdr_hlg_parse(hlg);
         free(hlg);
         msg_Dbg(vd, "HDR presentation %s, picture mode %s, HLG for the %s",
@@ -2627,15 +2652,15 @@ static int Open (vout_display_t *vd,
         sys.publishedActive = NULL;
         if (vout_obj != NULL) {
             var_Create(vout_obj, MACLC_HDR_VAR_PRESENTATION,
-                       VLC_VAR_STRING | VLC_VAR_DOINHERIT);
+                       VLC_VAR_STRING | InheritFlag(MACLC_HDR_VAR_PRESENTATION));
             var_AddCallback(vout_obj, MACLC_HDR_VAR_PRESENTATION,
                             MacLCPresentationCallback, (__bridge void*)sys);
             var_Create(vout_obj, MACLC_HDR_VAR_PICTURE,
-                       VLC_VAR_STRING | VLC_VAR_DOINHERIT);
+                       VLC_VAR_STRING | InheritFlag(MACLC_HDR_VAR_PICTURE));
             var_AddCallback(vout_obj, MACLC_HDR_VAR_PICTURE,
                             MacLCPictureCallback, (__bridge void*)sys);
             var_Create(vout_obj, MACLC_HDR_VAR_HLG,
-                       VLC_VAR_STRING | VLC_VAR_DOINHERIT);
+                       VLC_VAR_STRING | InheritFlag(MACLC_HDR_VAR_HLG));
             var_AddCallback(vout_obj, MACLC_HDR_VAR_HLG,
                             MacLCHLGCallback, (__bridge void*)sys);
             var_Create(vout_obj, MACLC_HDR_VAR_CAPS, VLC_VAR_INTEGER);

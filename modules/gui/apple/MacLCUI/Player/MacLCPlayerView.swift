@@ -99,7 +99,9 @@ public struct MacLCPlayerView: View {
         .onAppear { focused = true; scheduleHide() }
         .onDisappear { hideTask?.cancel() }
         .animation(.easeInOut(duration: 0.25), value: controlsVisible)
+        #if !os(iOS)
         .focusable()
+        #endif
         .focused($focused)
         .focusEffectDisabled()
         .onKeyPress(.space) { player.togglePlayPause(); return .handled }
