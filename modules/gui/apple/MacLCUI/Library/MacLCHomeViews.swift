@@ -647,41 +647,7 @@ private struct MacLCGroupItemsView: View {
     }
 }
 
-private struct MacLCGroupMenu: View {
-    @Environment(MacLCAppModel.self) private var app
-    @Environment(LibraryStore.self) private var library
-
-    var group: MediaGroup
-
-    var body: some View {
-        Button {
-            Task {
-                let items = await library.items(in: group)
-                app.play(items)
-            }
-        } label: {
-            Label("Play", systemImage: "play")
-        }
-
-        Button {
-            Task {
-                let items = await library.items(in: group)
-                app.queue.enqueue(items, next: true)
-            }
-        } label: {
-            Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward")
-        }
-
-        Button {
-            Task {
-                let items = await library.items(in: group)
-                app.queue.enqueue(items)
-            }
-        } label: {
-            Label("Add to Play Queue", systemImage: "text.append")
-        }
-    }
-}
+// MacLCGroupMenu: in MacLCAlbumViews.swift.
 
 // MARK: - Search Matching
 
