@@ -46,6 +46,7 @@ import Testing
     @Test func coreArgumentsFoldModuleListsAndSkipInterfaceKeys() {
         let defaults = UserDefaults(suiteName: "MacLCSettingsArgumentTests")!
         defaults.removePersistentDomain(forName: "MacLCSettingsArgumentTests")
+        defer { defaults.removePersistentDomain(forName: "MacLCSettingsArgumentTests") }
         let backend = MacLCDefaultsSettingsBackend(sections: [], defaults: defaults)
         backend.setValue(.bool(true), for: "audio-filter-normvol")
         backend.setValue(.bool(true), for: "audio-filter-headphone")
@@ -64,6 +65,7 @@ import Testing
     @Test func catalogKindsAndCoreScales() {
         let defaults = UserDefaults(suiteName: "MacLCSettingsKindTests")!
         defaults.removePersistentDomain(forName: "MacLCSettingsKindTests")
+        defer { defaults.removePersistentDomain(forName: "MacLCSettingsKindTests") }
         let backend = MacLCDefaultsSettingsBackend(sections: MacLCSettingsCatalog.sections, defaults: defaults)
         backend.setValue(.double(1.0), for: "rate")
         backend.setValue(.int(100), for: "auhal-volume")

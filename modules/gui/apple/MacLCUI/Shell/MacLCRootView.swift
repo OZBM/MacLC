@@ -44,6 +44,12 @@ public struct MacLCRootView: View {
     ]
 
     public var body: some View {
+        // Last, so the mini player, the player cover and the ornament,
+        // attached below, see the stores too.
+        shell.maclcEnvironment(app)
+    }
+
+    private var shell: some View {
         TabView(selection: $app.section) {
             ForEach(MacLCSection.Group.allCases, id: \.self) { group in
                 let members = sections.filter { $0.group == group }
@@ -57,7 +63,6 @@ public struct MacLCRootView: View {
         .tabViewStyle(.sidebarAdaptable)
         .searchable(text: $app.searchText, prompt: app.section.searchPrompt)
         .modifier(MacLCPromptHost(app: app))
-        .maclcEnvironment(app)
         #if os(iOS)
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: app.player.current != nil) {
@@ -75,11 +80,6 @@ public struct MacLCRootView: View {
             MacLCPlayerView()
         }
         #else
-        .safeAreaInset(edge: .bottom) {
-            if app.player.current != nil, !app.isPlayerPresented {
-                MacLCMiniPlayer().padding(.horizontal, 24).padding(.bottom, 12)
-            }
-        }
         .overlay {
             if app.isPlayerPresented { MacLCPlayerView().transition(.opacity) }
         }
@@ -92,6 +92,15 @@ public struct MacLCRootView: View {
                 MacLCSectionView(section: section)
                     .navigationTitle(section.title)
             }
+            #if os(macOS)
+            // Per tab, not on the TabView: the Mac's sidebar TabView does not
+            // pass an outer inset down, so footers (the queue's) went under it.
+            .safeAreaInset(edge: .bottom) {
+                if app.player.current != nil, !app.isPlayerPresented {
+                    MacLCMiniPlayer().padding(.horizontal, 24).padding(.bottom, 12)
+                }
+            }
+            #endif
         }
         // The iPhone tab bar keeps the main sections; the rest stay in the
         // sidebar (iPad, Mac, visionOS) and in the tab bar's sidebar button.
