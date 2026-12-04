@@ -201,6 +201,7 @@ public final class MacLCAppModel {
     public let library: LibraryStore
     public let browse: BrowseStore
     public let settings: SettingsStore
+    public let extras: MacLCExtraStores
     public var section: MacLCSection = .home
     /// The full-screen player is up (iPhone, iPad, visionOS; on the Mac the
     /// video window plays this role).
@@ -213,6 +214,7 @@ public final class MacLCAppModel {
         library = LibraryStore(backend: backend.library)
         browse = BrowseStore(backend: backend.browse)
         settings = SettingsStore(backend: backend.settings)
+        extras = MacLCExtraStores(backend: backend.extras)
     }
 
     /// Plays items from any screen and brings the player up for video.

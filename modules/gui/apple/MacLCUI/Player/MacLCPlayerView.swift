@@ -36,7 +36,7 @@ public struct MacLCPlayerView: View {
     @Environment(PlayerStore.self) private var player
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
-    @State private var showEffects = false
+    @State private var sheet: MacLCPlayerSheet?
     @State private var showQueue = false
     @State private var dragOffset: CGFloat = 0
 
@@ -51,7 +51,7 @@ public struct MacLCPlayerView: View {
                 MacLCNowPlayingArtwork()
             }
             if controlsVisible {
-                MacLCPlayerControls(close: close, showEffects: $showEffects, showQueue: $showQueue)
+                MacLCPlayerControls(close: close, sheet: $sheet, showQueue: $showQueue)
                     .transition(.opacity)
             }
             if let message = player.osdMessage {
@@ -80,7 +80,13 @@ public struct MacLCPlayerView: View {
         #if os(macOS)
         .onContinuousHover { _ in showControls() }
         #endif
-        .sheet(isPresented: $showEffects) { MacLCEffectsView() }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .effects: MacLCEffectsView()
+            case .info: MacLCMediaInfoView(item: player.current)
+            case .bookmarks: MacLCBookmarksView()
+            }
+        }
         .maclcInspector(isPresented: $showQueue) { MacLCPlayQueueView() }
         .onChange(of: player.state) { scheduleHide() }
         .onAppear { scheduleHide() }
@@ -109,9 +115,15 @@ public struct MacLCPlayerView: View {
         guard player.state == .playing, player.isVideo else { return }
         hideTask = Task {
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled, !showEffects, !showQueue, !player.isScrubbing { controlsVisible = false }
+            if !Task.isCancelled, sheet == nil, !showQueue, !player.isScrubbing { controlsVisible = false }
         }
     }
+}
+
+/// The player's sheets, from its playback menu.
+enum MacLCPlayerSheet: String, Identifiable {
+    case effects, info, bookmarks
+    var id: String { rawValue }
 }
 
 /// Artwork and titles for audio.

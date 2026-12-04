@@ -1,4 +1,5 @@
 // Store and demo-backend behaviour the shared screens rely on.
+import Foundation
 import Testing
 @testable import MacLCUI
 
@@ -38,5 +39,23 @@ import Testing
     @Test func clockFormat() {
         #expect(Duration.seconds(3_723).clock == "1:02:03")
         #expect(Duration.seconds(65).clock == "1:05")
+    }
+}
+
+@MainActor @Suite struct MacLCSettingsArgumentTests {
+    @Test func coreArgumentsFoldModuleListsAndSkipInterfaceKeys() {
+        let defaults = UserDefaults(suiteName: "MacLCSettingsArgumentTests")!
+        defaults.removePersistentDomain(forName: "MacLCSettingsArgumentTests")
+        let backend = MacLCDefaultsSettingsBackend(sections: [], defaults: defaults)
+        backend.setValue(.bool(true), for: "audio-filter-normvol")
+        backend.setValue(.bool(true), for: "audio-filter-headphone")
+        backend.setValue(.bool(false), for: "control-growl")
+        backend.setValue(.bool(false), for: "sub-autodetect-file")
+        backend.setValue(.int(5), for: "volume-step")
+        backend.setValue(.bool(true), for: "VLCDisplayTrackNumberPlayQueueKey")
+        backend.setValue(.bool(true), for: "macosx-fspanel")
+        let args = backend.coreArguments()
+        #expect(args == ["--no-sub-autodetect-file", "--volume-step=5", "--audio-filter=headphone:normvol"])
+        #expect(backend.value(for: "missing") == nil)
     }
 }

@@ -222,8 +222,11 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
 public final class MacLCDefaultsSettingsBackend: SettingsBackend {
     private let defaults: UserDefaults
     private let catalog: [SettingSection]
-    public init(sections: [SettingSection], defaults: UserDefaults = .standard) {
+    private let factory: [String: SettingValue]
+    public init(sections: [SettingSection], defaultValues: [String: SettingValue] = [:],
+                defaults: UserDefaults = .standard) {
         catalog = sections
+        factory = defaultValues
         self.defaults = defaults
     }
     public func sections() -> [SettingSection] { catalog }
@@ -233,7 +236,7 @@ public final class MacLCDefaultsSettingsBackend: SettingsBackend {
         case let v as Int: .int(v)
         case let v as Double: .double(v)
         case let v as String: .string(v)
-        default: nil
+        default: factory[id]
         }
     }
     public func setValue(_ value: SettingValue, for id: String) {
@@ -250,15 +253,31 @@ public final class MacLCDefaultsSettingsBackend: SettingsBackend {
             defaults.removeObject(forKey: key)
         }
     }
-    /// libvlc_new arguments: "--option=value" for every stored value.
+    /// Options whose catalog id is "<list>-<module>": a switch that adds the
+    /// module to the core's list option (as VLCSimplePrefsController does).
+    static let moduleLists = ["audio-filter", "video-filter", "sub-source", "control", "extraintf"]
+
+    /// libvlc_new arguments for the values the user changed: "--name=value",
+    /// "--name" / "--no-name" for switches, module-list switches folded into
+    /// "--list=a:b". Interface-only keys (capitals, macosx-*) never reach the core.
     public func coreArguments() -> [String] {
-        defaults.dictionaryRepresentation().compactMap { key, value in
-            guard key.hasPrefix("MacLCOption.") else { return nil }
+        var lists: [String: [String]] = [:]
+        var arguments: [String] = []
+        let stored = defaults.dictionaryRepresentation()
+        for key in stored.keys.sorted() where key.hasPrefix("MacLCOption.") {
             let name = String(key.dropFirst("MacLCOption.".count))
+            guard name.range(of: "^[a-z0-9][a-z0-9-]*$", options: .regularExpression) != nil,
+                  !name.hasPrefix("macosx") else { continue }
+            let value = stored[key]!
+            if let list = Self.moduleLists.first(where: { name.hasPrefix($0 + "-") }), let on = value as? Bool {
+                if on { lists[list, default: []].append(String(name.dropFirst(list.count + 1))) }
+                continue
+            }
             switch value {
-            case let v as Bool: return v ? "--\(name)" : "--no-\(name)"
-            default: return "--\(name)=\(value)"
+            case let v as Bool: arguments.append(v ? "--\(name)" : "--no-\(name)")
+            default: arguments.append("--\(name)=\(value)")
             }
         }
+        return arguments + lists.keys.sorted().map { "--\($0)=\(lists[$0]!.joined(separator: ":"))" }
     }
 }

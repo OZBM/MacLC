@@ -40,14 +40,13 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     private var order: [Int] = []        // queue indices in play order (shuffle)
 
     public init(arguments: [String]) {
-        let args = ["--no-video-title-show"] + arguments
-        var cArgs = args.map { strdup($0) }
-        defer { cArgs.forEach { free($0) } }
-        instance = cArgs.withUnsafeMutableBufferPointer { buffer in
-            buffer.baseAddress!.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: buffer.count) {
-                libvlc_new(Int32(buffer.count), $0)
-            }
+        // An option the core rejects makes libvlc_new fail: start without the
+        // user's options rather than not at all.
+        guard let instance = Self.makeInstance(["--no-video-title-show"] + arguments)
+                ?? Self.makeInstance(["--no-video-title-show"]) else {
+            fatalError("libvlc could not start")
         }
+        self.instance = instance
         var callbacks = libvlc_media_player_cbs()
         callbacks.version = 0
         callbacks.on_state_changed = { opaque, state in
@@ -90,6 +89,16 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     }
 
     private let table: UnsafeMutablePointer<libvlc_media_player_cbs>
+
+    private static func makeInstance(_ args: [String]) -> OpaquePointer? {
+        var cArgs = args.map { strdup($0) }
+        defer { cArgs.forEach { free($0) } }
+        return cArgs.withUnsafeMutableBufferPointer { buffer in
+            buffer.baseAddress!.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: buffer.count) {
+                libvlc_new(Int32(buffer.count), $0)
+            }
+        }
+    }
 
     isolated deinit {
         libvlc_media_player_release(player)

@@ -38,7 +38,8 @@ public final class MacLCDemoBackend: PlayerBackend, PlayQueueBackend, LibraryBac
 
     public static func makeApp() -> MacLCAppModel {
         let demo = MacLCDemoBackend()
-        return MacLCAppModel(backend: MacLCBackend(player: demo, queue: demo, library: demo, browse: demo, settings: demo))
+        return MacLCAppModel(backend: MacLCBackend(player: demo, queue: demo, library: demo, browse: demo, settings: demo,
+                                                   extras: demo))
     }
 
     // MARK: Sample data

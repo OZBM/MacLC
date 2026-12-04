@@ -64,7 +64,8 @@ struct MacLCMultiplatformApp: App {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         #endif
         let files = MacLCFileLibraryBackend()
-        let settings = MacLCDefaultsSettingsBackend(sections: MacLCDemoBackend().sections())
+        let settings = MacLCDefaultsSettingsBackend(sections: MacLCSettingsCatalog.sections,
+                                                    defaultValues: MacLCSettingsCatalog.defaultValues)
         #if MACLC_LIBVLC
         let engine = MacLCLibVLCBackend(arguments: settings.coreArguments())
         return MacLCAppModel(backend: MacLCBackend(player: engine, queue: engine, library: files, browse: files,

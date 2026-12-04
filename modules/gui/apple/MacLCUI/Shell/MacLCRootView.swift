@@ -115,7 +115,7 @@ public struct MacLCSectionView: View {
         case .groups: MacLCGroupsView()
         case .browse: MacLCBrowseView()
         case .queue: MacLCPlayQueueView()
-        case .settings: MacLCSettingsView()
+        case .settings: MacLCSettingsView().toolbar { MacLCToolsMenu() }
         default:
             ContentUnavailableView(section.title, systemImage: section.symbol,
                                    description: Text("Available in MacLC for Mac."))
@@ -133,6 +133,19 @@ extension View {
             .environment(app.library)
             .environment(app.browse)
             .environment(app.settings)
+            .environment(app.extras.music)
+            .environment(app.extras.videoLibrary)
+            .environment(app.extras.playlistEditing)
+            .environment(app.extras.titles)
+            .environment(app.extras.resume)
+            .environment(app.extras.openMedia)
+            .environment(app.extras.effects)
+            .environment(app.extras.mediaInfo)
+            .environment(app.extras.bookmarks)
+            .environment(app.extras.messages)
+            .environment(app.extras.convert)
+            .environment(app.extras.errors)
+            .environment(app.extras.hdrTelemetry)
     }
 
     /// An inspector on macOS and iPadOS (a sheet on iPhone, as the system
@@ -151,4 +164,41 @@ extension View {
 #Preview("Shell") {
     let app = MacLCDemoBackend.makeApp()
     MacLCRootView(app: app)
+}
+
+/// About, Open Media, Convert, Messages and Errors: the Mac app's Window and
+/// Help menu items, reachable on every platform from the Settings tab.
+struct MacLCToolsMenu: ToolbarContent {
+    enum Tool: String, Identifiable {
+        case about, open, convert, messages, errors
+        var id: String { rawValue }
+    }
+    @State private var tool: Tool?
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button { tool = .open } label: { Label("Open Media…", systemImage: "plus") }
+                Button { tool = .convert } label: { Label("Convert and Save…", systemImage: "arrow.triangle.2.circlepath") }
+                Divider()
+                Button { tool = .messages } label: { Label("Messages", systemImage: "text.bubble") }
+                Button { tool = .errors } label: { Label("Errors and Warnings", systemImage: "exclamationmark.triangle") }
+                Divider()
+                Button { tool = .about } label: { Label("About MacLC", systemImage: "info.circle") }
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
+            .sheet(item: $tool) { tool in
+                NavigationStack {
+                    switch tool {
+                    case .about: MacLCAboutView()
+                    case .open: MacLCOpenMediaView()
+                    case .convert: MacLCConvertView()
+                    case .messages: MacLCMessagesView()
+                    case .errors: MacLCErrorsView()
+                    }
+                }
+            }
+        }
+    }
 }

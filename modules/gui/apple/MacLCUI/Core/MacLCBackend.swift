@@ -107,10 +107,13 @@ public struct MacLCBackend {
     public var library: any LibraryBackend
     public var browse: any BrowseBackend
     public var settings: any SettingsBackend
+    /// The secondary screens' backends (MacLCExtras.swift).
+    public var extras: any MacLCExtrasBackend
     public init(player: any PlayerBackend, queue: any PlayQueueBackend, library: any LibraryBackend,
-                browse: any BrowseBackend, settings: any SettingsBackend) {
+                browse: any BrowseBackend, settings: any SettingsBackend,
+                extras: any MacLCExtrasBackend = MacLCBasicExtras()) {
         self.player = player; self.queue = queue; self.library = library
-        self.browse = browse; self.settings = settings
+        self.browse = browse; self.settings = settings; self.extras = extras
     }
 }
 

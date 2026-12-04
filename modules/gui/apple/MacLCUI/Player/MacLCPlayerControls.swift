@@ -31,7 +31,7 @@ struct MacLCPlayerControls: View {
     @Environment(PlayerStore.self) private var player
     @Environment(PlayQueueStore.self) private var queue
     var close: () -> Void
-    @Binding var showEffects: Bool
+    @Binding var sheet: MacLCPlayerSheet?
     @Binding var showQueue: Bool
 
     var body: some View {
@@ -71,7 +71,7 @@ struct MacLCPlayerControls: View {
                     MacLCTrackMenu(kind: .audio)
                     MacLCTrackMenu(kind: .subtitle)
                     if !player.chapters.isEmpty { MacLCChapterMenu() }
-                    MacLCPlaybackMenu(showEffects: $showEffects)
+                    MacLCPlaybackMenu(sheet: $sheet)
                     Button { showQueue.toggle() } label: { Image(systemName: "list.number").maclcHitTarget() }
                         .maclcGlassButton()
                         .accessibilityLabel("Play queue")
@@ -229,7 +229,7 @@ struct MacLCChapterMenu: View {
 /// Speed, aspect ratio, A-B loop, snapshot, effects.
 struct MacLCPlaybackMenu: View {
     @Environment(PlayerStore.self) private var player
-    @Binding var showEffects: Bool
+    @Binding var sheet: MacLCPlayerSheet?
     static let rates: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]
     static let ratios: [String?] = [nil, "16:9", "4:3", "21:9", "1:1", "16:10", "2.35:1"]
 
@@ -254,7 +254,9 @@ struct MacLCPlaybackMenu: View {
                 Button { player.takeSnapshot() } label: { Label("Snapshot", systemImage: "camera") }
             }
             Divider()
-            Button { showEffects = true } label: { Label("Effects and Sync…", systemImage: "slider.horizontal.3") }
+            Button { sheet = .effects } label: { Label("Effects and Sync…", systemImage: "slider.horizontal.3") }
+            Button { sheet = .bookmarks } label: { Label("Bookmarks…", systemImage: "bookmark") }
+            Button { sheet = .info } label: { Label("Media Information…", systemImage: "info.circle") }
         } label: {
             Image(systemName: "ellipsis").maclcHitTarget()
         }
