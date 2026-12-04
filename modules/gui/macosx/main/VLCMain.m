@@ -560,6 +560,10 @@ static VLCMain *sharedInstance = nil;
             [MacLCWhatsNew presentIfNeededIn:self->_libraryWindowController.window];
         });
     }
+    /* The shared SwiftUI interface in its own window, opt-in while it is
+     * tested (MACLC_SWIFTUI_SHELL=1 or the MacLCSwiftUIShell default). */
+    if (MacLCShellHost.isEnabled)
+        [MacLCShellHost.shared showWindow];
     /* MACLC_DEBUG_SUPPORT=1 opens the Support MacLC sheet 2.5 s after launch
      * (headless captures). */
     if (getenv("MACLC_DEBUG_SUPPORT") != NULL) {

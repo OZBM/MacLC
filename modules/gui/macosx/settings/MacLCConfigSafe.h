@@ -37,3 +37,9 @@ float MacLCConfigGetFloat(const char *name, float fallback);
 void MacLCConfigPutPsz(const char *name, const char *value);  // no-op when absent
 void MacLCConfigPutInt(const char *name, int64_t value);      // no-op when absent
 void MacLCConfigPutFloat(const char *name, float value);      // no-op when absent
+
+/// Writes the configuration file now (the shared settings screen saves on
+/// every change, as it has no Apply button).
+void MacLCConfigSave(void);
+/// Every option back to its default, then saved.
+void MacLCConfigResetAll(void);

@@ -140,7 +140,52 @@ libmacosx_plugin_la_SWIFT_srcs = \
 	gui/macosx/addons/watch/MacLCWatchShelves.swift \
 	gui/macosx/support/MacLCSupport.swift \
 	gui/macosx/support/MacLCSupportNudge.swift \
-	gui/macosx/support/MacLCWhatsNew.swift
+	gui/macosx/support/MacLCWhatsNew.swift \
+	gui/macosx/swiftui/MacLCPluginLibraryBackend.swift \
+	gui/macosx/swiftui/MacLCPluginPlayerBackend.swift \
+	gui/macosx/swiftui/MacLCPluginSettingsBackend.swift \
+	gui/macosx/swiftui/MacLCShellHost.swift \
+	$(libmacosx_plugin_la_MACLCUI_srcs)
+# The shared SwiftUI interface (MacLCUI, the iPhone, iPad and Vision Pro
+# screens), compiled into this module; swiftui/ connects it to the engine.
+libmacosx_plugin_la_MACLCUI_srcs = \
+	gui/apple/MacLCUI/Browse/MacLCBrowseComponents.swift \
+	gui/apple/MacLCUI/Browse/MacLCBrowseView.swift \
+	gui/apple/MacLCUI/Browse/MacLCOpenMediaView.swift \
+	gui/apple/MacLCUI/Core/MacLCBackend.swift \
+	gui/apple/MacLCUI/Core/MacLCExtras.swift \
+	gui/apple/MacLCUI/Core/MacLCModels.swift \
+	gui/apple/MacLCUI/Core/MacLCPortableBackends.swift \
+	gui/apple/MacLCUI/Core/MacLCStores.swift \
+	gui/apple/MacLCUI/Design/MacLCGlass.swift \
+	gui/apple/MacLCUI/Library/MacLCAlbumViews.swift \
+	gui/apple/MacLCUI/Library/MacLCHomeHero.swift \
+	gui/apple/MacLCUI/Library/MacLCHomeViews.swift \
+	gui/apple/MacLCUI/Library/MacLCMediaComponents.swift \
+	gui/apple/MacLCUI/Library/MacLCMusicViews.swift \
+	gui/apple/MacLCUI/Library/MacLCPlaylistViews.swift \
+	gui/apple/MacLCUI/Library/MacLCShowViews.swift \
+	gui/apple/MacLCUI/Library/MacLCVideoViews.swift \
+	gui/apple/MacLCUI/Panels/MacLCAboutView.swift \
+	gui/apple/MacLCUI/Panels/MacLCBookmarksView.swift \
+	gui/apple/MacLCUI/Panels/MacLCConvertView.swift \
+	gui/apple/MacLCUI/Panels/MacLCEffectsView.swift \
+	gui/apple/MacLCUI/Panels/MacLCEqualizerView.swift \
+	gui/apple/MacLCUI/Panels/MacLCErrorsView.swift \
+	gui/apple/MacLCUI/Panels/MacLCMediaInfoView.swift \
+	gui/apple/MacLCUI/Panels/MacLCMessagesView.swift \
+	gui/apple/MacLCUI/Panels/MacLCSyncView.swift \
+	gui/apple/MacLCUI/Panels/MacLCVideoEffectsView.swift \
+	gui/apple/MacLCUI/Player/MacLCPlayerControls.swift \
+	gui/apple/MacLCUI/Player/MacLCPlayerView.swift \
+	gui/apple/MacLCUI/Preview/MacLCDemoBackend.swift \
+	gui/apple/MacLCUI/Queue/MacLCPlayQueueView.swift \
+	gui/apple/MacLCUI/Queue/MacLCQueueComponents.swift \
+	gui/apple/MacLCUI/Settings/MacLCHotkeysView.swift \
+	gui/apple/MacLCUI/Settings/MacLCSettingsCatalog.swift \
+	gui/apple/MacLCUI/Settings/MacLCSettingsView.swift \
+	gui/apple/MacLCUI/Shell/MacLCRootView.swift \
+	gui/apple/MacLCUI/Shell/MacLCSection.swift
 # The bridging header and every header it imports (for rebuilds).
 libmacosx_plugin_la_SWIFT_deps = \
 	gui/macosx/MacLC-Bridging-Header.h \
@@ -157,7 +202,10 @@ libmacosx_plugin_la_SWIFT_deps = \
 	gui/macosx/addons/watch/MacLCWatchLibrarySections.h \
 	gui/macosx/medialib/sections/MacLCLibrarySectionViewController.h \
 	gui/macosx/medialib/MacLCLibraryTypes.h \
-	gui/macosx/theme/MacLCGlyphTile.h
+	gui/macosx/theme/MacLCGlyphTile.h \
+	gui/macosx/settings/MacLCConfigSafe.h \
+	gui/macosx/swiftui/MacLCLibraryBridge.h \
+	gui/macosx/swiftui/MacLCPlayerBridge.h
 
 gui/macosx/MacLC-Swift.h: $(libmacosx_plugin_la_SWIFT_srcs) $(libmacosx_plugin_la_SWIFT_deps)
 	$(AM_V_at)$(MKDIR_P) gui/macosx
@@ -182,6 +230,10 @@ EXTRA_DIST += $(libmacosx_plugin_la_SWIFT_srcs) gui/macosx/MacLC-Bridging-Header
 CLEANFILES += gui/macosx/MacLCSwift.o
 
 libmacosx_plugin_la_SOURCES = \
+	gui/macosx/swiftui/MacLCLibraryBridge.h \
+	gui/macosx/swiftui/MacLCLibraryBridge.m \
+	gui/macosx/swiftui/MacLCPlayerBridge.h \
+	gui/macosx/swiftui/MacLCPlayerBridge.m \
 	gui/macosx/coreinteraction/VLCHotkeysController.h \
 	gui/macosx/coreinteraction/VLCHotkeysController.m \
 	gui/macosx/coreinteraction/VLCVideoFilterHelper.h \

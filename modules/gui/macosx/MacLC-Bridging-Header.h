@@ -38,3 +38,6 @@
 #import "addons/watch/MacLCWatchSections.h"
 #import "addons/watch/MacLCWatchLibrarySections.h"
 #import "theme/MacLCGlyphTile.h"
+#import "settings/MacLCConfigSafe.h"
+#import "swiftui/MacLCLibraryBridge.h"
+#import "swiftui/MacLCPlayerBridge.h"

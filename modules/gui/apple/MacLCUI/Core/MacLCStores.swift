@@ -109,6 +109,7 @@ public final class PlayQueueStore {
         let all = RepeatMode.allCases
         backend.setRepeat(all[(all.firstIndex(of: repeatMode)! + 1) % all.count])
     }
+    public func setRepeat(_ mode: RepeatMode) { backend.setRepeat(mode) }
     public func toggleShuffle() { backend.setShuffle(!isShuffled) }
     public func sort(by key: QueueSortKey, ascending: Bool) { backend.sort(by: key, ascending: ascending) }
 }
@@ -207,6 +208,12 @@ public final class MacLCAppModel {
     /// video window plays this role).
     public var isPlayerPresented = false
     public var searchText = ""
+    /// False in the macOS plugin, whose own video window shows the video:
+    /// play() then leaves the SwiftUI player down.
+    public var hostsVideo = true
+    /// What opening the player does when hostsVideo is false (the plugin
+    /// brings its video window forward).
+    @ObservationIgnored public var showExternalPlayer: () -> Void = {}
 
     public init(backend: MacLCBackend) {
         player = PlayerStore(backend: backend.player)
@@ -221,6 +228,11 @@ public final class MacLCAppModel {
     public func play(_ items: [MediaItem], startAt index: Int = 0) {
         guard items.indices.contains(index) else { return }
         queue.play(items, startAt: index)
-        if items[index].kind == .video || items[index].kind == .stream { isPlayerPresented = true }
+        if items[index].kind == .video || items[index].kind == .stream { openPlayer() }
+    }
+
+    /// Brings the player up: the SwiftUI one, or the host's video window.
+    public func openPlayer() {
+        if hostsVideo { isPlayerPresented = true } else { showExternalPlayer() }
     }
 }

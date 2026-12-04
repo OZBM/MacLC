@@ -58,4 +58,21 @@ import Testing
         #expect(args == ["--no-sub-autodetect-file", "--volume-step=5", "--audio-filter=headphone:normvol"])
         #expect(backend.value(for: "missing") == nil)
     }
+
+    /// Stored 1.0 and 100 come back as NSNumber, which also casts to Bool:
+    /// the catalog's kind must decide, and percent options reach the core scaled.
+    @Test func catalogKindsAndCoreScales() {
+        let defaults = UserDefaults(suiteName: "MacLCSettingsKindTests")!
+        defaults.removePersistentDomain(forName: "MacLCSettingsKindTests")
+        let backend = MacLCDefaultsSettingsBackend(sections: MacLCSettingsCatalog.sections, defaults: defaults)
+        backend.setValue(.double(1.0), for: "rate")
+        backend.setValue(.int(100), for: "auhal-volume")
+        backend.setValue(.string("auto"), for: "maclc-hdr-picture")
+        #expect(backend.value(for: "rate") == .double(1.0))
+        #expect(backend.value(for: "auhal-volume") == .int(100))
+        let args = backend.coreArguments()
+        #expect(args.contains("--rate=1.0"))
+        #expect(args.contains("--auhal-volume=256"))
+        #expect(!args.contains { $0.hasPrefix("--maclc-hdr") })
+    }
 }

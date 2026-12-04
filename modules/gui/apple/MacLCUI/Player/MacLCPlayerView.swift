@@ -39,6 +39,9 @@ public struct MacLCPlayerView: View {
     @State private var sheet: MacLCPlayerSheet?
     @State private var showQueue = false
     @State private var dragOffset: CGFloat = 0
+    /// Holds keyboard focus so Space and the arrows reach the player, not a
+    /// search field behind it, even while the controls are hidden.
+    @FocusState private var focused: Bool
 
     public init() {}
 
@@ -83,15 +86,22 @@ public struct MacLCPlayerView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .effects: MacLCEffectsView()
-            case .info: MacLCMediaInfoView(item: player.current)
-            case .bookmarks: MacLCBookmarksView()
+            case .info: NavigationStack { MacLCMediaInfoView(item: player.current) }
+            case .bookmarks: NavigationStack { MacLCBookmarksView() }
             }
         }
         .maclcInspector(isPresented: $showQueue) { MacLCPlayQueueView() }
         .onChange(of: player.state) { scheduleHide() }
-        .onAppear { scheduleHide() }
+        .onChange(of: player.isVideo) { scheduleHide() }
+        .onChange(of: player.isScrubbing) { scheduleHide() }
+        .onChange(of: sheet) { scheduleHide() }
+        .onChange(of: showQueue) { scheduleHide() }
+        .onAppear { focused = true; scheduleHide() }
+        .onDisappear { hideTask?.cancel() }
         .animation(.easeInOut(duration: 0.25), value: controlsVisible)
         .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
         .onKeyPress(.space) { player.togglePlayPause(); return .handled }
         .onKeyPress(.leftArrow) { player.jump(by: -10); return .handled }
         .onKeyPress(.rightArrow) { player.jump(by: 10); return .handled }

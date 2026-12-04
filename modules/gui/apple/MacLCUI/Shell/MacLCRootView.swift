@@ -189,14 +189,12 @@ struct MacLCToolsMenu: ToolbarContent {
                 Label("More", systemImage: "ellipsis.circle")
             }
             .sheet(item: $tool) { tool in
-                NavigationStack {
-                    switch tool {
-                    case .about: MacLCAboutView()
-                    case .open: MacLCOpenMediaView()
-                    case .convert: MacLCConvertView()
-                    case .messages: MacLCMessagesView()
-                    case .errors: MacLCErrorsView()
-                    }
+                switch tool {
+                case .open: MacLCOpenMediaView()  // brings its own NavigationStack
+                case .about: NavigationStack { MacLCAboutView() }
+                case .convert: NavigationStack { MacLCConvertView() }
+                case .messages: NavigationStack { MacLCMessagesView() }
+                case .errors: NavigationStack { MacLCErrorsView() }
                 }
             }
         }

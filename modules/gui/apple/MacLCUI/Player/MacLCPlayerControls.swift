@@ -54,18 +54,33 @@ struct MacLCPlayerControls: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 12) {
-            Button(action: close) { Image(systemName: "chevron.down").maclcHitTarget() }
-                .maclcGlassButton()
-                .accessibilityLabel("Close player")
-                .keyboardShortcut(.cancelAction)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(player.current?.title ?? "").font(.headline).lineLimit(1)
-                if let subtitle = player.current?.subtitle {
-                    Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-                }
+        // On a phone the title would be squeezed to nothing: the buttons get their own row.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { closeButton; titles.frame(minWidth: 160, alignment: .leading); Spacer(); buttons }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) { closeButton; titles; Spacer(minLength: 0) }
+                HStack { Spacer(minLength: 0); buttons }
             }
-            Spacer()
+        }
+    }
+
+    private var closeButton: some View {
+        Button(action: close) { Image(systemName: "chevron.down").maclcHitTarget() }
+            .maclcGlassButton()
+            .accessibilityLabel("Close player")
+            .keyboardShortcut(.cancelAction)
+    }
+
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(player.current?.title ?? "").font(.headline).lineLimit(1)
+            if let subtitle = player.current?.subtitle {
+                Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+            }
+        }
+    }
+
+    private var buttons: some View {
             MacLCGlassGroup(spacing: 8) {
                 HStack(spacing: 8) {
                     MacLCTrackMenu(kind: .audio)
@@ -77,7 +92,6 @@ struct MacLCPlayerControls: View {
                         .accessibilityLabel("Play queue")
                 }
             }
-        }
     }
 
     private var bottomBar: some View {
@@ -90,7 +104,12 @@ struct MacLCPlayerControls: View {
                     Text("\(player.rate, format: .number.precision(.fractionLength(0...2)))×").monospacedDigit()
                 }
                 Spacer()
-                Text("-" + (player.length - player.time).clock).monospacedDigit()
+                // Live streams have no length: no countdown.
+                if player.length > .zero {
+                    Text("-" + max(.zero, player.length - player.time).clock).monospacedDigit()
+                } else {
+                    Text("Live")
+                }
             }
             .font(.caption)
             .foregroundStyle(.white.opacity(0.8))
@@ -104,11 +123,18 @@ struct MacLCPlayerControls: View {
 struct MacLCTransport: View {
     @Environment(PlayerStore.self) private var player
     @Environment(PlayQueueStore.self) private var queue
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var narrow: Bool { sizeClass == .compact }
+    #else
+    private let narrow = false
+    #endif
     var large = false
 
     var body: some View {
         MacLCGlassGroup(spacing: large ? 20 : 8) {
-            HStack(spacing: large ? 28 : 8) {
+            // Five large buttons need 428 pt; an iPhone in portrait has 375 to 440.
+            HStack(spacing: large ? (narrow ? 12 : 28) : 8) {
                 if large {
                     button("backward.end.fill", "Previous") { queue.previous() }
                     button("gobackward.10", "Back 10 seconds") { player.jump(by: -10) }
@@ -116,7 +142,7 @@ struct MacLCTransport: View {
                 Button { player.togglePlayPause() } label: {
                     Image(systemName: player.state == .playing ? "pause.fill" : "play.fill")
                         .font(large ? .system(size: 34) : .title3)
-                        .frame(width: large ? 76 : 36, height: large ? 76 : 36)
+                        .frame(width: large ? (narrow ? 64 : 76) : 36, height: large ? (narrow ? 64 : 76) : 36)
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonBorderShape(.circle)
@@ -134,7 +160,8 @@ struct MacLCTransport: View {
 
     private func button(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(large ? .title2 : .body).frame(width: large ? 52 : 28, height: large ? 52 : 28)
+            Image(systemName: symbol).font(large ? .title2 : .body)
+                .frame(width: large ? (narrow ? 44 : 52) : 28, height: large ? (narrow ? 44 : 52) : 28)
         }
         .buttonBorderShape(.circle)
         .maclcGlassButton()
@@ -165,6 +192,9 @@ struct MacLCScrubber: View {
 
 struct MacLCTrackMenu: View {
     @Environment(PlayerStore.self) private var player
+    /// The importer hangs off the menu, not its items: menu items are not in the
+    /// view hierarchy once the menu closes, so they cannot present anything.
+    @State private var importingSubtitle = false
     var kind: TrackKind
 
     var body: some View {
@@ -172,7 +202,7 @@ struct MacLCTrackMenu: View {
         Menu {
             if kind == .subtitle {
                 Button { player.select(nil, kind: .subtitle) } label: {
-                    Label("Off", systemImage: tracks.contains(where: \.isSelected) ? "" : "checkmark")
+                    if tracks.contains(where: \.isSelected) { Text("Off") } else { Label("Off", systemImage: "checkmark") }
                 }
                 Divider()
             }
@@ -183,7 +213,7 @@ struct MacLCTrackMenu: View {
             }
             if kind == .subtitle {
                 Divider()
-                MacLCSubtitleFileButton()
+                Button("Add Subtitle File…") { importingSubtitle = true }
             }
         } label: {
             Image(systemName: kind == .audio ? "waveform" : "captions.bubble").maclcHitTarget()
@@ -192,18 +222,12 @@ struct MacLCTrackMenu: View {
         .maclcGlassButton()
         .accessibilityLabel(kind == .audio ? "Audio track" : "Subtitles")
         .disabled(tracks.isEmpty && kind == .audio)
-    }
-}
-
-/// Opens a subtitle file with the system file importer.
-struct MacLCSubtitleFileButton: View {
-    @Environment(PlayerStore.self) private var player
-    @State private var importing = false
-    var body: some View {
-        Button("Add Subtitle File…") { importing = true }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
-                if case .success(let url) = result { player.addSubtitleFile(url) }
-            }
+        .fileImporter(isPresented: $importingSubtitle, allowedContentTypes: [.data]) { result in
+            guard case .success(let url) = result else { return }
+            // Kept open: the engine reads the file after this returns.
+            _ = url.startAccessingSecurityScopedResource()
+            player.addSubtitleFile(url)
+        }
     }
 }
 
@@ -294,9 +318,9 @@ public struct MacLCMiniPlayer: View {
         .maclcGlassCapsule()
         #endif
         .contentShape(Rectangle())
-        .onTapGesture { app.isPlayerPresented = true }
+        .onTapGesture { app.openPlayer() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Now playing")
-        .accessibilityAction(named: "Open player") { app.isPlayerPresented = true }
+        .accessibilityAction(named: "Open player") { app.openPlayer() }
     }
 }

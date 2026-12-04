@@ -25,7 +25,7 @@
 
 import Foundation
 
-public enum MediaKind: String, Sendable, Hashable, CaseIterable {
+nonisolated public enum MediaKind: String, Sendable, Hashable, CaseIterable {
     case video, audio, stream, folder, disc, unknown
 
     public var symbol: String {
@@ -41,7 +41,7 @@ public enum MediaKind: String, Sendable, Hashable, CaseIterable {
 }
 
 /// One playable or browsable thing: a file, a stream, a library entry, a folder.
-public struct MediaItem: Identifiable, Hashable, Sendable {
+nonisolated public struct MediaItem: Identifiable, Hashable, Sendable {
     public var id: String
     public var title: String
     /// Artist, show, album or the folder it lives in.
@@ -71,7 +71,7 @@ public struct MediaItem: Identifiable, Hashable, Sendable {
 
 /// A set of media shown as one tile: an album, an artist, a genre, a show,
 /// a playlist, a video group.
-public struct MediaGroup: Identifiable, Hashable, Sendable {
+nonisolated public struct MediaGroup: Identifiable, Hashable, Sendable {
     public enum Kind: String, Sendable, Hashable { case album, artist, genre, show, season, playlist, videoGroup, folder }
     public var id: String
     public var kind: Kind
@@ -89,7 +89,7 @@ public struct MediaGroup: Identifiable, Hashable, Sendable {
     }
 }
 
-public enum PlaybackState: Hashable, Sendable {
+nonisolated public enum PlaybackState: Hashable, Sendable {
     case idle, opening, buffering(Double), playing, paused, stopped
     case failed(String)
 
@@ -101,9 +101,9 @@ public enum PlaybackState: Hashable, Sendable {
     }
 }
 
-public enum TrackKind: String, Sendable, Hashable, CaseIterable { case video, audio, subtitle }
+nonisolated public enum TrackKind: String, Sendable, Hashable, CaseIterable { case video, audio, subtitle }
 
-public struct MediaTrack: Identifiable, Hashable, Sendable {
+nonisolated public struct MediaTrack: Identifiable, Hashable, Sendable {
     public var id: String
     public var kind: TrackKind
     public var name: String
@@ -114,14 +114,14 @@ public struct MediaTrack: Identifiable, Hashable, Sendable {
     }
 }
 
-public struct MediaChapter: Identifiable, Hashable, Sendable {
+nonisolated public struct MediaChapter: Identifiable, Hashable, Sendable {
     public var id: Int
     public var title: String
     public var start: Duration
     public init(id: Int, title: String, start: Duration) { self.id = id; self.title = title; self.start = start }
 }
 
-public enum RepeatMode: String, Sendable, Hashable, CaseIterable {
+nonisolated public enum RepeatMode: String, Sendable, Hashable, CaseIterable {
     case off, all, one
     public var symbol: String {
         switch self { case .off: "repeat"; case .all: "repeat"; case .one: "repeat.1" }
@@ -130,7 +130,7 @@ public enum RepeatMode: String, Sendable, Hashable, CaseIterable {
 
 /// A place to browse: a local folder, a share found on the network, a
 /// bookmarked URL, a disc.
-public struct BrowseLocation: Identifiable, Hashable, Sendable {
+nonisolated public struct BrowseLocation: Identifiable, Hashable, Sendable {
     public enum Kind: String, Sendable, Hashable { case local, network, bookmark, disc, service }
     public var id: String
     public var kind: Kind
@@ -145,7 +145,7 @@ public struct BrowseLocation: Identifiable, Hashable, Sendable {
 /// One user-facing option. The macOS backend maps these to the core's
 /// configuration; the mobile backend keeps them in UserDefaults and passes
 /// them to libvlc.
-public struct SettingDescriptor: Identifiable, Hashable, Sendable {
+nonisolated public struct SettingDescriptor: Identifiable, Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
         case toggle
         case integer(ClosedRange<Int>, step: Int)
@@ -170,7 +170,7 @@ public struct SettingDescriptor: Identifiable, Hashable, Sendable {
     }
 }
 
-public struct SettingSection: Identifiable, Hashable, Sendable {
+nonisolated public struct SettingSection: Identifiable, Hashable, Sendable {
     public var id: String
     public var title: String
     public var symbol: String
@@ -185,7 +185,7 @@ public struct SettingSection: Identifiable, Hashable, Sendable {
     }
 }
 
-public enum SettingValue: Hashable, Sendable {
+nonisolated public enum SettingValue: Hashable, Sendable {
     case bool(Bool), int(Int), double(Double), string(String)
 }
 

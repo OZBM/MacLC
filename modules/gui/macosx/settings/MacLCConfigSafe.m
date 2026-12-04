@@ -30,6 +30,8 @@
 #include <vlc_configuration.h>
 #include <vlc_plugin.h>
 
+#import "main/VLCMain.h"
+
 /* config_Get*() and config_Put*() assert that the option exists and has
  * their type: a settings pane asking for an option a build lacks, or with
  * the wrong type, must not abort the player. */
@@ -91,4 +93,15 @@ void MacLCConfigPutFloat(const char *name, float value)
     if (!FindConfig(name, CONFIG_ITEM_FLOAT))
         return;
     config_PutFloat(name, value);
+}
+
+void MacLCConfigSave(void)
+{
+    config_SaveConfigFile(getIntf());
+}
+
+void MacLCConfigResetAll(void)
+{
+    config_ResetAll();
+    config_SaveConfigFile(getIntf());
 }

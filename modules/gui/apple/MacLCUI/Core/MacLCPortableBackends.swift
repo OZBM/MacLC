@@ -61,7 +61,7 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
     private static let bookmarkResolution: URL.BookmarkResolutionOptions = []
     #endif
 
-    public static func kind(of url: URL) -> MediaKind? {
+    nonisolated public static func kind(of url: URL) -> MediaKind? {
         guard let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return nil }
         if type.conforms(to: .movie) || type.conforms(to: .video) { return .video }
         if type.conforms(to: .audio) { return .audio }
@@ -69,7 +69,7 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
         return ["mkv", "webm", "ogm", "ts", "m2ts", "vob", "flv", "rmvb"].contains(url.pathExtension.lowercased()) ? .video : nil
     }
 
-    static func item(for url: URL, favorites: Set<String>) -> MediaItem? {
+    nonisolated static func item(for url: URL, favorites: Set<String>) -> MediaItem? {
         guard let kind = kind(of: url) else { return nil }
         let values = try? url.resourceValues(forKeys: [.addedToDirectoryDateKey, .creationDateKey])
         return MediaItem(id: url.absoluteString, title: url.deletingPathExtension().lastPathComponent,
@@ -78,14 +78,18 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
                          isFavorite: favorites.contains(url.absoluteString))
     }
 
-    private func scan(_ folder: URL) -> [MediaItem] {
-        let access = folder.startAccessingSecurityScopedResource()
-        defer { if access { folder.stopAccessingSecurityScopedResource() } }
-        let favorites = Set(defaults.stringArray(forKey: favoritesKey) ?? [])
-        guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil,
-                                                          options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
-        return walker.compactMap { ($0 as? URL).flatMap { Self.item(for: $0, favorites: favorites) } }
+    /// Walks the folders off the main actor: a large folder takes seconds.
+    @concurrent nonisolated private static func scan(_ folders: [URL], favorites: Set<String>) async -> [MediaItem] {
+        folders.flatMap { folder -> [MediaItem] in
+            let access = folder.startAccessingSecurityScopedResource()
+            defer { if access { folder.stopAccessingSecurityScopedResource() } }
+            guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil,
+                                                              options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
+            return walker.compactMap { ($0 as? URL).flatMap { item(for: $0, favorites: favorites) } }
+        }
     }
+
+    private var scanTask: Task<Void, Never>?
 
     // MARK: LibraryBackend
 
@@ -94,7 +98,17 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
     public func refresh() {
         guard let library else { return }
         library.isScanning = true
-        let all = ([documents] + bookmarkedFolders).flatMap(scan)
+        let folders = [documents] + bookmarkedFolders
+        let favorites = Set(defaults.stringArray(forKey: favoritesKey) ?? [])
+        scanTask?.cancel()
+        scanTask = Task {
+            let all = await Self.scan(folders, favorites: favorites)
+            guard !Task.isCancelled else { return }
+            publish(all, folders: folders, to: library)
+        }
+    }
+
+    private func publish(_ all: [MediaItem], folders: [URL], to library: LibraryStore) {
         let byDate = all.sorted { ($0.addedDate ?? .distantPast) > ($1.addedDate ?? .distantPast) }
         library.videos = all.filter { $0.kind == .video }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         library.songs = all.filter { $0.kind == .audio }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -107,7 +121,7 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
         library.playlists = playlists.map { id, entry in
             MediaGroup(id: id, kind: .playlist, title: entry.first ?? "", itemCount: entry.count - 1)
         }.sorted { $0.title < $1.title }
-        library.folders = [documents] + bookmarkedFolders
+        library.folders = folders
         library.isScanning = false
     }
 
@@ -126,15 +140,19 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
     public func addFolder(_ url: URL) {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? url.bookmarkData(options: Self.bookmarkCreation) else { return }
+        guard !bookmarkedFolders.contains(where: { $0.standardizedFileURL == url.standardizedFileURL }),
+              let data = try? url.bookmarkData(options: Self.bookmarkCreation) else { return }
         defaults.set((defaults.array(forKey: foldersKey) as? [Data] ?? []) + [data], forKey: foldersKey)
         refresh()
     }
 
     public func removeFolder(_ url: URL) {
+        // Bookmarks that no longer resolve go too: nothing else could remove them.
         let kept = (defaults.array(forKey: foldersKey) as? [Data] ?? []).filter { data in
             var stale = false
-            return (try? URL(resolvingBookmarkData: data, options: Self.bookmarkResolution, bookmarkDataIsStale: &stale)) != url
+            guard let resolved = try? URL(resolvingBookmarkData: data, options: Self.bookmarkResolution,
+                                          bookmarkDataIsStale: &stale) else { return false }
+            return resolved.standardizedFileURL != url.standardizedFileURL
         }
         defaults.set(kept, forKey: foldersKey)
         refresh()
@@ -171,7 +189,8 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
         refresh()
     }
     public func add(_ items: [MediaItem], toPlaylist playlist: MediaGroup) {
-        playlists[playlist.id, default: [playlist.title]] += items.map(\.id)
+        let present = Set(playlists[playlist.id]?.dropFirst() ?? [])
+        playlists[playlist.id, default: [playlist.title]] += items.map(\.id).filter { !present.contains($0) }
         refresh()
     }
     public func rename(_ group: MediaGroup, to name: String) {
@@ -223,20 +242,35 @@ public final class MacLCDefaultsSettingsBackend: SettingsBackend {
     private let defaults: UserDefaults
     private let catalog: [SettingSection]
     private let factory: [String: SettingValue]
+    private let kinds: [String: SettingDescriptor.Kind]
     public init(sections: [SettingSection], defaultValues: [String: SettingValue] = [:],
                 defaults: UserDefaults = .standard) {
         catalog = sections
         factory = defaultValues
         self.defaults = defaults
+        kinds = Dictionary(sections.flatMap(\.groups).flatMap(\.settings).map { ($0.id, $0.kind) },
+                           uniquingKeysWith: { first, _ in first })
     }
     public func sections() -> [SettingSection] { catalog }
     public func value(for id: String) -> SettingValue? {
-        switch defaults.object(forKey: "MacLCOption." + id) {
-        case let v as Bool: .bool(v)
-        case let v as Int: .int(v)
-        case let v as Double: .double(v)
-        case let v as String: .string(v)
-        default: factory[id]
+        guard let stored = defaults.object(forKey: "MacLCOption." + id) else { return factory[id] }
+        return Self.value(stored, kind: kinds[id])
+    }
+
+    /// A stored property-list value read as its setting's kind: NSNumber 0 and
+    /// 1 match Bool, Int and Double alike, so the kind decides, not the cast.
+    private static func value(_ stored: Any, kind: SettingDescriptor.Kind?) -> SettingValue? {
+        let number = stored as? NSNumber
+        switch kind {
+        case .toggle: return number.map { .bool($0.boolValue) }
+        case .integer: return number.map { .int($0.intValue) }
+        case .decimal: return number.map { .double($0.doubleValue) }
+        case .text, .path, .choice, .hotkey: return (stored as? String).map { .string($0) } ?? number.map { .string($0.stringValue) }
+        case nil:
+            if let text = stored as? String { return .string(text) }
+            guard let number else { return nil }
+            if CFGetTypeID(number) == CFBooleanGetTypeID() { return .bool(number.boolValue) }
+            return CFNumberIsFloatType(number) ? .double(number.doubleValue) : .int(number.intValue)
         }
     }
     public func setValue(_ value: SettingValue, for id: String) {
@@ -267,15 +301,18 @@ public final class MacLCDefaultsSettingsBackend: SettingsBackend {
         for key in stored.keys.sorted() where key.hasPrefix("MacLCOption.") {
             let name = String(key.dropFirst("MacLCOption.".count))
             guard name.range(of: "^[a-z0-9][a-z0-9-]*$", options: .regularExpression) != nil,
-                  !name.hasPrefix("macosx") else { continue }
-            let value = stored[key]!
-            if let list = Self.moduleLists.first(where: { name.hasPrefix($0 + "-") }), let on = value as? Bool {
+                  !MacLCSettingsCatalog.isPluginOnly(name),
+                  let value = Self.value(stored[key]!, kind: kinds[name]) else { continue }
+            if let list = Self.moduleLists.first(where: { name.hasPrefix($0 + "-") }), case .bool(let on) = value {
                 if on { lists[list, default: []].append(String(name.dropFirst(list.count + 1))) }
                 continue
             }
+            let scale = MacLCSettingsCatalog.coreScale[name]
             switch value {
-            case let v as Bool: arguments.append(v ? "--\(name)" : "--no-\(name)")
-            default: arguments.append("--\(name)=\(value)")
+            case .bool(let on): arguments.append(on ? "--\(name)" : "--no-\(name)")
+            case .int(let number): arguments.append("--\(name)=\(scale.map { Int((Double(number) * $0).rounded()) } ?? number)")
+            case .double(let number): arguments.append("--\(name)=\(number * (scale ?? 1))")
+            case .string(let text): arguments.append("--\(name)=\(text)")
             }
         }
         return arguments + lists.keys.sorted().map { "--\($0)=\(lists[$0]!.joined(separator: ":"))" }

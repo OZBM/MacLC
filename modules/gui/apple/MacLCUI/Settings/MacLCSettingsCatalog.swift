@@ -46,6 +46,18 @@ public enum MacLCSettingsCatalog {
 
     /// Default value for every option in `sections`, used when a backend has no
     /// explicit stored value yet or when resetting a single shortcut.
+    /// Options the screen shows in percent while the core counts on another
+    /// scale: core value = shown value × factor (auhal: 256 is 100 %; the
+    /// subtitle opacities run to 255).
+    public static let coreScale: [String: Double] = [
+        "auhal-volume": 2.56, "freetype-opacity": 2.55, "freetype-shadow-opacity": 2.55,
+    ]
+
+    /// Options only the macOS plugin registers: never handed to libvlc_new.
+    public static func isPluginOnly(_ id: String) -> Bool {
+        id.hasPrefix("macosx") || id.hasPrefix("maclc-hdr-")
+    }
+
     public static let defaultValues: [String: SettingValue] = [
         // General
         "language": .string("auto"),
@@ -155,7 +167,7 @@ public enum MacLCSettingsCatalog {
         "audio-filter-headphone": .bool(false),
         "headphone-dim": .int(10),
         "audio-visual": .string(""),
-        "audioscrobbler": .bool(false),
+        "control-audioscrobbler": .bool(false),
         "lastfm-username": .string(""),
         "lastfm-password": .string(""),
 
@@ -1155,7 +1167,7 @@ public enum MacLCSettingsCatalog {
             ]),
             .init(title: "Last.fm scrobbling", settings: [
                 SettingDescriptor(
-                    id: "audioscrobbler",
+                    id: "control-audioscrobbler",
                     title: "Scrobble to Last.fm",
                     help: "Automatically submit played tracks and artists to your Last.fm music profile.",
                     kind: .toggle,

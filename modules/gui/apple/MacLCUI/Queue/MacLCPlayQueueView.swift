@@ -57,8 +57,13 @@ public struct MacLCPlayQueueView: View {
     @State private var savePlaylistName = ""
     @State private var itemsToSaveAsPlaylist: [MediaItem] = []
 
-    @AppStorage("MacLCDisplayTrackNumberInPlayQueue")
-    private var showTrackNumbers = false
+    @Environment(SettingsStore.self) private var settings
+    /// The same switch as Settings > Interface, not a key of its own.
+    private var showTrackNumbers: Bool {
+        get { if case .bool(let on) = settings.value(for: Self.trackNumbersKey) { on } else { false } }
+        nonmutating set { settings.setValue(.bool(newValue), for: Self.trackNumbersKey) }
+    }
+    private static let trackNumbersKey = "VLCDisplayTrackNumberPlayQueueKey"
 
     public init() {}
 
@@ -264,7 +269,7 @@ public struct MacLCPlayQueueView: View {
 
         Divider()
 
-        Toggle(isOn: $showTrackNumbers) {
+        Toggle(isOn: Binding(get: { showTrackNumbers }, set: { showTrackNumbers = $0 })) {
             Label("Show track numbers", systemImage: "number")
         }
 
@@ -546,9 +551,7 @@ public struct MacLCPlayQueueView: View {
     }
 
     private func setRepeatMode(_ target: RepeatMode) {
-        for _ in 0..<RepeatMode.allCases.count where queue.repeatMode != target {
-            queue.cycleRepeat()
-        }
+        queue.setRepeat(target)
     }
 
     private func beginSavePlaylist(with items: [MediaItem], suggestedName: String) {
