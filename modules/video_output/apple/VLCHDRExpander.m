@@ -26,7 +26,7 @@
 #import "VLCHDRExpander.h"
 
 #import <Metal/Metal.h>
-#import <IOSurface/IOSurface.h>
+#import <IOSurface/IOSurfaceRef.h>
 #include <math.h>
 #include <vlc_tick.h>
 

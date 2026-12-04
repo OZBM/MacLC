@@ -26,7 +26,7 @@
 #include "maclc_hdr_vars.h"
 
 #import <Metal/Metal.h>
-#import <IOSurface/IOSurface.h>
+#import <IOSurface/IOSurfaceRef.h>
 
 /* kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, spelled as a literal like
  * VLCHDRExpander.m does. */

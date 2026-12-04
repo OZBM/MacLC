@@ -31,13 +31,25 @@
 import CLibVLC
 import Foundation
 import MacLCUI
+import SwiftUI
 
 public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     private let instance: OpaquePointer
     private var player: OpaquePointer!
     private weak var playerStore: PlayerStore?
     private weak var queueStore: PlayQueueStore?
-    private var order: [Int] = []        // queue indices in play order (shuffle)
+    /// One token per queue slot, parallel to the queue's items: identifies a
+    /// slot even when the same media is queued twice.
+    private var slots: [Int] = []
+    /// Slot tokens in play order (shuffled or not).
+    private var order: [Int] = []
+    private var nextToken = 0
+    /// The playing file's sandbox access, held while it plays.
+    private var scopedURL: URL?
+    /// What libvlc's callbacks point to: a weak reference, so a callback
+    /// queued while the backend goes away finds nil instead of freed memory.
+    private final class Box { weak var backend: MacLCLibVLCBackend? }
+    private let box = Box()
 
     public init(arguments: [String]) {
         // An option the core rejects makes libvlc_new fail: start without the
@@ -63,7 +75,10 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
         }
         callbacks.on_buffering_changed = { opaque, fill in
             MacLCLibVLCBackend.from(opaque) { backend in
-                if fill < 100, backend.playerStore?.state != .paused { backend.playerStore?.state = .buffering(Double(fill) / 100) }
+                guard let store = backend.playerStore, store.state != .paused else { return }
+                // fill is 0...1; at 1 the media plays again.
+                if fill < 1 { store.state = .buffering(Double(min(max(fill, 0), 1))) }
+                else if case .buffering = store.state { store.state = .playing }
             }
         }
         callbacks.on_track_list_changed = { opaque, _, _, _ in
@@ -85,7 +100,8 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
         // The table must outlive the player: libvlc keeps the pointer.
         table = UnsafeMutablePointer.allocate(capacity: 1)
         table.initialize(to: callbacks)
-        player = libvlc_media_player_new(instance, table, Unmanaged.passUnretained(self).toOpaque())
+        box.backend = self
+        player = libvlc_media_player_new(instance, table, Unmanaged.passRetained(box).toOpaque())
     }
 
     private let table: UnsafeMutablePointer<libvlc_media_player_cbs>
@@ -104,16 +120,22 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
         libvlc_media_player_release(player)
         libvlc_release(instance)
         table.deallocate()
+        scopedURL?.stopAccessingSecurityScopedResource()
+        // The player is gone, so no new callback can start; queued ones keep
+        // their own reference to the box.
+        Unmanaged.passUnretained(box).release()
     }
 
     /// Runs body on the main actor with the backend behind opaque, from any thread.
     nonisolated private static func from(_ opaque: UnsafeMutableRawPointer?,
                                          _ body: @escaping @MainActor (MacLCLibVLCBackend) -> Void) {
         guard let opaque else { return }
-        // shortcut: passUnretained; the backend lives as long as the app, which owns it.
-        nonisolated(unsafe) let pointer = opaque
+        // Retained here, released after body: the box outlives this block even
+        // if the backend's deinit drops its own reference meanwhile.
+        nonisolated(unsafe) let box = Unmanaged<Box>.fromOpaque(opaque).retain()
         DispatchQueue.main.async {
-            body(Unmanaged<MacLCLibVLCBackend>.fromOpaque(pointer).takeUnretainedValue())
+            defer { box.release() }
+            if let backend = box.takeUnretainedValue().backend { body(backend) }
         }
     }
 
@@ -253,7 +275,12 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     public func attachVideo(to view: AnyObject) {
         libvlc_media_player_set_nsobject(player, Unmanaged.passUnretained(view).toOpaque())
     }
-    public func detachVideo(from view: AnyObject) { libvlc_media_player_set_nsobject(player, nil) }
+    public func detachVideo(from view: AnyObject) {
+        // A new surface can attach before the old one goes away: leave it alone.
+        if libvlc_media_player_get_nsobject(player) == Unmanaged.passUnretained(view).toOpaque() {
+            libvlc_media_player_set_nsobject(player, nil)
+        }
+    }
 
     // MARK: PlayQueueBackend
 
@@ -261,21 +288,43 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
 
     public func play(_ items: [MediaItem], startAt index: Int) {
         queueStore?.items = items
-        reorder()
+        slots = items.map { _ in token() }
+        order = slots
+        if queueStore?.isShuffled == true, slots.indices.contains(index) {
+            // The chosen item first, the rest in random order after it.
+            let first = slots[index]
+            order = [first] + slots.filter { $0 != first }.shuffled()
+        }
         playItem(at: index)
     }
     public func enqueue(_ items: [MediaItem], next: Bool) {
-        guard let queue = queueStore else { return }
+        guard let queue = queueStore, !items.isEmpty else { return }
         let at = next ? (queue.currentIndex.map { $0 + 1 } ?? 0) : queue.items.count
+        let tokens = items.map { _ in token() }
         queue.items.insert(contentsOf: items, at: at)
+        slots.insert(contentsOf: tokens, at: at)
         if let current = queue.currentIndex, at <= current { queue.currentIndex = current + items.count }
-        reorder()
+        if queue.isShuffled {
+            // Next: right after the current item. Later: anywhere still to come.
+            let currentPosition = queue.currentIndex.flatMap { order.firstIndex(of: slots[$0]) } ?? -1
+            if next {
+                order.insert(contentsOf: tokens, at: currentPosition + 1)
+            } else {
+                for token in tokens { order.insert(token, at: Int.random(in: (currentPosition + 1)...order.count)) }
+            }
+        } else {
+            order = slots
+        }
         if queue.currentIndex == nil { playItem(at: at) }
     }
     public func playItem(at index: Int) {
         guard let queue = queueStore, queue.items.indices.contains(index) else { return }
         let item = queue.items[index]
         guard let url = item.url else { return }
+        // Files from Open In, the Files app or a bookmarked folder are readable
+        // only while their sandbox access is held.
+        scopedURL?.stopAccessingSecurityScopedResource()
+        scopedURL = url.isFileURL && url.startAccessingSecurityScopedResource() ? url : nil
         let media = url.isFileURL ? libvlc_media_new_path(url.path) : libvlc_media_new_location(url.absoluteString)
         guard let media else { playerStore?.state = .failed("This address can't be opened."); return }
         libvlc_media_player_set_media(player, media)
@@ -290,21 +339,26 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     }
     public func remove(at offsets: IndexSet) {
         guard let queue = queueStore else { return }
-        let current = queue.current
+        let currentToken = queue.currentIndex.map { slots[$0] }
+        let removed = Set(offsets.filter { slots.indices.contains($0) }.map { slots[$0] })
         queue.items.remove(atOffsets: offsets)
-        queue.currentIndex = current.flatMap { c in queue.items.firstIndex { $0.id == c.id } }
-        if current != nil, queue.currentIndex == nil { stop() }
-        reorder()
+        slots.remove(atOffsets: offsets)
+        order.removeAll { removed.contains($0) }
+        queue.currentIndex = currentToken.flatMap { slots.firstIndex(of: $0) }
+        if currentToken != nil, queue.currentIndex == nil { stop() }
     }
     public func move(from offsets: IndexSet, to destination: Int) {
         guard let queue = queueStore else { return }
-        let current = queue.current
+        let currentToken = queue.currentIndex.map { slots[$0] }
         queue.items.move(fromOffsets: offsets, toOffset: destination)
-        queue.currentIndex = current.flatMap { c in queue.items.firstIndex { $0.id == c.id } }
-        reorder()
+        slots.move(fromOffsets: offsets, toOffset: destination)
+        if !queue.isShuffled { order = slots }
+        queue.currentIndex = currentToken.flatMap { slots.firstIndex(of: $0) }
     }
     public func clear() {
         stop()
+        slots = []
+        order = []
         queueStore?.items = []
         queueStore?.currentIndex = nil
         playerStore?.current = nil
@@ -315,11 +369,21 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
         if libvlc_media_player_get_time(player) > 3_000_000 { seek(toPosition: 0) } else { step(-1, wrapAlways: false) }
     }
     public func setRepeat(_ mode: RepeatMode) { queueStore?.repeatMode = mode }
-    public func setShuffle(_ on: Bool) { queueStore?.isShuffled = on; reorder() }
+    public func setShuffle(_ on: Bool) {
+        guard let queue = queueStore else { return }
+        queue.isShuffled = on
+        // On: what played stays played, the current item leads the rest.
+        if on, let current = queue.currentIndex {
+            order = [slots[current]] + slots.filter { $0 != slots[current] }.shuffled()
+        } else {
+            order = on ? slots.shuffled() : slots
+        }
+    }
     public func sort(by key: QueueSortKey, ascending: Bool) {
         guard let queue = queueStore else { return }
-        let current = queue.current
-        queue.items.sort { a, b in
+        let currentToken = queue.currentIndex.map { slots[$0] }
+        let sorted = zip(queue.items, slots).sorted { lhs, rhs in
+            let (a, b) = (lhs.0, rhs.0)
             let r: Bool = switch key {
             case .title: a.title.localizedStandardCompare(b.title) == .orderedAscending
             case .artist, .album: (a.subtitle ?? "").localizedStandardCompare(b.subtitle ?? "") == .orderedAscending
@@ -328,15 +392,13 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
             }
             return ascending ? r : !r
         }
-        queue.currentIndex = current.flatMap { c in queue.items.firstIndex { $0.id == c.id } }
-        reorder()
+        queue.items = sorted.map(\.0)
+        slots = sorted.map(\.1)
+        if !queue.isShuffled { order = slots }
+        queue.currentIndex = currentToken.flatMap { slots.firstIndex(of: $0) }
     }
 
-    private func reorder() {
-        guard let queue = queueStore else { return }
-        order = Array(queue.items.indices)
-        if queue.isShuffled { order.shuffle() }
-    }
+    private func token() -> Int { nextToken += 1; return nextToken }
 
     /// End of a media: repeat one, next in order, or wrap with repeat all.
     private func advance() {
@@ -346,7 +408,7 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
 
     private func step(_ delta: Int, wrapAlways: Bool) {
         guard let queue = queueStore, let current = queue.currentIndex, !order.isEmpty,
-              let position = order.firstIndex(of: current) else { return }
+              let position = order.firstIndex(of: slots[current]) else { return }
         var next = position + delta
         if !order.indices.contains(next) {
             guard queue.repeatMode == .all || wrapAlways else {
@@ -355,7 +417,7 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
             }
             next = (next + order.count) % order.count
         }
-        playItem(at: order[next])
+        if let index = slots.firstIndex(of: order[next]) { playItem(at: index) }
     }
 }
 #endif

@@ -763,8 +763,13 @@ static void DeletePipController( pip_controller_t * pipcontroller );
     return (AVSampleBufferDisplayLayer *)self.layer;
 }
 
+#if TARGET_OS_OSX
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
+#else
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+#endif
     if (self.window && _sys) {
         [_sys updateDynamicRangeAndHeadroom];
     }

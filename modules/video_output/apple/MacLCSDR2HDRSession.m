@@ -23,8 +23,11 @@
 #import "VLCHDRExpander.h"
 
 #import <Metal/Metal.h>
+#include <TargetConditionals.h>
+#if TARGET_OS_OSX
 #import <IOKit/ps/IOPowerSources.h>
 #import <IOKit/ps/IOPSKeys.h>
+#endif
 
 #include <vlc_variables.h>
 #include <vlc_tick.h>
@@ -468,7 +471,9 @@ static int CompareCallback(vlc_object_t *obj, char const *name,
             env.model_available = NO;
     }
 
-    /* Power status */
+    /* Power status (macOS only: iOS has no power source API, and its low
+     * power mode below covers the battery case) */
+#if TARGET_OS_OSX
     CFTypeRef powerInfo = IOPSCopyPowerSourcesInfo();
     if (powerInfo != NULL) {
         CFStringRef powerSource = IOPSGetProvidingPowerSourceType(powerInfo);
@@ -476,6 +481,7 @@ static int CompareCallback(vlc_object_t *obj, char const *name,
             env.on_battery = true;
         CFRelease(powerInfo);
     }
+#endif
 
     /* Low power mode */
     if (@available(macOS 12.0, *)) {
