@@ -58,12 +58,7 @@ public struct MacLCRootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .searchable(text: $app.searchText, prompt: app.section.searchPrompt)
-        .environment(app)
-        .environment(app.player)
-        .environment(app.queue)
-        .environment(app.library)
-        .environment(app.browse)
-        .environment(app.settings)
+        .maclcEnvironment(app)
         #if os(iOS)
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: app.player.current != nil) {
@@ -126,6 +121,17 @@ public struct MacLCSectionView: View {
 }
 
 extension View {
+    /// Puts the app model and every store in the environment; the shell
+    /// does it once, each #Preview does it with MacLCDemoBackend.makeApp().
+    public func maclcEnvironment(_ app: MacLCAppModel) -> some View {
+        environment(app)
+            .environment(app.player)
+            .environment(app.queue)
+            .environment(app.library)
+            .environment(app.browse)
+            .environment(app.settings)
+    }
+
     /// An inspector on macOS and iPadOS (a sheet on iPhone, as the system
     /// does); a sheet on visionOS, which has no inspector.
     @ViewBuilder
@@ -137,4 +143,9 @@ extension View {
         inspector(isPresented: isPresented, content: content)
         #endif
     }
+}
+
+#Preview("Shell") {
+    let app = MacLCDemoBackend.makeApp()
+    MacLCRootView(app: app)
 }
