@@ -1,5 +1,5 @@
 /*****************************************************************************
- * MacLCLibraryViews.swift: home, favorites, video, music, playlists and groups screens
+ * MacLCMusicViews.swift: artists, albums, songs and genres
  *****************************************************************************
  * Copyright (C) 2026 Hazen Studio
  *
@@ -22,35 +22,8 @@
 
 import SwiftUI
 
-public struct MacLCHomeView: View {
-    public init() {}
-    public var body: some View { ContentUnavailableView("Coming soon", systemImage: "hammer") }
-}
-
-public struct MacLCFavoritesView: View {
-    public init() {}
-    public var body: some View { ContentUnavailableView("Coming soon", systemImage: "hammer") }
-}
-
-public struct MacLCVideoLibraryView: View {
-    var section: MacLCSection
-    public init(section: MacLCSection) { self.section = section }
-    public var body: some View { ContentUnavailableView("Coming soon", systemImage: "hammer") }
-}
-
 public struct MacLCMusicLibraryView: View {
     var section: MacLCSection
     public init(section: MacLCSection) { self.section = section }
     public var body: some View { ContentUnavailableView("Coming soon", systemImage: "hammer") }
 }
-
-public struct MacLCPlaylistsView: View {
-    public init() {}
-    public var body: some View { ContentUnavailableView("Coming soon", systemImage: "hammer") }
-}
-
-public struct MacLCGroupsView: View {
-    public init() {}
-    public var body: some View { ContentUnavailableView("Coming soon", systemImage: "hammer") }
-}
-
