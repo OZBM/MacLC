@@ -140,8 +140,7 @@ public struct MacLCHomeHeroView: View {
 
     private func startOver() {
         app.library.markWatched(item, false)
-        app.play([item])
-        app.player.seek(to: 0)
+        app.startOver(item)
     }
 }
 

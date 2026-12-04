@@ -587,8 +587,7 @@ public struct MacLCVideoEffectsView: View {
         effects.selectedVideoProfileID = id
         if id == EffectProfile.defaultID {
             for key in EffectsDefaults.videoOptionKeys {
-                let fallback: SettingValue = key.contains("-") ? (EffectsDefaults.all[key] ?? .int(0)) : .bool(false)
-                effects.setOption(EffectsDefaults.all[key] ?? fallback, for: key)
+                effects.setOption(EffectsDefaults.all[key] ?? .bool(false), for: key)
             }
             player.setVideoAdjust(nil)
             return

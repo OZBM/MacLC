@@ -55,7 +55,9 @@ public struct MacLCHomeView: View {
     }
 
     private var continueWatching: [MediaItem] {
-        let candidates = library.recentVideos.isEmpty ? library.videos : library.recentVideos
+        // Recent first, then every other video: a film started long ago still counts.
+        let recentIDs = Set(library.recentVideos.map(\.id))
+        let candidates = library.recentVideos + library.videos.filter { !recentIDs.contains($0.id) }
         return candidates.filter {
             guard let progress = $0.progress else { return false }
             return progress > 0.02 && progress < 0.95

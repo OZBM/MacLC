@@ -194,6 +194,23 @@ public final class SettingsStore {
     public func resetAll() { backend.resetAll(); revision += 1 }
 }
 
+public enum MacLCPrompt: Identifiable {
+    /// Name a new playlist made of these items.
+    case newPlaylist([MediaItem], suggestedName: String)
+    /// Confirm moving these files to the Trash (or deleting them on iOS).
+    case delete([MediaItem])
+    /// Media information for one item.
+    case info(MediaItem)
+
+    public var id: String {
+        switch self {
+        case .newPlaylist(let items, _): "new:" + items.map(\.id).joined(separator: ",")
+        case .delete(let items): "delete:" + items.map(\.id).joined(separator: ",")
+        case .info(let item): "info:" + item.id
+        }
+    }
+}
+
 /// The root object a MacLC app or the macOS plugin creates once.
 @Observable
 public final class MacLCAppModel {
@@ -208,6 +225,9 @@ public final class MacLCAppModel {
     /// video window plays this role).
     public var isPlayerPresented = false
     public var searchText = ""
+    /// A question a context menu asks; the root view presents it, because a
+    /// menu's own views are gone once it closes.
+    public var prompt: MacLCPrompt?
     /// False in the macOS plugin, whose own video window shows the video:
     /// play() then leaves the SwiftUI player down.
     public var hostsVideo = true
@@ -229,6 +249,20 @@ public final class MacLCAppModel {
         guard items.indices.contains(index) else { return }
         queue.play(items, startAt: index)
         if items[index].kind == .video || items[index].kind == .stream { openPlayer() }
+    }
+
+    /// Plays item from its start, past any resume point the engine restores
+    /// while it opens: the seek waits until it plays.
+    public func startOver(_ item: MediaItem) {
+        play([item])
+        // shortcut: polls for up to 5 s; an "open from the beginning" flag on
+        // PlayQueueBackend.play would avoid the wait.
+        Task {
+            for _ in 0..<50 {
+                if player.state == .playing, player.current?.url == item.url { player.seek(to: 0); return }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
     }
 
     /// Brings the player up: the SwiftUI one, or the host's video window.

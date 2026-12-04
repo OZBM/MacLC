@@ -40,6 +40,13 @@ public protocol PlaylistEditingBackend: AnyObject {
     func moveItems(in playlist: MediaGroup, from offsets: IndexSet, to destination: Int)
     func removeItems(in playlist: MediaGroup, at offsets: IndexSet)
     func libraryUnavailableReason() -> String?
+    /// False where the engine cannot edit playlists (MacLCBasicExtras): the
+    /// screens then read playlists from the library store.
+    var editsPlaylists: Bool { get }
+}
+
+public extension PlaylistEditingBackend {
+    var editsPlaylists: Bool { true }
 }
 
 @Observable
@@ -131,14 +138,19 @@ private enum GroupSortKey: String, CaseIterable, Sendable {
 }
 
 private func sortedGroups(_ groups: [MediaGroup], by key: GroupSortKey, ascending: Bool) -> [MediaGroup] {
-    groups.sorted { a, b in
-        let ordered: Bool = switch key {
-        case .title: a.title.localizedStandardCompare(b.title) == .orderedAscending
-        case .itemCount: a.itemCount < b.itemCount
-        case .duration: (a.duration ?? .zero) < (b.duration ?? .zero)
+    // A strict order both ways: "!ordered" would call equal elements smaller
+    // than each other, which sorted(by:) does not allow. Ties go by title.
+    func compare(_ a: MediaGroup, _ b: MediaGroup) -> ComparisonResult {
+        let result: ComparisonResult = switch key {
+        case .title: a.title.localizedStandardCompare(b.title)
+        case .itemCount: a.itemCount == b.itemCount ? .orderedSame : (a.itemCount < b.itemCount ? .orderedAscending : .orderedDescending)
+        case .duration:
+            (a.duration ?? .zero) == (b.duration ?? .zero) ? .orderedSame
+                : ((a.duration ?? .zero) < (b.duration ?? .zero) ? .orderedAscending : .orderedDescending)
         }
-        return ascending ? ordered : !ordered
+        return result == .orderedSame && key != .title ? a.title.localizedStandardCompare(b.title) : result
     }
+    return groups.sorted { compare($0, $1) == (ascending ? .orderedAscending : .orderedDescending) }
 }
 
 private func matchesSearch(_ group: MediaGroup, query: String) -> Bool {
@@ -172,7 +184,8 @@ private func groupSummaryText(count: Int, duration: Duration?) -> String {
 public struct MacLCPlaylistsView: View {
     @Environment(MacLCAppModel.self) private var app
     @Environment(LibraryStore.self) private var library
-    @Environment(PlaylistEditingStore.self) private var playlistEditor: PlaylistEditingStore?
+    @Environment(PlaylistEditingStore.self) private var editingStore: PlaylistEditingStore?
+    private var playlistEditor: PlaylistEditingStore? { editingStore?.backend.editsPlaylists == true ? editingStore : nil }
 
     @State private var viewMode: MacLCViewMode = .grid
     @State private var sortKey: GroupSortKey = .title
@@ -424,7 +437,8 @@ public struct MacLCPlaylistDetailView: View {
     @Environment(MacLCAppModel.self) private var app
     @Environment(LibraryStore.self) private var library
     @Environment(PlayerStore.self) private var player
-    @Environment(PlaylistEditingStore.self) private var playlistEditor: PlaylistEditingStore?
+    @Environment(PlaylistEditingStore.self) private var editingStore: PlaylistEditingStore?
+    private var playlistEditor: PlaylistEditingStore? { editingStore?.backend.editsPlaylists == true ? editingStore : nil }
     @Environment(\.dismiss) private var dismiss
 
     private let initialPlaylist: MediaGroup
@@ -452,6 +466,12 @@ public struct MacLCPlaylistDetailView: View {
 
     private var displayedItems: [MediaItem] {
         items.filter { matchesSearch($0, query: app.searchText) }
+    }
+
+    /// Rows keep their position in the playlist: the same song can be in it
+    /// twice, so the position, not the item's id, identifies a row.
+    private var displayedEntries: [(offset: Int, item: MediaItem)] {
+        items.enumerated().filter { matchesSearch($0.element, query: app.searchText) }.map { ($0.offset, $0.element) }
     }
 
     private var totalDuration: Duration {
@@ -597,8 +617,8 @@ public struct MacLCPlaylistDetailView: View {
         let moveAction: ((IndexSet, Int) -> Void)? = isFiltering ? nil : { offsets, destination in
             moveItems(from: offsets, to: destination)
         }
-        return ForEach(Array(displayedItems.enumerated()), id: \.element.id) { index, item in
-            playlistRow(item: item, displayIndex: index)
+        return ForEach(Array(displayedEntries.enumerated()), id: \.element.offset) { index, entry in
+            playlistRow(item: entry.item, position: entry.offset, displayIndex: index)
         }
         .onMove(perform: moveAction)
         .onDelete { offsets in
@@ -607,7 +627,7 @@ public struct MacLCPlaylistDetailView: View {
     }
 
     @ViewBuilder
-    private func playlistRow(item: MediaItem, displayIndex: Int) -> some View {
+    private func playlistRow(item: MediaItem, position: Int, displayIndex: Int) -> some View {
         let isCurrent = player.current?.id == item.id
         HStack(spacing: 10) {
             if isCurrent {
@@ -623,8 +643,7 @@ public struct MacLCPlaylistDetailView: View {
                     .frame(width: 24)
             }
             Button {
-                let startIndex = items.firstIndex(of: item) ?? 0
-                app.play(items, startAt: startIndex)
+                app.play(items, startAt: position)
             } label: {
                 MacLCMediaRow(item: item, showsArtwork: true)
                     .fontWeight(isCurrent ? .semibold : .regular)
@@ -632,7 +651,7 @@ public struct MacLCPlaylistDetailView: View {
             .buttonStyle(.plain)
 
             Menu {
-                playlistItemMenu(item: item)
+                playlistItemMenu(item: item, position: position)
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(.secondary)
@@ -644,11 +663,11 @@ public struct MacLCPlaylistDetailView: View {
             .accessibilityLabel("Options for \(item.title)")
         }
         .contextMenu {
-            playlistItemMenu(item: item)
+            playlistItemMenu(item: item, position: position)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {
-                removeSingleItem(item)
+                removeItem(at: position)
             } label: {
                 Label("Remove", systemImage: "minus.circle")
             }
@@ -664,10 +683,9 @@ public struct MacLCPlaylistDetailView: View {
     }
 
     @ViewBuilder
-    private func playlistItemMenu(item: MediaItem) -> some View {
+    private func playlistItemMenu(item: MediaItem, position: Int) -> some View {
         Button {
-            let startIndex = items.firstIndex(of: item) ?? 0
-            app.play(items, startAt: startIndex)
+            app.play(items, startAt: position)
         } label: {
             Label("Play", systemImage: "play")
         }
@@ -696,7 +714,7 @@ public struct MacLCPlaylistDetailView: View {
         #endif
         Divider()
         Button(role: .destructive) {
-            removeSingleItem(item)
+            removeItem(at: position)
         } label: {
             Label("Remove from playlist", systemImage: "minus.circle")
         }
@@ -721,8 +739,8 @@ public struct MacLCPlaylistDetailView: View {
     }
 
     private func removeDisplayedItems(at offsets: IndexSet) {
-        let idsToRemove = Set(offsets.map { displayedItems[$0].id })
-        let realOffsets = IndexSet(items.enumerated().compactMap { idsToRemove.contains($0.element.id) ? $0.offset : nil })
+        let entries = displayedEntries
+        let realOffsets = IndexSet(offsets.filter { entries.indices.contains($0) }.map { entries[$0].offset })
         guard !realOffsets.isEmpty else { return }
         if let playlistEditor {
             playlistEditor.removeItems(in: currentPlaylist, at: realOffsets)
@@ -730,8 +748,8 @@ public struct MacLCPlaylistDetailView: View {
         localItems.remove(atOffsets: realOffsets)
     }
 
-    private func removeSingleItem(_ item: MediaItem) {
-        guard let index = items.firstIndex(of: item) else { return }
+    private func removeItem(at index: Int) {
+        guard items.indices.contains(index) else { return }
         let offsets = IndexSet(integer: index)
         if let playlistEditor {
             playlistEditor.removeItems(in: currentPlaylist, at: offsets)

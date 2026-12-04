@@ -182,7 +182,7 @@ public struct MacLCMediaMenu: View {
         Button { app.queue.enqueue(items) } label: { Label("Add to Play Queue", systemImage: "text.append") }
         Divider()
         Menu {
-            Button("New Playlist…") { app.library.createPlaylist(named: "New Playlist", with: items) }
+            Button("New Playlist…") { app.prompt = .newPlaylist(items, suggestedName: "") }
             ForEach(app.library.playlists) { playlist in
                 Button(playlist.title) { app.library.add(items, toPlaylist: playlist) }
             }
@@ -197,6 +197,7 @@ public struct MacLCMediaMenu: View {
                     Label(item.progress == 1 ? "Mark as Unwatched" : "Mark as Watched", systemImage: "eye")
                 }
             }
+            Button { app.prompt = .info(item) } label: { Label("Get Info", systemImage: "info.circle") }
             if let url = item.url { ShareLink(item: url) }
             #if os(macOS)
             if let url = item.url, url.isFileURL {
@@ -207,7 +208,7 @@ public struct MacLCMediaMenu: View {
             #endif
         }
         Divider()
-        Button(role: .destructive) { app.library.delete(items) } label: { Label("Delete", systemImage: "trash") }
+        Button(role: .destructive) { app.prompt = .delete(items) } label: { Label("Delete…", systemImage: "trash") }
     }
 }
 

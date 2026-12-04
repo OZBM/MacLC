@@ -126,7 +126,10 @@ public protocol MessagesBackend: AnyObject {
 
 @Observable
 public final class MessagesStore {
-    public var entries: [LogEntry] = []
+    /// The newest 10,000 messages.
+    public var entries: [LogEntry] = [] {
+        didSet { if entries.count > 10_000 { entries.removeFirst(entries.count - 10_000) } }
+    }
     public var isLogging = false
 
     @ObservationIgnored let backend: any MessagesBackend
@@ -211,7 +214,18 @@ public struct MacLCMessagesView: View {
         #endif
     }
 
-    private var filteredEntries: [LogEntry] {
+    /// The visible rows, refiltered only when the log or the filter changes
+    /// (with Debug logging the log grows by hundreds of lines a second).
+    @State private var filteredEntries: [LogEntry] = []
+
+    private struct FilterKey: Equatable {
+        var count: Int
+        var last: UUID?
+        var level: LogVerbosity
+        var query: String
+    }
+
+    private var computedEntries: [LogEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return store.entries.filter { entry in
             guard entry.level <= maxVerbosity else { return false }
@@ -285,7 +299,7 @@ public struct MacLCMessagesView: View {
                     Button {
                         copyLog()
                     } label: {
-                        Label(selection.isEmpty ? "Copy visible log" : "Copy selected", systemImage: "doc.on.doc")
+                        Label(selectedEntries.isEmpty ? "Copy visible log" : "Copy selected", systemImage: "doc.on.doc")
                     }
                     .disabled(filteredEntries.isEmpty)
                     .keyboardShortcut("c", modifiers: [.command, .shift])
@@ -322,6 +336,12 @@ public struct MacLCMessagesView: View {
                 }
             }
         }
+        .task(id: FilterKey(count: store.entries.count, last: store.entries.last?.id,
+                            level: maxVerbosity, query: searchText)) {
+            filteredEntries = computedEntries
+        }
+        .onChange(of: selection) { inspectedEntry = nil }
+        .onChange(of: showDetails) { if !showDetails { inspectedEntry = nil } }
         .maclcInspector(isPresented: $showDetails) {
             detailInspector
         }
@@ -486,11 +506,15 @@ public struct MacLCMessagesView: View {
             }
         }
         .navigationTitle("Message details")
+        #if !os(macOS)
         .toolbar {
+            // The Mac inspector closes from the Details button; a second
+            // cancellation item there would fight the window's Done.
             ToolbarItem(placement: .cancellationAction) {
                 Button("Close") { showDetails = false }
             }
         }
+        #endif
     }
 
     private func copyLog() {

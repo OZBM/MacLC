@@ -95,6 +95,7 @@ public final class MacLCBasicExtras: MacLCExtrasBackend {
     public func moveItems(in playlist: MediaGroup, from offsets: IndexSet, to destination: Int) {}
     public func removeItems(in playlist: MediaGroup, at offsets: IndexSet) {}
     public func libraryUnavailableReason() -> String? { nil }
+    public var editsPlaylists: Bool { false }
 
     public func attach(_ store: MediaTitlesStore) {}
     public func selectTitle(_ index: Int) {}

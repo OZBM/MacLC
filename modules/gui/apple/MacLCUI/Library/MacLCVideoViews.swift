@@ -114,7 +114,8 @@ public struct MacLCVideoLibraryView: View {
     private var rawVideosForSection: [MediaItem] {
         switch section {
         case .movies:
-            if let videoLibrary {
+            // An engine without a movie index (MacLCBasicExtras) has none: guess.
+            if let videoLibrary, !videoLibrary.movies.isEmpty {
                 return videoLibrary.movies
             }
             let movieMatches = library.videos.filter {
@@ -1121,7 +1122,7 @@ struct MacLCVideoTableView: View {
             }
             .swipeActions(edge: .trailing) {
                 Button(role: .destructive) {
-                    library.delete([item])
+                    app.prompt = .delete([item])
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
@@ -1478,8 +1479,8 @@ public struct MacLCVideoDetailView: View {
 
                 if isResumable {
                     Button {
-                        app.play([item])
-                        app.player.seek(to: 0)
+                        app.library.markWatched(item, false)
+                        app.startOver(item)
                     } label: {
                         Label("Start over", systemImage: "arrow.counterclockwise")
                     }

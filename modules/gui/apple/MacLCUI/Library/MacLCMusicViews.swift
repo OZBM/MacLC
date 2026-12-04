@@ -84,8 +84,12 @@ struct MacLCMusicOverviewView: View {
     @Environment(LibraryStore.self) private var library
     @State private var importingFolder = false
 
+    /// A search looks through every song; otherwise the recent ones, or the
+    /// first songs when the engine reports no recent list.
     private var recentSongs: [MediaItem] {
-        library.recentSongs.filter {
+        let source = isSearchActive ? library.songs
+            : (library.recentSongs.isEmpty ? Array(library.songs.prefix(12)) : library.recentSongs)
+        return source.filter {
             MacLCAudioFormatting.matches(app.searchText, fields: [$0.title, $0.subtitle])
         }
     }

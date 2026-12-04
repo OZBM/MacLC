@@ -56,6 +56,7 @@ public struct MacLCRootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .searchable(text: $app.searchText, prompt: app.section.searchPrompt)
+        .modifier(MacLCPromptHost(app: app))
         .maclcEnvironment(app)
         #if os(iOS)
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -153,8 +154,12 @@ extension View {
     @ViewBuilder
     public func maclcInspector<Content: View>(isPresented: Binding<Bool>,
                                               @ViewBuilder content: @escaping () -> Content) -> some View {
+        // The content brings no NavigationStack: on visionOS (a sheet) and iOS
+        // (a sheet on compact width) one gives its title and toolbar a bar.
         #if os(visionOS)
-        sheet(isPresented: isPresented, content: content)
+        sheet(isPresented: isPresented) { NavigationStack(root: content) }
+        #elseif os(iOS)
+        inspector(isPresented: isPresented) { NavigationStack(root: content) }
         #else
         inspector(isPresented: isPresented, content: content)
         #endif
@@ -198,5 +203,53 @@ struct MacLCToolsMenu: ToolbarContent {
                 }
             }
         }
+    }
+}
+
+/// Presents MacLCAppModel.prompt: the questions context menus ask.
+struct MacLCPromptHost: ViewModifier {
+    @Bindable var app: MacLCAppModel
+    @State private var playlistName = ""
+
+    private func isShowing(_ match: @escaping (MacLCPrompt) -> Bool) -> Binding<Bool> {
+        Binding(get: { app.prompt.map(match) ?? false }, set: { if !$0 { app.prompt = nil } })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .alert("New Playlist", isPresented: isShowing { if case .newPlaylist = $0 { true } else { false } }) {
+                TextField("Playlist name", text: $playlistName)
+                Button("Create") {
+                    let name = playlistName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if case .newPlaylist(let items, _) = app.prompt, !name.isEmpty {
+                        app.library.createPlaylist(named: name, with: items)
+                    }
+                    app.prompt = nil
+                }
+                Button("Cancel", role: .cancel) { app.prompt = nil }
+            }
+            .confirmationDialog(deleteTitle, isPresented: isShowing { if case .delete = $0 { true } else { false } },
+                                titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    if case .delete(let items) = app.prompt { app.library.delete(items) }
+                    app.prompt = nil
+                }
+                Button("Cancel", role: .cancel) { app.prompt = nil }
+            } message: {
+                Text("Files on this device are moved to the Trash where there is one.")
+            }
+            .sheet(isPresented: isShowing { if case .info = $0 { true } else { false } }) {
+                if case .info(let item) = app.prompt {
+                    NavigationStack { MacLCMediaInfoView(item: item) }
+                }
+            }
+            .onChange(of: app.prompt?.id) {
+                if case .newPlaylist(_, let suggested) = app.prompt { playlistName = suggested }
+            }
+    }
+
+    private var deleteTitle: String {
+        guard case .delete(let items) = app.prompt else { return "" }
+        return items.count == 1 ? "Delete “\(items[0].title)”?" : "Delete \(items.count) items?"
     }
 }

@@ -1019,8 +1019,6 @@ struct MacLCGroupMenu: View {
     @Environment(LibraryStore.self) private var library
 
     let group: MediaGroup
-    @State private var showNewPlaylistAlert = false
-    @State private var playlistName = ""
 
     var body: some View {
         Button {
@@ -1051,8 +1049,7 @@ struct MacLCGroupMenu: View {
 
         Menu {
             Button("New Playlist…") {
-                playlistName = group.title
-                showNewPlaylistAlert = true
+                runWithItems { app.prompt = .newPlaylist($0, suggestedName: group.title) }
             }
             if !library.playlists.isEmpty {
                 Divider()
@@ -1064,15 +1061,6 @@ struct MacLCGroupMenu: View {
             }
         } label: {
             Label("Add to Playlist", systemImage: "music.note.list")
-        }
-        .alert("New Playlist", isPresented: $showNewPlaylistAlert) {
-            TextField("Playlist Name", text: $playlistName)
-            Button("Create") {
-                let name = playlistName.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !name.isEmpty else { return }
-                runWithItems { library.createPlaylist(named: name, with: $0) }
-            }
-            Button("Cancel", role: .cancel) {}
         }
     }
 

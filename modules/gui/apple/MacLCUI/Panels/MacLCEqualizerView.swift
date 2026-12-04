@@ -209,9 +209,7 @@ public struct MacLCEqualizerView: View {
                         player.setEqualizer(eq)
                     } else {
                         player.setEqualizer(nil)
-                        if soundModeEnabled {
-                            effects.setOption(.bool(false), for: "sound-mode-enabled")
-                        }
+                        if soundModeEnabled { leaveSoundMode() }
                     }
                 }
             ))
@@ -526,7 +524,7 @@ public struct MacLCEqualizerView: View {
             applySoundModeToEngine()
         } else {
             player.setEqualizer(nil)
-            effects.setOption(.bool(false), for: "compressor")
+            leaveSoundMode()
         }
     }
 
@@ -541,6 +539,13 @@ public struct MacLCEqualizerView: View {
         effects.setOption(.double(clamped), for: "sound-mode-intensity")
         if soundModeEnabled {
             applySoundModeToEngine()
+        }
+    }
+
+    /// Undoes what sound mode set besides the bands.
+    private func leaveSoundMode() {
+        for key in ["sound-mode-enabled", "compressor", "equalizer-vlcfreqs", "maclc-dialogue-amount"] {
+            effects.setOption(EffectsDefaults.all[key] ?? .bool(false), for: key)
         }
     }
 
@@ -580,6 +585,7 @@ public struct MacLCEqualizerView: View {
     }
 
     private func applyEQPreset(_ preset: EqualizerPreset) {
+        if soundModeEnabled { leaveSoundMode() }
         var eq = Equalizer()
         eq.preamp = preset.preamp
         eq.bands = preset.bands

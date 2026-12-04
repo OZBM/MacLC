@@ -243,13 +243,7 @@ public struct MacLCBookmarksView: View {
     private var wideTable: some View {
         Table(store.bookmarks, selection: $selection) {
             TableColumn("Name") { bookmark in
-                Button {
-                    jump(to: bookmark)
-                } label: {
-                    Text(bookmark.name)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain)
+                Text(bookmark.name)
             }
             TableColumn("Description") { bookmark in
                 Text(bookmark.notes)
@@ -344,10 +338,7 @@ public struct MacLCBookmarksView: View {
     }
 
     private func jump(to bookmark: MediaBookmark) {
-        store.jump(to: bookmark)
-        if player.length > .zero {
-            player.seek(to: bookmark.time.seconds / player.length.seconds)
-        }
+        store.jump(to: bookmark)  // the backend does the one seek
     }
 
     private func copy(_ bookmarks: [MediaBookmark]) {

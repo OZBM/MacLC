@@ -217,7 +217,7 @@ public struct SoundModePreset: Identifiable, Hashable, Sendable {
     public static func calculatePreamp(for bands: [Double]) -> Double {
         let peak = max(0, bands.prefix(10).max() ?? 0)
         var adjacentBoost = false
-        for i in 0..<min(9, bands.count - 1) {
+        for i in 0..<max(0, min(9, bands.count - 1)) {
             if bands[i] > 0 && bands[i + 1] > 0 {
                 adjacentBoost = true
                 break
@@ -389,7 +389,7 @@ enum EffectsDefaults {
 
     static let audioOptionKeys: [String] = [
         "sound-mode-enabled", "sound-mode-preset", "sound-mode-intensity", "sound-mode-custom-bands",
-        "equalizer-2pass", "equalizer-vlcfreqs",
+        "equalizer-2pass", "equalizer-vlcfreqs", "maclc-dialogue-amount",
         "compressor", "compressor-rms-peak", "compressor-attack", "compressor-release",
         "compressor-threshold", "compressor-ratio", "compressor-knee", "compressor-makeup-gain",
         "spatializer", "spatializer-roomsize", "spatializer-width", "spatializer-wet",
@@ -427,7 +427,13 @@ enum EffectsDefaults {
             "sound-mode-intensity": .double(0.7),
             "sound-mode-custom-bands": .string("0 0 0 0 0 0 0 0 0 0"),
             "equalizer-2pass": .bool(false),
-            "equalizer-vlcfreqs": .bool(false),
+            "equalizer-vlcfreqs": .bool(true),
+            "maclc-dialogue-amount": .double(0.6),
+            "brightness-threshold": .bool(false),
+            "crop-top": .int(0),
+            "crop-bottom": .int(0),
+            "crop-left": .int(0),
+            "crop-right": .int(0),
             "norm-max-level": .double(2.0),
             "sharpen-sigma": .double(0.05),
             "gradfun-radius": .int(16),

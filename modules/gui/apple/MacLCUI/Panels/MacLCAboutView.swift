@@ -53,7 +53,7 @@ public struct MacLCAboutInfo: Hashable, Sendable {
         developer: String = "Hazen Studio",
         copyright: String = "Copyright © 2026 Hazen Studio",
         websiteURL: URL = URL(string: "https://www.hazenstudio.com")!,
-        licenceURL: URL = URL(string: "https://www.gnu.org/licenses/lgpl-2.1.html")!,
+        licenceURL: URL = URL(string: "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html")!,
         creditsText: String = MacLCAboutInfo.defaultCredits,
         authorsText: String = MacLCAboutInfo.defaultAuthors,
         licenceText: String = MacLCAboutInfo.defaultLicence
@@ -75,7 +75,14 @@ public struct MacLCAboutInfo: Hashable, Sendable {
         let version = info?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = info?["CFBundleVersion"] as? String
         let copyright = info?["NSHumanReadableCopyright"] as? String ?? "Copyright © 2026 Hazen Studio"
-        return MacLCAboutInfo(version: version, build: build, copyright: copyright)
+        // The full notices, when the app bundles COPYING, AUTHORS and THANKS.
+        func text(_ name: String) -> String? {
+            Bundle.main.url(forResource: name, withExtension: nil).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        }
+        return MacLCAboutInfo(version: version, build: build, copyright: copyright,
+                              creditsText: text("THANKS") ?? defaultCredits,
+                              authorsText: text("AUTHORS") ?? defaultAuthors,
+                              licenceText: text("COPYING") ?? defaultLicence)
     }
 
     public static let defaultCredits = """
@@ -98,16 +105,16 @@ public struct MacLCAboutInfo: Hashable, Sendable {
         Portions copyright © the open source contributors listed under Authors and Credits.
 
         This program is free software; you can redistribute it and/or modify it \
-        under the terms of the GNU Lesser General Public License as published by \
-        the Free Software Foundation; either version 2.1 of the License, or \
+        under the terms of the GNU General Public License as published by \
+        the Free Software Foundation; either version 2 of the License, or \
         (at your option) any later version.
 
         This program is distributed in the hope that it will be useful, \
         but WITHOUT ANY WARRANTY; without even the implied warranty of \
-        MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser \
+        MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU \
         General Public License for more details.
 
-        You should have received a copy of the GNU Lesser General Public License \
+        You should have received a copy of the GNU General Public License \
         along with this program; if not, write to the Free Software Foundation, \
         Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         """
@@ -176,6 +183,7 @@ public struct MacLCAboutView: View {
                 .padding(MacLCMetrics.sideInset)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .id(selectedTab)  // each tab opens at its top
         }
         .navigationTitle("About \(info.appName)")
         .toolbar {
@@ -252,7 +260,7 @@ public struct MacLCAboutView: View {
                 .maclcGlassButton()
 
                 Link(destination: info.licenceURL) {
-                    Label("Read the GNU LGPL licence", systemImage: "doc.text")
+                    Label("Read the GNU GPL licence", systemImage: "doc.text")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .maclcGlassButton()
