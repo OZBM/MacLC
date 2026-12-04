@@ -1,0 +1,37 @@
+// MacLCApp.xcconfig: settings of the multiplatform app target (same Swift
+// settings as the plugin's swiftc run and the MacLCUI package).
+PRODUCT_NAME = MacLC
+PRODUCT_BUNDLE_IDENTIFIER = studio.hazen.maclc
+MARKETING_VERSION = 2.0
+CURRENT_PROJECT_VERSION = 1
+INFOPLIST_FILE = MacLCApp/Support/Info.plist
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_CFBundleDisplayName = MacLC
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.entertainment
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator xros xrsimulator macosx
+SDKROOT = auto
+TARGETED_DEVICE_FAMILY = 1,2,7
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO
+IPHONEOS_DEPLOYMENT_TARGET = 27.2
+XROS_DEPLOYMENT_TARGET = 27.2
+MACOSX_DEPLOYMENT_TARGET = 27.2
+SWIFT_VERSION = 6.0
+SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
+SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES = YES
+SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES
+ENABLE_APP_SANDBOX[sdk=macosx*] = YES
+ENABLE_USER_SELECTED_FILES[sdk=macosx*] = readwrite
+ENABLE_OUTGOING_NETWORK_CONNECTIONS[sdk=macosx*] = YES
+ENABLE_HARDENED_RUNTIME[sdk=macosx*] = YES
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY[sdk=macosx*] = -
+
+// libvlc for the platform, when built: written by make-libvlc-xcconfig.sh.
+#include? "LibVLC.local.xcconfig"

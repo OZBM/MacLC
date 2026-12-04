@@ -1,0 +1,5 @@
+.build/
+.swiftpm/
+MacLCApp/Support/LibVLC.local.xcconfig
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
