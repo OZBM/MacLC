@@ -47,9 +47,7 @@ public struct MacLCRootView: View {
         TabView(selection: $app.section) {
             ForEach(MacLCSection.Group.allCases, id: \.self) { group in
                 let members = sections.filter { $0.group == group }
-                if group == .app {
-                    ForEach(members) { section in tab(section) }
-                } else if !members.isEmpty {
+                if !members.isEmpty {
                     TabSection(group.rawValue) {
                         ForEach(members) { section in tab(section) }
                     }
@@ -94,7 +92,12 @@ public struct MacLCRootView: View {
                     .navigationTitle(section.title)
             }
         }
+        // The iPhone tab bar keeps the main sections; the rest stay in the
+        // sidebar (iPad, Mac, visionOS) and in the tab bar's sidebar button.
+        .defaultVisibility(Self.tabBarSections.contains(section) ? .automatic : .hidden, for: .tabBar)
     }
+
+    static let tabBarSections: Set<MacLCSection> = [.home, .videos, .music, .browse, .queue, .watchHome, .youtubeHome]
 }
 
 /// The screen of one section.
