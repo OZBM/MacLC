@@ -122,6 +122,7 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
         case .youtubeHome, .youtubeSubscriptions, .youtubeHistory, .youtubeWatchLater, .youtubeLiked,
              .youtubePlaylists: "Search YouTube"
         case .browse: "Search this location"
+        case .watchAddons: "Search add-ons"
         default: "Search your \(title.lowercased())"
         }
     }

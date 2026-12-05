@@ -249,7 +249,7 @@ public struct MacLCPlayQueueRow: View {
                     .foregroundStyle(isPlayed ? .secondary : .primary)
                     .lineLimit(1)
 
-                if let subtitle = item.subtitle, !subtitle.isEmpty {
+                if let subtitle = item.displaySubtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -282,7 +282,7 @@ public struct MacLCPlayQueueRow: View {
         var parts: [String] = []
         if isCurrent { parts.append("Now playing") }
         parts.append(item.title)
-        if let subtitle = item.subtitle, !subtitle.isEmpty { parts.append(subtitle) }
+        if let subtitle = item.displaySubtitle, !subtitle.isEmpty { parts.append(subtitle) }
         if let duration = item.duration, duration > .zero { parts.append(duration.clock) }
         return parts.joined(separator: ", ")
     }
@@ -452,7 +452,7 @@ public struct MacLCChaptersListView: View {
             )
         } else {
             List {
-                ForEach(Array(player.chapters.enumerated()), id: \.element.id) { index, chapter in
+                ForEach(Array(player.chapters.enumerated()), id: \.offset) { index, chapter in
                     let isCurrent = player.chapterIndex == index
                     Button {
                         player.selectChapter(index)
@@ -530,7 +530,7 @@ public struct MacLCTitlesListView: View {
             )
         } else {
             List {
-                ForEach(Array(titles.enumerated()), id: \.element.id) { index, title in
+                ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                     let isCurrent = titlesStore?.selectedIndex == index
                     Button {
                         titlesStore?.selectTitle(index)
@@ -611,19 +611,18 @@ public struct MacLCResumePromptBanner: View {
                 )
                 .font(.caption)
 
-                MacLCGlassGroup(spacing: 8) {
+                // Buttons sit inside a floating glass card: use system bordered
+                // styles instead of nested glass-on-glass, and stack cleanly at
+                // narrow sidebar or compact widths so labels never truncate.
+                ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
-                        Button("Restart (\(remainingSeconds))") {
-                            store.restart()
-                        }
-                        .maclcGlassButton()
-
+                        restartButton(store)
                         Spacer(minLength: 4)
-
-                        Button("Continue playback") {
-                            store.resume()
-                        }
-                        .maclcGlassButton(prominent: true)
+                        continueButton(store)
+                    }
+                    VStack(spacing: 8) {
+                        continueButton(store, fullWidth: true)
+                        restartButton(store, fullWidth: true)
                     }
                 }
             }
@@ -642,5 +641,27 @@ public struct MacLCResumePromptBanner: View {
                 }
             }
         }
+    }
+
+    private func restartButton(_ store: ResumePromptStore, fullWidth: Bool = false) -> some View {
+        Button {
+            store.restart()
+        } label: {
+            Text("Restart (\(remainingSeconds))")
+                .lineLimit(1)
+                .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: MacLCMetrics.hitTarget)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    private func continueButton(_ store: ResumePromptStore, fullWidth: Bool = false) -> some View {
+        Button {
+            store.resume()
+        } label: {
+            Text("Continue playback")
+                .lineLimit(1)
+                .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: MacLCMetrics.hitTarget)
+        }
+        .buttonStyle(.borderedProminent)
     }
 }

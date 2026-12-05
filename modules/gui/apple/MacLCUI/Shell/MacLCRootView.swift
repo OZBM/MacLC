@@ -32,6 +32,9 @@ public struct MacLCRootView: View {
     /// Sections this platform's backends can serve (Watch and YouTube need
     /// the add-on runtime, Mac only for now).
     var sections: [MacLCSection]
+    /// Tab-bar and sidebar edits people make; defaultVisibility only applies
+    /// to a TabView that has one, so the iPhone tab bar showed every tab.
+    @AppStorage("MacLCTabCustomization") private var customization = TabViewCustomization()
 
     public init(app: MacLCAppModel, sections: [MacLCSection] = MacLCRootView.portableSections) {
         self.app = app
@@ -40,7 +43,7 @@ public struct MacLCRootView: View {
 
     public static let portableSections: [MacLCSection] = [
         .home, .favorites, .videos, .shows, .movies, .music, .artists, .albums, .songs, .genres,
-        .playlists, .groups, .browse, .queue, .settings,
+        .playlists, .groups, .watchAddons, .browse, .queue, .settings,
     ]
 
     public var body: some View {
@@ -57,10 +60,12 @@ public struct MacLCRootView: View {
                     TabSection(group.rawValue) {
                         ForEach(members) { section in tab(section) }
                     }
+                    .customizationID("group.\(group.rawValue)")
                 }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .tabViewCustomization($customization)
         .searchable(text: $app.searchText, prompt: app.section.searchPrompt)
         .modifier(MacLCPromptHost(app: app))
         #if os(iOS)
@@ -104,6 +109,7 @@ public struct MacLCRootView: View {
         }
         // The iPhone tab bar keeps the main sections; the rest stay in the
         // sidebar (iPad, Mac, visionOS) and in the tab bar's sidebar button.
+        .customizationID("section.\(section.rawValue)")
         .defaultVisibility(Self.tabBarSections.contains(section) ? .automatic : .hidden, for: .tabBar)
     }
 
@@ -126,6 +132,7 @@ public struct MacLCSectionView: View {
         case .browse: MacLCBrowseView()
         case .queue: MacLCPlayQueueView()
         case .settings: MacLCSettingsView().toolbar { MacLCToolsMenu() }
+        case .watchAddons: MacLCAddonsView()
         default:
             ContentUnavailableView(section.title, systemImage: section.symbol,
                                    description: Text("Available in MacLC for Mac."))
@@ -156,6 +163,7 @@ extension View {
             .environment(app.extras.convert)
             .environment(app.extras.errors)
             .environment(app.extras.hdrTelemetry)
+            .environment(app.addons)
     }
 
     /// An inspector on macOS and iPadOS (a sheet on iPhone, as the system

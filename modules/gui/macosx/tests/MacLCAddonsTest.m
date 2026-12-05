@@ -967,4 +967,54 @@
     XCTAssertEqual(meta.videos.count, 0);
 }
 
+- (void)testDefaultAddonsIncludeRemovableTorrentio
+{
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSString * const defaultedKey = @"MacLCAddonsTorrentioDefaulted";
+    id savedAddons = [defaults objectForKey:MacLCAddonsDefaultsKey];
+    id savedDefaulted = [defaults objectForKey:defaultedKey];
+
+    @try {
+        [defaults removeObjectForKey:MacLCAddonsDefaultsKey];
+        [defaults removeObjectForKey:defaultedKey];
+
+        MacLCAddonStore *store = [[MacLCAddonStore alloc] init];
+        XCTAssertEqual(store.installedAddons.count, 2);
+        XCTAssertEqualObjects(store.installedAddons[0].identifier, @"com.linvo.cinemeta");
+        XCTAssertFalse(store.installedAddons[0].isRemovable);
+        XCTAssertEqualObjects(store.installedAddons[1].identifier, @"com.stremio.torrentio.addon");
+        XCTAssertTrue(store.installedAddons[1].isRemovable);
+        XCTAssertTrue(store.installedAddons[1].providesStreams);
+        XCTAssertTrue(store.hasStreamAddon);
+        XCTAssertTrue([defaults boolForKey:defaultedKey]);
+
+        // Removing Torrentio persists and does not re-add it on reload.
+        [store removeAddon:store.installedAddons[1]];
+        XCTAssertEqual(store.installedAddons.count, 1);
+        XCTAssertFalse([store isInstalled:@"com.stremio.torrentio.addon"]);
+
+        MacLCAddonStore *reloaded = [[MacLCAddonStore alloc] init];
+        XCTAssertEqual(reloaded.installedAddons.count, 1);
+        XCTAssertFalse([reloaded isInstalled:@"com.stremio.torrentio.addon"]);
+
+        // Migration: an existing Cinemeta-only stored list without the flag gets Torrentio once.
+        [defaults removeObjectForKey:defaultedKey];
+        MacLCAddonStore *migrated = [[MacLCAddonStore alloc] init];
+        XCTAssertEqual(migrated.installedAddons.count, 2);
+        XCTAssertTrue([migrated isInstalled:@"com.stremio.torrentio.addon"]);
+        XCTAssertTrue([defaults boolForKey:defaultedKey]);
+    } @finally {
+        if (savedAddons) {
+            [defaults setObject:savedAddons forKey:MacLCAddonsDefaultsKey];
+        } else {
+            [defaults removeObjectForKey:MacLCAddonsDefaultsKey];
+        }
+        if (savedDefaulted) {
+            [defaults setObject:savedDefaulted forKey:defaultedKey];
+        } else {
+            [defaults removeObjectForKey:defaultedKey];
+        }
+    }
+}
+
 @end

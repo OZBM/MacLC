@@ -24,8 +24,63 @@
  * transport and a bottom glass bar with the scrubber. Also the mini player
  * of the shell (VLCLibraryWindow's Now Playing bar). */
 
+import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
+
+extension MediaItem {
+    /// Human-readable subtitle shared by the full player, audio view, mini
+    /// player, hero and queue: the item's subtitle when present (ignoring raw
+    /// URLs or full paths), else for a file URL its containing folder name
+    /// (when meaningful) or nil, and for a stream URL its host.
+    nonisolated public var displaySubtitle: String? {
+        let trimmedSubtitle = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmedSubtitle, !trimmedSubtitle.isEmpty,
+           !Self.looksLikeRawURLOrPath(trimmedSubtitle),
+           trimmedSubtitle != url?.absoluteString {
+            return trimmedSubtitle
+        }
+
+        let sourceURL = url ?? trimmedSubtitle.flatMap(Self.parsedRawURL)
+        guard let sourceURL else { return nil }
+
+        if sourceURL.isFileURL {
+            let folder = sourceURL.deletingLastPathComponent().lastPathComponent
+            guard !folder.isEmpty,
+                  folder != "/",
+                  folder != ".",
+                  folder != "..",
+                  UUID(uuidString: folder) == nil else {
+                return nil
+            }
+            return folder
+        }
+
+        if let host = sourceURL.host(), !host.isEmpty {
+            return host
+        }
+        return nil
+    }
+
+    nonisolated private static func looksLikeRawURLOrPath(_ text: String) -> Bool {
+        if text.lowercased().hasPrefix("file://") { return true }
+        if parsedRawURL(text) != nil { return true }
+        if text.hasPrefix("/"), text.dropFirst().contains("/") { return true }
+        return false
+    }
+
+    nonisolated private static func parsedRawURL(_ text: String) -> URL? {
+        if text.hasPrefix("/"), text.dropFirst().contains("/") {
+            return URL(fileURLWithPath: text)
+        }
+        guard text.contains("://"),
+              let parsed = URL(string: text),
+              let scheme = parsed.scheme, !scheme.isEmpty else {
+            return nil
+        }
+        return parsed
+    }
+}
 
 struct MacLCPlayerControls: View {
     @Environment(PlayerStore.self) private var player
@@ -66,6 +121,7 @@ struct MacLCPlayerControls: View {
 
     private var closeButton: some View {
         Button(action: close) { Image(systemName: "chevron.down").maclcHitTarget() }
+            .buttonBorderShape(.circle)
             .maclcGlassButton()
             .accessibilityLabel("Close player")
             .keyboardShortcut(.cancelAction)
@@ -74,7 +130,7 @@ struct MacLCPlayerControls: View {
     private var titles: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(player.current?.title ?? "").font(.headline).lineLimit(1)
-            if let subtitle = player.current?.subtitle {
+            if let subtitle = player.current?.displaySubtitle {
                 Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
             }
         }
@@ -88,6 +144,7 @@ struct MacLCPlayerControls: View {
                     if !player.chapters.isEmpty { MacLCChapterMenu() }
                     MacLCPlaybackMenu(sheet: $sheet)
                     Button { showQueue.toggle() } label: { Image(systemName: "list.number").maclcHitTarget() }
+                        .buttonBorderShape(.circle)
                         .maclcGlassButton()
                         .accessibilityLabel("Play queue")
                 }
@@ -132,40 +189,67 @@ struct MacLCTransport: View {
     var large = false
 
     var body: some View {
-        MacLCGlassGroup(spacing: large ? 20 : 8) {
-            // Five large buttons need 428 pt; an iPhone in portrait has 375 to 440.
-            HStack(spacing: large ? (narrow ? 12 : 28) : 8) {
-                if large {
+        if large {
+            MacLCGlassGroup(spacing: 20) {
+                // Five large buttons need 428 pt; an iPhone in portrait has 375 to 440.
+                HStack(spacing: narrow ? 12 : 28) {
                     button("backward.end.fill", "Previous") { queue.previous() }
                     button("gobackward.10", "Back 10 seconds") { player.jump(by: -10) }
-                }
-                Button { player.togglePlayPause() } label: {
-                    Image(systemName: player.state == .playing ? "pause.fill" : "play.fill")
-                        .font(large ? .system(size: 34) : .title3)
-                        .frame(width: large ? (narrow ? 64 : 76) : 36, height: large ? (narrow ? 64 : 76) : 36)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonBorderShape(.circle)
-                .maclcGlassButton(prominent: large)
-                .accessibilityLabel(player.state == .playing ? "Pause" : "Play")
-                if large {
+                    playPauseButton
+                        .buttonBorderShape(.circle)
+                        .maclcGlassButton(prominent: true)
                     button("goforward.10", "Forward 10 seconds") { player.jump(by: 10) }
                     button("forward.end.fill", "Next") { queue.next() }
-                } else {
-                    button("forward.fill", "Next") { queue.next() }
                 }
+            }
+        } else {
+            // Inside the mini player (already a glass bar): plain buttons avoid
+            // glass-on-glass while keeping 44 pt touch targets on iOS/visionOS.
+            HStack(spacing: 4) {
+                playPauseButton
+                    .buttonStyle(.plain)
+                    .maclcHover()
+                button("forward.fill", "Next") { queue.next() }
             }
         }
     }
 
-    private func button(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(large ? .title2 : .body)
-                .frame(width: large ? (narrow ? 44 : 52) : 28, height: large ? (narrow ? 44 : 52) : 28)
+    private var playPauseSize: CGFloat {
+        large ? (narrow ? 64 : 76) : max(36, MacLCMetrics.hitTarget)
+    }
+
+    private var secondarySize: CGFloat {
+        large ? (narrow ? 44 : 52) : MacLCMetrics.hitTarget
+    }
+
+    private var playPauseButton: some View {
+        Button { player.togglePlayPause() } label: {
+            Image(systemName: player.state == .playing ? "pause.fill" : "play.fill")
+                .font(large ? .system(size: 34) : .title3)
+                .frame(width: playPauseSize, height: playPauseSize)
+                .contentShape(Circle())
+                .contentTransition(.symbolEffect(.replace))
         }
-        .buttonBorderShape(.circle)
-        .maclcGlassButton()
+        .accessibilityLabel(player.state == .playing ? "Pause" : "Play")
+    }
+
+    @ViewBuilder
+    private func button(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        let base = Button(action: action) {
+            Image(systemName: symbol).font(large ? .title2 : .body)
+                .frame(width: secondarySize, height: secondarySize)
+                .contentShape(Circle())
+        }
         .accessibilityLabel(label)
+        if large {
+            base
+                .buttonBorderShape(.circle)
+                .maclcGlassButton()
+        } else {
+            base
+                .buttonStyle(.plain)
+                .maclcHover()
+        }
     }
 }
 
@@ -256,6 +340,7 @@ struct MacLCTrackMenu: View {
             Image(systemName: kind == .audio ? "waveform" : "captions.bubble").maclcHitTarget()
         }
         .menuIndicator(.hidden)
+        .buttonBorderShape(.circle)
         .maclcGlassButton()
         .accessibilityLabel(kind == .audio ? "Audio track" : "Subtitles")
         .disabled(tracks.isEmpty && kind == .audio)
@@ -295,7 +380,7 @@ struct MacLCChapterMenu: View {
     @Environment(PlayerStore.self) private var player
     var body: some View {
         Menu {
-            ForEach(Array(player.chapters.enumerated()), id: \.element.id) { index, chapter in
+            ForEach(Array(player.chapters.enumerated()), id: \.offset) { index, chapter in
                 Button { player.selectChapter(index) } label: {
                     let title = "\(chapter.title)  \(chapter.start.clock)"
                     if player.chapterIndex == index { Label(title, systemImage: "checkmark") } else { Text(title) }
@@ -305,6 +390,7 @@ struct MacLCChapterMenu: View {
             Image(systemName: "list.bullet.indent").maclcHitTarget()
         }
         .menuIndicator(.hidden)
+        .buttonBorderShape(.circle)
         .maclcGlassButton()
         .accessibilityLabel("Chapters")
     }
@@ -345,6 +431,7 @@ struct MacLCPlaybackMenu: View {
             Image(systemName: "ellipsis").maclcHitTarget()
         }
         .menuIndicator(.hidden)
+        .buttonBorderShape(.circle)
         .maclcGlassButton()
         .accessibilityLabel("Playback options")
     }
@@ -364,7 +451,7 @@ public struct MacLCMiniPlayer: View {
                 .frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.current?.title ?? "").font(.subheadline.weight(.semibold)).lineLimit(1)
-                if let subtitle = player.current?.subtitle {
+                if let subtitle = player.current?.displaySubtitle {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }

@@ -51,8 +51,10 @@ struct MacLCMultiplatformApp: App {
         #endif
     }
 
-    /// Files from Open In, AirDrop or the Files app; streams from links.
+    /// Files from Open In, AirDrop or the Files app; streams and add-ons from links.
     private func open(_ url: URL) {
+        // Add-on sites link their install address as stremio://.../manifest.json.
+        if url.scheme?.lowercased() == "stremio" { app.installAddon(from: url.absoluteString); return }
         let kind = MacLCFileLibraryBackend.kind(of: url) ?? (url.isFileURL ? .unknown : .stream)
         app.play([MediaItem(id: url.absoluteString, title: url.deletingPathExtension().lastPathComponent,
                             url: url, kind: kind)])

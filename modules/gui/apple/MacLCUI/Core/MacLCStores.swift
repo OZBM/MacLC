@@ -253,6 +253,7 @@ public final class MacLCAppModel {
     public let browse: BrowseStore
     public let settings: SettingsStore
     public let extras: MacLCExtraStores
+    public let addons: AddonsStore
     public var section: MacLCSection = .home
     /// The full-screen player is up (iPhone, iPad, visionOS; on the Mac the
     /// video window plays this role).
@@ -275,6 +276,14 @@ public final class MacLCAppModel {
         browse = BrowseStore(backend: backend.browse)
         settings = SettingsStore(backend: backend.settings)
         extras = MacLCExtraStores(backend: backend.extras)
+        addons = AddonsStore(backend: backend.addons)
+    }
+
+    /// Opens the Add-ons screen on the install sheet for a stremio:// link
+    /// (or any add-on address) handed to MacLC.
+    public func installAddon(from address: String) {
+        section = .watchAddons
+        addons.pendingAddress = address
     }
 
     /// Plays items from any screen and brings the player up for video.

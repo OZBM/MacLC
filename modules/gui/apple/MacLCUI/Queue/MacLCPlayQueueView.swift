@@ -48,7 +48,7 @@ public struct MacLCPlayQueueView: View {
     @Environment(ResumePromptStore.self) private var resumeStore: ResumePromptStore?
 
     @State private var selectedTab: SidebarTab = .queue
-    @State private var selection: Set<MediaItem.ID> = []
+    @State private var selection: Set<Int> = []
     @State private var sortKey: QueueSortKey?
     @State private var sortAscending = true
     @State private var showingClearConfirmation = false
@@ -81,7 +81,7 @@ public struct MacLCPlayQueueView: View {
     private nonisolated struct IndexedItem: Identifiable, Sendable {
         let index: Int
         let item: MediaItem
-        var id: MediaItem.ID { item.id }
+        var id: Int { index }
     }
 
     private var indexedDisplayedItems: [IndexedItem] {
@@ -89,7 +89,7 @@ public struct MacLCPlayQueueView: View {
         return queue.items.enumerated().compactMap { index, item in
             guard query.isEmpty
                     || item.title.localizedStandardContains(query)
-                    || (item.subtitle?.localizedStandardContains(query) ?? false) else {
+                    || (item.displaySubtitle?.localizedStandardContains(query) ?? false) else {
                 return nil
             }
             return IndexedItem(index: index, item: item)
@@ -147,6 +147,15 @@ public struct MacLCPlayQueueView: View {
             if !tabs.contains(selectedTab) {
                 selectedTab = .queue
             }
+        }
+        .onChange(of: queue.items.count) { _, count in
+            selection = selection.filter { $0 >= 0 && $0 < count }
+        }
+        .onChange(of: sortKey) { _, key in
+            if key != nil { selection.removeAll() }
+        }
+        .onChange(of: sortAscending) { _, _ in
+            if sortKey != nil { selection.removeAll() }
         }
         .dropDestination(for: URL.self) { urls, _ in
             handleImportedURLs(urls)
@@ -215,7 +224,8 @@ public struct MacLCPlayQueueView: View {
                 #if os(iOS)
                 if selectedTab == .queue && !queue.items.isEmpty && !isFiltering {
                     EditButton()
-                        .font(.caption)
+                        .font(.subheadline)
+                        .maclcHitTarget()
                 }
                 #endif
 
@@ -260,6 +270,7 @@ public struct MacLCPlayQueueView: View {
                 activeKey: $sortKey,
                 ascending: $sortAscending
             ) { key, asc in
+                selection.removeAll()
                 queue.sort(by: key, ascending: asc)
             }
         } label: {
@@ -317,6 +328,8 @@ public struct MacLCPlayQueueView: View {
                 showingFileImporter = true
             } label: {
                 Label("Open media…", systemImage: "plus")
+                    .padding(.horizontal, 6)
+                    .maclcHitTarget()
             }
             .maclcGlassButton(prominent: true)
         }
@@ -328,7 +341,7 @@ public struct MacLCPlayQueueView: View {
                 .onChange(of: queue.currentIndex) { _, newIndex in
                     if let newIndex, queue.items.indices.contains(newIndex) {
                         withAnimation {
-                            proxy.scrollTo(queue.items[newIndex].id, anchor: .center)
+                            proxy.scrollTo(newIndex, anchor: .center)
                         }
                     }
                 }
@@ -401,8 +414,7 @@ public struct MacLCPlayQueueView: View {
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {
-                queue.remove(at: IndexSet(integer: index))
-                selection.remove(item.id)
+                removeItems(at: IndexSet(integer: index))
             } label: {
                 Label("Remove", systemImage: "minus.circle")
             }
@@ -436,8 +448,7 @@ public struct MacLCPlayQueueView: View {
         }
 
         Button(role: .destructive) {
-            queue.remove(at: IndexSet(integer: index))
-            selection.remove(item.id)
+            removeItems(at: IndexSet(integer: index))
         } label: {
             Label("Remove from play queue", systemImage: "minus.circle")
         }
@@ -488,6 +499,7 @@ public struct MacLCPlayQueueView: View {
                 activeKey: $sortKey,
                 ascending: $sortAscending
             ) { key, asc in
+                selection.removeAll()
                 queue.sort(by: key, ascending: asc)
             }
         } label: {
@@ -506,17 +518,29 @@ public struct MacLCPlayQueueView: View {
 
     private func moveItems(from offsets: IndexSet, to destination: Int) {
         sortKey = nil
+        var indices = Array(queue.items.indices)
+        let previousSelection = selection
+        indices.move(fromOffsets: offsets, toOffset: destination)
+        selection = Set(indices.enumerated().compactMap { newOffset, oldOffset in
+            previousSelection.contains(oldOffset) ? newOffset : nil
+        })
         queue.move(from: offsets, to: destination)
+    }
+
+    private func removeItems(at offsets: IndexSet) {
+        guard !offsets.isEmpty else { return }
+        selection = Set(selection.compactMap { selectedIndex -> Int? in
+            guard !offsets.contains(selectedIndex) else { return nil }
+            let removedBefore = offsets.count(where: { $0 < selectedIndex })
+            return selectedIndex - removedBefore
+        })
+        queue.remove(at: offsets)
     }
 
     private func deleteDisplayedItems(at offsets: IndexSet) {
         let displayed = indexedDisplayedItems
-        let realOffsets = IndexSet(offsets.map { displayed[$0].index })
-        guard !realOffsets.isEmpty else { return }
-        for offset in realOffsets where queue.items.indices.contains(offset) {
-            selection.remove(queue.items[offset].id)
-        }
-        queue.remove(at: realOffsets)
+        let realOffsets = IndexSet(offsets.compactMap { displayed.indices.contains($0) ? displayed[$0].index : nil })
+        removeItems(at: realOffsets)
     }
 
     private func canMoveToPlayNext(index: Int) -> Bool {
@@ -529,13 +553,12 @@ public struct MacLCPlayQueueView: View {
 
     private func moveToPlayNext(index: Int) {
         guard canMoveToPlayNext(index: index) else { return }
-        sortKey = nil
         let destination = queue.currentIndex.map { $0 + 1 } ?? 0
-        queue.move(from: IndexSet(integer: index), to: destination)
+        moveItems(from: IndexSet(integer: index), to: destination)
     }
 
     private func playFirstSelectedItem() -> KeyPress.Result {
-        guard let index = queue.items.firstIndex(where: { selection.contains($0.id) }) else {
+        guard let index = selection.sorted().first, queue.items.indices.contains(index) else {
             return .ignored
         }
         queue.playItem(at: index)
@@ -543,7 +566,7 @@ public struct MacLCPlayQueueView: View {
     }
 
     private func removeSelectedItems() -> KeyPress.Result {
-        let offsets = IndexSet(queue.items.enumerated().compactMap { selection.contains($0.element.id) ? $0.offset : nil })
+        let offsets = IndexSet(selection.filter { queue.items.indices.contains($0) })
         guard !offsets.isEmpty else { return .ignored }
         selection.removeAll()
         queue.remove(at: offsets)

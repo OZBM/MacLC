@@ -45,12 +45,20 @@ public struct MacLCHomeHeroView: View {
         return progress > 0.02 && progress < 0.95
     }
 
-    private var heroHeight: CGFloat {
+    private var isCompact: Bool {
         #if os(iOS)
-        horizontalSizeClass == .compact ? 250 : 340
+        horizontalSizeClass == .compact
         #else
-        340
+        false
         #endif
+    }
+
+    private var heroHeight: CGFloat {
+        isCompact ? 250 : 340
+    }
+
+    private var minArtworkHeight: CGFloat {
+        isCompact ? 80 : 120
     }
 
     private var detailText: String {
@@ -62,7 +70,7 @@ public struct MacLCHomeHeroView: View {
         } else if let duration = item.duration {
             parts.append(duration.clock)
         }
-        if let subtitle = item.subtitle, !subtitle.isEmpty {
+        if let subtitle = item.displaySubtitle, !subtitle.isEmpty {
             parts.append(subtitle)
         }
         if let year = item.year {
@@ -72,66 +80,110 @@ public struct MacLCHomeHeroView: View {
     }
 
     public var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            MacLCArtwork(url: item.artworkURL, symbol: item.kind.symbol, cornerRadius: 16)
-                .frame(maxWidth: .infinity)
-                .frame(height: heroHeight)
-                .overlay {
-                    // Bottom scrim keeps white text legible over any artwork frame.
+        AsyncImage(url: item.artworkURL) { phase in
+            let hasArtwork = phase.image != nil
+            // Sizing scaffold reserves dedicated artwork room above the text
+            // so the placeholder symbol can never collide with the title at
+            // any width or text size, while keeping a consistent hero height.
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear.frame(height: minArtworkHeight)
+                heroContent
+                    .hidden()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: heroHeight, alignment: .bottomLeading)
+            .background {
+                ZStack {
+                    if let image = phase.image {
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Rectangle()
+                            .fill(.quaternary)
+                    }
+                    // Bottom scrim keeps white text legible over any artwork or placeholder.
                     LinearGradient(
-                        colors: [.clear, .black.opacity(0.2), .black.opacity(0.75)],
+                        stops: [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: .black.opacity(0.38), location: 0.44),
+                            .init(color: .black.opacity(0.8), location: 1.0),
+                        ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .allowsHitTesting(false)
                 }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(eyebrow.uppercased())
-                    .font(.caption.weight(.semibold))
-                    .tracking(0.6)
-                    .foregroundStyle(.white.opacity(0.8))
-
-                Text(item.title)
-                    .font(.largeTitle.bold())
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-
-                if !detailText.isEmpty {
-                    Text(detailText)
-                        .font(.callout)
-                        .foregroundStyle(.white.opacity(0.85))
-                        .lineLimit(1)
-                }
-
-                MacLCGlassGroup(spacing: 12) {
-                    HStack(spacing: 12) {
-                        Button(action: play) {
-                            Label(isInProgress ? "Resume" : "Play", systemImage: "play.fill")
-                                .padding(.horizontal, 6)
-                                .maclcHitTarget()
-                        }
-                        .maclcGlassButton(prominent: true)
-
-                        if isInProgress {
-                            Button(action: startOver) {
-                                Label("Start over", systemImage: "arrow.counterclockwise")
-                                    .padding(.horizontal, 4)
-                                    .maclcHitTarget()
-                            }
-                            .maclcGlassButton()
-                        }
-                    }
-                }
-                .padding(.top, 8)
+                .allowsHitTesting(false)
             }
-            .padding(24)
-            .frame(maxWidth: 640, alignment: .leading)
+            .overlay {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !hasArtwork {
+                        Image(systemName: item.kind.symbol)
+                            .font(.system(size: isCompact ? 34 : 44, weight: .regular))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                    heroContent
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .padding(.horizontal, MacLCMetrics.sideInset)
         .contextMenu { MacLCMediaMenu(items: [item]) }
         .accessibilityElement(children: .contain)
+    }
+
+    private var heroContent: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(eyebrow.uppercased())
+                .font(.caption.weight(.semibold))
+                .tracking(0.6)
+                .foregroundStyle(.white.opacity(0.8))
+
+            Text(item.title)
+                .font(isCompact ? .title.bold() : .largeTitle.bold())
+                .foregroundStyle(.white)
+                .lineLimit(2)
+
+            if !detailText.isEmpty {
+                Text(detailText)
+                    .font(.callout)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+            }
+
+            MacLCGlassGroup(spacing: 12) {
+                HStack(spacing: 12) {
+                    Button(action: play) {
+                        Label(isInProgress ? "Resume" : "Play", systemImage: "play.fill")
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .maclcHitTarget()
+                    }
+                    .maclcGlassButton(prominent: true)
+
+                    if isInProgress {
+                        Button(action: startOver) {
+                            Label("Start over", systemImage: "arrow.counterclockwise")
+                                .lineLimit(1)
+                                .padding(.horizontal, 4)
+                                .maclcHitTarget()
+                        }
+                        .maclcGlassButton()
+                    }
+                }
+            }
+            .padding(.top, 8)
+        }
+        .padding(.horizontal, isCompact ? 16 : 24)
+        .padding(.bottom, isCompact ? 16 : 24)
+        .padding(.top, 8)
+        .frame(maxWidth: 640, alignment: .leading)
     }
 
     private func play() {
@@ -148,6 +200,7 @@ public struct MacLCHomeHeroView: View {
 /// macOS-only disc/capture hooks.
 public struct MacLCHomeActionsView: View {
     @Environment(MacLCAppModel.self) private var app
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     /// Closure placeholders for macOS-only VLCOpenWindowController panels;
     /// the macOS plugin wires these to intfOpenDisc / intfOpenCapture.
@@ -165,7 +218,12 @@ public struct MacLCHomeActionsView: View {
     }
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: 124, maximum: 220), spacing: 12)]
+        #if os(iOS)
+        let minimum: CGFloat = horizontalSizeClass == .compact ? 100 : 124
+        #else
+        let minimum: CGFloat = 124
+        #endif
+        return [GridItem(.adaptive(minimum: minimum, maximum: 220), spacing: 12)]
     }
 
     public var body: some View {
@@ -274,7 +332,7 @@ public struct MacLCHomeActionsView: View {
         let item = MediaItem(
             id: url.absoluteString,
             title: title,
-            subtitle: url.absoluteString,
+            subtitle: nil,
             url: url,
             kind: .stream
         )
@@ -293,7 +351,7 @@ public struct MacLCHomeActionsView: View {
             return MediaItem(
                 id: url.absoluteString,
                 title: title,
-                subtitle: url.lastPathComponent,
+                subtitle: nil,
                 url: url,
                 kind: kind
             )

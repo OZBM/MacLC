@@ -30,7 +30,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// NSUserDefaults key holding the installed add-ons, in order:
 /// [{ "transportUrl": NSString, "manifest": NSData (the manifest JSON) }].
-/// Absent: the default add-ons (Cinemeta).
+/// Absent: the default add-ons (Cinemeta and Torrentio).
 extern NSString * const MacLCAddonsDefaultsKey;
 /// Posted on the main queue whenever the installed add-ons change.
 extern NSNotificationName const MacLCAddonsDidChangeNotification;
@@ -240,6 +240,9 @@ NSString * _Nullable MacLCAddonsUnresolvedHost(NSError * _Nullable error);
 @property (readonly) BOOL hasStreamAddon;
 - (BOOL)isInstalled:(NSString *)identifier;
 
+/// Fetches and validates the manifest at address without installing it. Main queue.
+- (MacLCAddonRequest *)fetchAddonFromAddress:(NSString *)address
+                                  completion:(void (^)(MacLCAddon * _Nullable addon, NSError * _Nullable error))completion;
 /// Fetches the manifest and installs it; an installed add-on with the same id
 /// is replaced where it stands (replaced = YES). Main queue.
 - (MacLCAddonRequest *)installFromAddress:(NSString *)address

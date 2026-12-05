@@ -260,13 +260,21 @@ public struct MacLCHomeView: View {
             } actions: {
                 MacLCGlassGroup(spacing: 12) {
                     HStack(spacing: 12) {
-                        Button("Add folder…") {
+                        Button {
                             showingFolderImporter = true
+                        } label: {
+                            Text("Add folder…")
+                                .padding(.horizontal, 6)
+                                .maclcHitTarget()
                         }
                         .maclcGlassButton(prominent: true)
 
-                        Button("Browse") {
+                        Button {
                             app.section = .browse
+                        } label: {
+                            Text("Browse")
+                                .padding(.horizontal, 6)
+                                .maclcHitTarget()
                         }
                         .maclcGlassButton()
                     }
@@ -587,6 +595,7 @@ private struct MacLCGroupItemsView: View {
                                     app.play(items)
                                 } label: {
                                     Label("Play", systemImage: "play.fill")
+                                        .padding(.horizontal, 6)
                                         .maclcHitTarget()
                                 }
                                 .maclcGlassButton(prominent: true)
@@ -595,6 +604,7 @@ private struct MacLCGroupItemsView: View {
                                     app.play(items.shuffled())
                                 } label: {
                                     Label("Shuffle", systemImage: "shuffle")
+                                        .padding(.horizontal, 6)
                                         .maclcHitTarget()
                                 }
                                 .maclcGlassButton()

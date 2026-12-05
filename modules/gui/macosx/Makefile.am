@@ -141,6 +141,7 @@ libmacosx_plugin_la_SWIFT_srcs = \
 	gui/macosx/support/MacLCSupport.swift \
 	gui/macosx/support/MacLCSupportNudge.swift \
 	gui/macosx/support/MacLCWhatsNew.swift \
+	gui/macosx/swiftui/MacLCPluginAddonsBackend.swift \
 	gui/macosx/swiftui/MacLCPluginLibraryBackend.swift \
 	gui/macosx/swiftui/MacLCPluginPlayerBackend.swift \
 	gui/macosx/swiftui/MacLCPluginSettingsBackend.swift \
@@ -149,6 +150,9 @@ libmacosx_plugin_la_SWIFT_srcs = \
 # The shared SwiftUI interface (MacLCUI, the iPhone, iPad and Vision Pro
 # screens), compiled into this module; swiftui/ connects it to the engine.
 libmacosx_plugin_la_MACLCUI_srcs = \
+	gui/apple/MacLCUI/Addons/MacLCAddonsStore.swift \
+	gui/apple/MacLCUI/Addons/MacLCAddonsView.swift \
+	gui/apple/MacLCUI/Addons/MacLCPortableAddonsBackend.swift \
 	gui/apple/MacLCUI/Browse/MacLCBrowseComponents.swift \
 	gui/apple/MacLCUI/Browse/MacLCBrowseView.swift \
 	gui/apple/MacLCUI/Browse/MacLCOpenMediaView.swift \
@@ -179,6 +183,7 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Player/MacLCPlayerControls.swift \
 	gui/apple/MacLCUI/Player/MacLCPlayerView.swift \
 	gui/apple/MacLCUI/Player/MacLCSubtitleOptionsView.swift \
+	gui/apple/MacLCUI/Preview/MacLCDemoAddonsBackend.swift \
 	gui/apple/MacLCUI/Preview/MacLCDemoBackend.swift \
 	gui/apple/MacLCUI/Queue/MacLCPlayQueueView.swift \
 	gui/apple/MacLCUI/Queue/MacLCQueueComponents.swift \

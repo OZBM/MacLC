@@ -148,14 +148,23 @@ struct MacLCNowPlayingArtwork: View {
                 .frame(maxWidth: 420)
                 .shadow(radius: 30)
             VStack(spacing: 4) {
-                Text(player.current?.title ?? "").font(.title2.bold()).foregroundStyle(.white)
-                if let subtitle = player.current?.subtitle {
-                    Text(subtitle).font(.title3).foregroundStyle(.white.opacity(0.7))
+                Text(player.current?.title ?? "")
+                    .font(.title2.bold())
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                if let subtitle = player.current?.displaySubtitle {
+                    Text(subtitle)
+                        .font(.title3)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1)
                 }
             }
             .multilineTextAlignment(.center)
         }
         .padding(40)
+        // Always over the black player canvas, so the artwork placeholder
+        // stays visible even when the system is in Light Mode.
+        .environment(\.colorScheme, .dark)
     }
 }
 
