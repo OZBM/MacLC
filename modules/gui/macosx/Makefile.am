@@ -163,6 +163,7 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Watch/MacLCWatchStore.swift \
 	gui/apple/MacLCUI/Watch/MacLCWatchStreamFacts.swift \
 	gui/apple/MacLCUI/Watch/MacLCWatchStreamPicker.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchSubtitles.swift \
 	gui/apple/MacLCUI/Watch/MacLCWatchTitleView.swift \
 	gui/apple/MacLCUI/Watch/MacLCWatchView.swift \
 	gui/apple/MacLCUI/YouTube/MacLCInnerTube.swift \

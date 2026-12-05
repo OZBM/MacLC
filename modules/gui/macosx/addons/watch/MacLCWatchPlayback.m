@@ -158,6 +158,9 @@ static NSString *WatchKeyForMRL(NSString *MRL)
 /// Stopped, ended or failed: samples are ignored until it plays again.
 @property (nonatomic) BOOL stopped;
 @property (nonatomic) BOOL fallbackDone;
+/// The seek to startPosition waits for PLAYING: sent while the input still
+/// opens, a torrent reader yields to it and the demuxer fails on a short read.
+@property (nonatomic) BOOL seekPending;
 @property (nonatomic) NSTimeInterval armThreshold;
 /// Time of the first fresh sample.
 @property (nonatomic) NSTimeInterval firstTime;
@@ -398,7 +401,7 @@ videoIdentifier:(NSString *)videoIdentifier
         }
     }
     /* No "start-time" option: it makes the core clip the timeline (length and
-     * times then start at 0). The seek is made once the media is current. */
+     * times then start at 0). The seek is made once the media plays. */
     WATCH_DBG("watch: play \"%s\" (%s) key %s from %.0f s%s",
               ctx.item.name.UTF8String ?: "", ctx.videoIdentifier.UTF8String ?: "movie",
               ctx.key.UTF8String ?: "", ctx.startPosition, ctx.isResume ? " (resume)" : "");
@@ -466,12 +469,7 @@ videoIdentifier:(NSString *)videoIdentifier
     if (next != nil) {
         [next resetTrackingWithBaseline:player.time];
         next.inputItemID = (uintptr_t)media.vlcInputItem;
-        if (next.startPosition > 0) {
-            /* Precise: the person wants the exact spot. Queued on the input,
-             * which runs it once it is open; absolute length and times. */
-            [player setTimePrecise:(vlc_tick_t)(next.startPosition * CLOCK_FREQ)];
-            WATCH_DBG("watch: seeking to %.0f s", next.startPosition);
-        }
+        next.seekPending = next.startPosition > 0;
         WATCH_DBG("watch: bound \"%s\" (%s) to the player", next.item.name.UTF8String ?: "",
                   next.videoIdentifier.UTF8String ?: "movie");
     }
@@ -583,6 +581,12 @@ videoIdentifier:(NSString *)videoIdentifier
                 [ctx resetTrackingWithBaseline:player.time];
             }
             ctx.playing = YES;
+            if (ctx.seekPending && (uintptr_t)player.currentMedia.vlcInputItem == ctx.inputItemID) {
+                ctx.seekPending = NO;
+                /* Precise: the person wants the exact spot. */
+                [player setTimePrecise:(vlc_tick_t)(ctx.startPosition * CLOCK_FREQ)];
+                WATCH_DBG("watch: seeking to %.0f s", ctx.startPosition);
+            }
             break;
         case VLC_PLAYER_STATE_PAUSED:
             if (!ctx.stopped && [self sampleContext:ctx fromPlayer:player]) {

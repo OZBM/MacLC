@@ -41,6 +41,7 @@ private struct MacLCSceneViewerRequest: Identifiable {
 
 public struct MacLCWatchTitleView: View {
     @Environment(WatchStore.self) private var store
+    @Environment(MacLCAppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -63,8 +64,18 @@ public struct MacLCWatchTitleView: View {
     @State private var failedSceneURLs: Set<URL> = []
     @State private var sceneViewerRequest: MacLCSceneViewerRequest?
     @State private var streamPickerRequest: MacLCStreamPickerRequest?
+    /// The stream chosen in the picker, started once its sheet is gone: the
+    /// player cannot be presented while the sheet is still on screen.
+    @State private var pendingPlay: (stream: WatchStream, request: MacLCStreamPickerRequest, at: Double?)?
     @State private var handledPlayNow = false
     @State private var reloadToken = 0
+
+    private func startPendingPlay() {
+        guard let play = pendingPlay else { return }
+        pendingPlay = nil
+        store.play(play.stream, title: play.request.title, episode: play.request.episode, resumeAt: play.at)
+        MacLCWatchSubtitles.attach(app: app, title: play.request.title, episode: play.request.episode)
+    }
 
     public init(title: WatchTitle, playNow: Bool = false) {
         self.title = title
@@ -282,8 +293,10 @@ public struct MacLCWatchTitleView: View {
         .onAppear {
             triggerPlayNowIfReady()
         }
-        .sheet(item: $streamPickerRequest) { request in
-            MacLCWatchStreamPicker(title: request.title, episode: request.episode, resumeAt: request.resumeAt)
+        .sheet(item: $streamPickerRequest, onDismiss: startPendingPlay) { request in
+            MacLCWatchStreamPicker(title: request.title, episode: request.episode, resumeAt: request.resumeAt) { stream, at in
+                pendingPlay = (stream, request, at)
+            }
         }
         .sheet(item: $sceneViewerRequest) { request in
             MacLCWatchSceneViewer(

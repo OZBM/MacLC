@@ -303,8 +303,8 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
         _ = libvlc_video_take_snapshot(player, 0, folder.path, 0, 0)
         playerStore?.osdMessage = "Snapshot saved"
     }
-    public func addSubtitleFile(_ url: URL) {
-        _ = libvlc_media_player_add_slave(player, libvlc_media_slave_type_subtitle, url.absoluteString, true)
+    public func addSubtitleFile(_ url: URL, select: Bool) {
+        _ = libvlc_media_player_add_slave(player, libvlc_media_slave_type_subtitle, url.absoluteString, select)
     }
     public func setVideoAdjust(_ adjust: VideoAdjust?) {
         guard let adjust else { libvlc_video_set_adjust_int(player, UInt32(libvlc_adjust_Enable.rawValue), 0); return }

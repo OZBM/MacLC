@@ -23,6 +23,7 @@
 
 NSString * const MacLCAddonsDefaultsKey = @"MacLCAddons";
 static NSString * const MacLCAddonsTorrentioDefaultedKey = @"MacLCAddonsTorrentioDefaulted";
+static NSString * const MacLCAddonsOpenSubtitlesDefaultedKey = @"MacLCAddonsOpenSubtitlesDefaulted";
 NSNotificationName const MacLCAddonsDidChangeNotification = @"MacLCAddonsDidChangeNotification";
 NSErrorDomain const MacLCAddonsErrorDomain = @"MacLCAddonsErrorDomain";
 
@@ -1522,6 +1523,16 @@ static MacLCAddon * _Nullable MacLCTorrentioAddon(void)
                                        error:nil];
 }
 
+static MacLCAddon * _Nullable MacLCOpenSubtitlesAddon(void)
+{
+    /* OpenSubtitles v3 1.0.0 as served on 2026-12-05 (stremio://
+     * opensubtitles-v3.strem.io/manifest.json): subtitles for Watch playback. */
+    NSString *manifest = @"{\"id\":\"org.stremio.opensubtitlesv3\",\"version\":\"1.0.0\",\"name\":\"OpenSubtitles v3\",\"description\":\"OpenSubtitles v3 Addon for Stremio\",\"catalogs\":[],\"resources\":[\"subtitles\"],\"types\":[\"movie\",\"series\"],\"idPrefixes\":[\"tt\"],\"logo\":\"http://www.strem.io/images/addons/opensubtitles-logo.png\"}";
+    return [MacLCAddon addonWithTransportURL:@"https://opensubtitles-v3.strem.io/manifest.json"
+                                manifestData:[manifest dataUsingEncoding:NSUTF8StringEncoding]
+                                       error:nil];
+}
+
 @implementation MacLCAddonStore
 
 + (MacLCAddonStore *)sharedStore
@@ -1552,12 +1563,16 @@ static MacLCAddon * _Nullable MacLCTorrentioAddon(void)
     NSData *data = [cinemetaJSON dataUsingEncoding:NSUTF8StringEncoding];
     MacLCAddon *cinemeta = [MacLCAddon addonWithTransportURL:transport manifestData:data error:nil];
     MacLCAddon *torrentio = MacLCTorrentioAddon();
-    NSMutableArray<MacLCAddon *> *defaults = [NSMutableArray arrayWithCapacity:2];
+    MacLCAddon *subtitles = MacLCOpenSubtitlesAddon();
+    NSMutableArray<MacLCAddon *> *defaults = [NSMutableArray arrayWithCapacity:3];
     if (cinemeta) {
         [defaults addObject:cinemeta];
     }
     if (torrentio) {
         [defaults addObject:torrentio];
+    }
+    if (subtitles) {
+        [defaults addObject:subtitles];
     }
     return [defaults copy];
 }
@@ -1569,6 +1584,7 @@ static MacLCAddon * _Nullable MacLCTorrentioAddon(void)
     if (!stored || ![stored isKindOfClass:[NSArray class]]) {
         _installedAddons = [self defaultAddons];
         [defaults setBool:YES forKey:MacLCAddonsTorrentioDefaultedKey];
+        [defaults setBool:YES forKey:MacLCAddonsOpenSubtitlesDefaultedKey];
         return;
     }
 
@@ -1621,6 +1637,18 @@ static MacLCAddon * _Nullable MacLCTorrentioAddon(void)
             }
         }
         [defaults setBool:YES forKey:MacLCAddonsTorrentioDefaultedKey];
+    }
+    /* Added once to existing lists too; removing it afterwards sticks. */
+    if (![defaults boolForKey:MacLCAddonsOpenSubtitlesDefaultedKey]) {
+        MacLCAddon *subtitles = MacLCOpenSubtitlesAddon();
+        BOOL hasSubtitles = NO;
+        for (MacLCAddon *addon in addons)
+            hasSubtitles = hasSubtitles || [addon.identifier isEqualToString:subtitles.identifier];
+        if (subtitles && !hasSubtitles) {
+            [addons addObject:subtitles];
+            shouldSave = YES;
+        }
+        [defaults setBool:YES forKey:MacLCAddonsOpenSubtitlesDefaultedKey];
     }
 
     _installedAddons = [addons copy];
@@ -1731,6 +1759,7 @@ static MacLCAddon * _Nullable MacLCTorrentioAddon(void)
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
         [defaults removeObjectForKey:MacLCAddonsDefaultsKey];
         [defaults setBool:YES forKey:MacLCAddonsTorrentioDefaultedKey];
+        [defaults setBool:YES forKey:MacLCAddonsOpenSubtitlesDefaultedKey];
         _installedAddons = [self defaultAddons];
         [self notifyDidChange];
     }

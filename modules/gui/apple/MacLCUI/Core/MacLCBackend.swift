@@ -47,7 +47,8 @@ public protocol PlayerBackend: AnyObject {
     func setABLoop(_ on: Bool)
     func nextFrame()
     func takeSnapshot()
-    func addSubtitleFile(_ url: URL)
+    /// select: make it the shown subtitle track.
+    func addSubtitleFile(_ url: URL, select: Bool)
     /// Video adjustments; nil switches the filter off.
     func setVideoAdjust(_ adjust: VideoAdjust?)
     /// Equalizer; nil switches it off.

@@ -174,7 +174,7 @@ final class MacLCPluginPlayerBackend: PlayerBackend, PlayQueueBackend {
     func setABLoop(_ on: Bool) { bridge.setABLoop(on) }
     func nextFrame() { bridge.nextFrame() }
     func takeSnapshot() { bridge.takeSnapshot() }
-    func addSubtitleFile(_ url: URL) { bridge.addSubtitleFile(url) }
+    func addSubtitleFile(_ url: URL, select: Bool) { bridge.addSubtitleFile(url, select: select) }
     func setVideoAdjust(_ adjust: VideoAdjust?) {
         let a = adjust ?? VideoAdjust()
         bridge.setVideoAdjustEnabled(adjust != nil, brightness: Float(a.brightness), contrast: Float(a.contrast),

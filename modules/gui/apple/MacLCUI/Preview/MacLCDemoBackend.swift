@@ -145,7 +145,7 @@ public final class MacLCDemoBackend: PlayerBackend, PlayQueueBackend, LibraryBac
     public func setABLoop(_ on: Bool) { player?.abLoop = on }
     public func nextFrame() {}
     public func takeSnapshot() { player?.osdMessage = "Snapshot saved" }
-    public func addSubtitleFile(_ url: URL) {
+    public func addSubtitleFile(_ url: URL, select: Bool) {
         player?.tracks.append(MediaTrack(id: url.absoluteString, kind: .subtitle, name: url.lastPathComponent))
     }
     public func setVideoAdjust(_ adjust: VideoAdjust?) {}

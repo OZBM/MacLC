@@ -355,10 +355,10 @@
 - (void)nextFrame { [self.player nextVideoFrame]; }
 - (void)takeSnapshot { [self.player takeSnapshot]; }
 
-- (void)addSubtitleFile:(NSURL *)URL
+- (void)addSubtitleFile:(NSURL *)URL select:(BOOL)select
 {
-    [self.player addAssociatedMediaToCurrentFromURL:URL ofCategory:SPU_ES shallSelectTrack:YES
-                                    shallDisplayOSD:YES shallVerifyExtension:NO];
+    [self.player addAssociatedMediaToCurrentFromURL:URL ofCategory:SPU_ES shallSelectTrack:select
+                                    shallDisplayOSD:select shallVerifyExtension:NO];
 }
 
 - (void)setVideoAdjustEnabled:(BOOL)enabled brightness:(float)brightness contrast:(float)contrast

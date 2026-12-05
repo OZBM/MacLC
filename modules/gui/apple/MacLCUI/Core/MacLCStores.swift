@@ -108,7 +108,7 @@ public final class PlayerStore {
     public func toggleABLoop() { backend.setABLoop(!abLoop) }
     public func nextFrame() { backend.nextFrame() }
     public func takeSnapshot() { backend.takeSnapshot() }
-    public func addSubtitleFile(_ url: URL) { backend.addSubtitleFile(url) }
+    public func addSubtitleFile(_ url: URL, select: Bool = true) { backend.addSubtitleFile(url, select: select) }
     public func setVideoAdjust(_ adjust: VideoAdjust?) { videoAdjust = adjust; backend.setVideoAdjust(adjust) }
     public func setEqualizer(_ eq: Equalizer?) { equalizer = eq; backend.setEqualizer(eq) }
 }

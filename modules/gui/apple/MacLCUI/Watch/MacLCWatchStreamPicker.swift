@@ -64,6 +64,14 @@ public struct MacLCWatchStreamPicker: View {
     public var title: WatchTitle
     public var episode: WatchEpisode?
     public var resumeAt: Double?
+    /// Runs with the chosen stream and start time (nil: the beginning) when
+    /// the person plays; the presenter starts playback once the sheet is
+    /// gone, so the player can come up. nil: the picker plays at once.
+    public var onPlay: ((WatchStream, Double?) -> Void)?
+
+    @AppStorage(MacLCWatchSubtitles.languageKey)
+    private var subtitleLanguage = ""
+    @State private var resumeQuestion: WatchStream?
 
     @AppStorage("MacLCWatchStreamResolutionFilter")
     private var resolutionFilterRaw: String = MacLCStreamResolutionFilter.all.rawValue
@@ -82,10 +90,12 @@ public struct MacLCWatchStreamPicker: View {
 
     private static let notStatedLanguageTag = "__not_stated__"
 
-    public init(title: WatchTitle, episode: WatchEpisode? = nil, resumeAt: Double? = nil) {
+    public init(title: WatchTitle, episode: WatchEpisode? = nil, resumeAt: Double? = nil,
+                onPlay: ((WatchStream, Double?) -> Void)? = nil) {
         self.title = title
         self.episode = episode
         self.resumeAt = resumeAt
+        self.onPlay = onPlay
     }
 
     private var isCompact: Bool {
@@ -207,11 +217,11 @@ public struct MacLCWatchStreamPicker: View {
         return title.name
     }
 
-    private var playButtonTitle: String {
-        if let resumeAt, resumeAt > 0 {
-            return "Resume"
-        }
-        return "Play"
+    // Resuming is always asked after this button (resumeQuestion).
+    private var playButtonTitle: String { "Play" }
+
+    private static func clockText(_ seconds: Double) -> String {
+        Duration.seconds(seconds).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
     }
 
     public var body: some View {
@@ -228,14 +238,22 @@ public struct MacLCWatchStreamPicker: View {
                 #endif
             }
             .navigationTitle("Choose a Version")
+            .confirmationDialog("Resume \(subtitleText)?", isPresented: Binding(
+                get: { resumeQuestion != nil }, set: { if !$0 { resumeQuestion = nil } }
+            ), titleVisibility: .visible, presenting: resumeQuestion) { stream in
+                Button("Resume from \(Self.clockText(resumeAt ?? 0))") { start(stream, at: resumeAt) }
+                Button("Start from the Beginning") { start(stream, at: nil) }
+                Button("Cancel", role: .cancel) {}
+            }
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
+                #if os(iOS)
+                // macOS and visionOS have Cancel in the footer.
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                #if os(iOS)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(playButtonTitle) { playSelected() }
                         .disabled(selectedStream == nil)
@@ -318,6 +336,7 @@ public struct MacLCWatchStreamPicker: View {
                     HStack(spacing: 10) {
                         compactResolutionPicker.fixedSize()
                         languageMenu.fixedSize()
+                        subtitlesMenu
                         Spacer(minLength: 4)
                         compactQualityToggle
                     }
@@ -325,38 +344,61 @@ public struct MacLCWatchStreamPicker: View {
                         HStack(spacing: 10) {
                             compactResolutionPicker.fixedSize()
                             languageMenu
+                            subtitlesMenu
                             Spacer(minLength: 0)
                         }
                         compactQualityToggle
                     }
                 }
             } else {
-                HStack(spacing: 12) {
-                    Picker("Resolution", selection: resolutionFilter) {
-                        ForEach(MacLCStreamResolutionFilter.allCases) { option in
-                            Text(option.rawValue).tag(option)
+                // One row when it fits, else menus on a second row (a 620 pt
+                // Mac sheet clips the segments and empties the menu label).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        wideResolutionPicker
+                        languageMenu.fixedSize()
+                        subtitlesMenu
+                        Spacer(minLength: 8)
+                        wideQualityToggle
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 12) {
+                            wideResolutionPicker
+                            Spacer(minLength: 8)
+                            wideQualityToggle
+                        }
+                        HStack(spacing: 12) {
+                            languageMenu.fixedSize()
+                            subtitlesMenu
+                            Spacer(minLength: 0)
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(maxWidth: 220)
-                    .accessibilityLabel("Filter by resolution")
-
-                    languageMenu
-
-                    Spacer(minLength: 8)
-
-                    Toggle("Hide Poor Quality", isOn: $hidePoorQuality)
-                        #if os(macOS)
-                        .toggleStyle(.checkbox)
-                        #endif
-                        .font(.subheadline)
-                        .fixedSize()
                 }
             }
         }
         .padding(.horizontal, sideInset)
         .padding(.vertical, 10)
+    }
+
+    private var wideResolutionPicker: some View {
+        Picker("Resolution", selection: resolutionFilter) {
+            ForEach(MacLCStreamResolutionFilter.allCases) { option in
+                Text(option.rawValue).tag(option)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityLabel("Filter by resolution")
+    }
+
+    private var wideQualityToggle: some View {
+        Toggle("Hide Poor Quality", isOn: $hidePoorQuality)
+            #if os(macOS)
+            .toggleStyle(.checkbox)
+            #endif
+            .font(.subheadline)
+            .fixedSize()
     }
 
     private var compactResolutionPicker: some View {
@@ -406,6 +448,30 @@ public struct MacLCWatchStreamPicker: View {
         }
         .accessibilityLabel("Filter by language")
         .accessibilityValue(languageAccessibilityValue)
+    }
+
+    /// Subtitles fetched from subtitle add-ons (OpenSubtitles by default)
+    /// and shown when the stream plays; device languages are always added.
+    @ViewBuilder
+    private var subtitlesMenu: some View {
+        if app.addons.installed.contains(where: \.providesSubtitles) {
+            Menu {
+                Picker("Subtitles", selection: $subtitleLanguage) {
+                    Text("Off").tag("")
+                    ForEach(MacLCWatchSubtitles.offeredLanguages, id: \.self) { code in
+                        Text(MacLCWatchSubtitles.displayName(code)).tag(code)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                Text("Subtitles: \(subtitleLanguage.isEmpty ? "Off" : MacLCWatchSubtitles.displayName(subtitleLanguage))")
+                    .lineLimit(1)
+            }
+            .fixedSize()
+            .help("Subtitles to show when the stream plays")
+            .accessibilityLabel("Subtitles to show")
+        }
     }
 
     // MARK: - Main Content
@@ -803,7 +869,20 @@ public struct MacLCWatchStreamPicker: View {
 
     private func play(_ stream: WatchStream) {
         guard stream.isPlayable else { return }
-        store.play(stream, title: title, episode: episode, resumeAt: resumeAt)
+        if let resumeAt, resumeAt > 0 {
+            resumeQuestion = stream  // never resume without asking
+        } else {
+            start(stream, at: nil)
+        }
+    }
+
+    private func start(_ stream: WatchStream, at position: Double?) {
+        if let onPlay {
+            onPlay(stream, position)
+        } else {
+            store.play(stream, title: title, episode: episode, resumeAt: position)
+            MacLCWatchSubtitles.attach(app: app, title: title, episode: episode)
+        }
         dismiss()
     }
 

@@ -260,10 +260,9 @@ struct MacLCWatchContinueCard: View {
     }
 
     var body: some View {
+        // The title page, whose Resume asks before resuming.
         Button {
-            if !watch.resume(entry) {
-                onOpenTitle(entry.title)
-            }
+            onOpenTitle(entry.title)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 MacLCArtwork(url: entry.title.backgroundURL ?? entry.title.posterURL, symbol: "play.tv")
@@ -315,7 +314,7 @@ struct MacLCWatchContinueCard: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
-        .accessibilityHint("Resumes playback")
+        .accessibilityHint("Opens the title page")
     }
 
     private var accessibilityText: String {

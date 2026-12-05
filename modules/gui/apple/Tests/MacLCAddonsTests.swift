@@ -73,7 +73,7 @@ import Testing
         }
     }
 
-    @Test func defaultsInstallCinemetaAndTorrentio() {
+    @Test func defaultsInstallCinemetaTorrentioAndOpenSubtitles() {
         let (suite, defaults) = Self.makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
 
@@ -83,9 +83,27 @@ import Testing
         #expect(store.installed.map(\.id) == [
             MacLCPortableAddonsBackend.cinemetaID,
             MacLCPortableAddonsBackend.torrentioID,
+            MacLCPortableAddonsBackend.openSubtitlesID,
         ])
         #expect(!store.installed[0].isRemovable)
         #expect(store.installed[1].isRemovable)
+        #expect(store.installed[2].providesSubtitles)
+    }
+
+    @Test func openSubtitlesIsAddedOnceAndRemovalSticks() {
+        let (suite, defaults) = Self.makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set([[
+            "transportUrl": MacLCPortableAddonsBackend.cinemetaTransportURL,
+            "manifest": Data(MacLCPortableAddonsBackend.cinemetaManifestJSON.utf8),
+        ]], forKey: MacLCPortableAddonsBackend.defaultsKey)
+        defaults.set(true, forKey: MacLCPortableAddonsBackend.torrentioDefaultedKey)
+
+        let store = AddonsStore(backend: MacLCPortableAddonsBackend(defaults: defaults))
+        #expect(store.installed.map(\.id) == [MacLCPortableAddonsBackend.cinemetaID, MacLCPortableAddonsBackend.openSubtitlesID])
+        store.remove(store.installed[1])
+        let reloaded = AddonsStore(backend: MacLCPortableAddonsBackend(defaults: defaults))
+        #expect(reloaded.installed.map(\.id) == [MacLCPortableAddonsBackend.cinemetaID])
     }
 
     @Test func removingTorrentioPersistsAndSurvivesReload() {
@@ -97,11 +115,11 @@ import Testing
         let torrentio = store.installed[1]
 
         store.remove(torrentio)
-        #expect(store.installed.map(\.id) == [MacLCPortableAddonsBackend.cinemetaID])
+        #expect(store.installed.map(\.id) == [MacLCPortableAddonsBackend.cinemetaID, MacLCPortableAddonsBackend.openSubtitlesID])
 
         let reloadedBackend = MacLCPortableAddonsBackend(defaults: defaults)
         let reloadedStore = AddonsStore(backend: reloadedBackend)
-        #expect(reloadedStore.installed.map(\.id) == [MacLCPortableAddonsBackend.cinemetaID])
+        #expect(reloadedStore.installed.map(\.id) == [MacLCPortableAddonsBackend.cinemetaID, MacLCPortableAddonsBackend.openSubtitlesID])
     }
 
     @Test func cinemetaCannotBeRemoved() {
@@ -116,6 +134,7 @@ import Testing
         #expect(store.installed.map(\.id) == [
             MacLCPortableAddonsBackend.cinemetaID,
             MacLCPortableAddonsBackend.torrentioID,
+            MacLCPortableAddonsBackend.openSubtitlesID,
         ])
     }
 
@@ -134,13 +153,14 @@ import Testing
         #expect(store.installed.map(\.id) == [
             MacLCPortableAddonsBackend.cinemetaID,
             MacLCPortableAddonsBackend.torrentioID,
+            MacLCPortableAddonsBackend.openSubtitlesID,
         ])
         #expect(defaults.bool(forKey: MacLCPortableAddonsBackend.torrentioDefaultedKey))
 
         // Removing Torrentio afterwards keeps it removed on subsequent loads.
         store.remove(store.installed[1])
         let reloadedStore = AddonsStore(backend: MacLCPortableAddonsBackend(defaults: defaults))
-        #expect(reloadedStore.installed.map(\.id) == [MacLCPortableAddonsBackend.cinemetaID])
+        #expect(reloadedStore.installed.map(\.id) == [MacLCPortableAddonsBackend.cinemetaID, MacLCPortableAddonsBackend.openSubtitlesID])
     }
 
     @Test func demoBackendProvidesExpectedSamplesAndOperations() async throws {

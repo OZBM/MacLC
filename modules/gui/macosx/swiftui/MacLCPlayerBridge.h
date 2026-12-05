@@ -114,7 +114,7 @@ typedef NS_ENUM(NSInteger, MacLCBridgeTrackKind) {
 - (void)setABLoop:(BOOL)on;
 - (void)nextFrame;
 - (void)takeSnapshot;
-- (void)addSubtitleFile:(NSURL *)URL;
+- (void)addSubtitleFile:(NSURL *)URL select:(BOOL)select;
 /// enabled NO switches the adjust filter off.
 - (void)setVideoAdjustEnabled:(BOOL)enabled brightness:(float)brightness contrast:(float)contrast
                    saturation:(float)saturation hue:(float)hue gamma:(float)gamma;
