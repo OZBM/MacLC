@@ -43,7 +43,9 @@ public struct MacLCRootView: View {
 
     public static let portableSections: [MacLCSection] = [
         .home, .favorites, .videos, .shows, .movies, .music, .artists, .albums, .songs, .genres,
-        .playlists, .groups, .watchAddons, .browse, .queue, .settings,
+        .playlists, .groups, .watchHome, .watchMovies, .watchShows, .watchFavorites, .watchHistory,
+        .watchAddons, .youtubeHome, .youtubeSubscriptions, .youtubeHistory, .youtubeWatchLater,
+        .youtubeLiked, .youtubePlaylists, .browse, .queue, .settings,
     ]
 
     public var body: some View {
@@ -147,9 +149,12 @@ public struct MacLCSectionView: View {
         case .queue: MacLCPlayQueueView()
         case .settings: MacLCSettingsView().toolbar { MacLCToolsMenu() }
         case .watchAddons: MacLCAddonsView()
-        default:
-            ContentUnavailableView(section.title, systemImage: section.symbol,
-                                   description: Text("Available in MacLC for Mac."))
+        case .watchHome, .watchMovies, .watchShows: MacLCWatchView(section: section)
+        case .watchFavorites: MacLCWatchFavoritesView()
+        case .watchHistory: MacLCWatchHistoryView()
+        case .youtubeHome, .youtubeSubscriptions, .youtubeHistory, .youtubeWatchLater, .youtubeLiked,
+             .youtubePlaylists:
+            MacLCYouTubeView(section: section)
         }
     }
 }
@@ -159,6 +164,8 @@ extension View {
     /// does it once, each #Preview does it with MacLCDemoBackend.makeApp().
     public func maclcEnvironment(_ app: MacLCAppModel) -> some View {
         environment(app)
+            .environment(app.watch)
+            .environment(app.youtube)
             .environment(app.player)
             .environment(app.queue)
             .environment(app.library)

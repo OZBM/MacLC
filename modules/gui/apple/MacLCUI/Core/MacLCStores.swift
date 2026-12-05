@@ -254,6 +254,8 @@ public final class MacLCAppModel {
     public let settings: SettingsStore
     public let extras: MacLCExtraStores
     public let addons: AddonsStore
+    public let watch: WatchStore
+    public let youtube: YouTubeStore
     public var section: MacLCSection = .home
     /// The full-screen player is up (iPhone, iPad, visionOS; on the Mac the
     /// video window plays this role).
@@ -277,6 +279,10 @@ public final class MacLCAppModel {
         settings = SettingsStore(backend: backend.settings)
         extras = MacLCExtraStores(backend: backend.extras)
         addons = AddonsStore(backend: backend.addons)
+        watch = WatchStore(backend: backend.watch)
+        youtube = YouTubeStore(backend: backend.youtube)
+        (backend.watch as? MacLCAppModelClient)?.connect(self)
+        (backend.youtube as? MacLCAppModelClient)?.connect(self)
     }
 
     /// Opens the Add-ons screen on the install sheet for a stremio:// link

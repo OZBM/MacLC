@@ -115,12 +115,19 @@ public struct MacLCBackend {
     public var extras: any MacLCExtrasBackend
     /// Installed and discoverable add-ons (Addons/MacLCAddonsStore.swift).
     public var addons: any AddonsBackend
+    /// Movies and TV shows from add-ons (Watch/MacLCWatchStore.swift).
+    public var watch: any WatchBackend
+    /// YouTube (YouTube/MacLCYouTubeStore.swift).
+    public var youtube: any YouTubeBackend
     public init(player: any PlayerBackend, queue: any PlayQueueBackend, library: any LibraryBackend,
                 browse: any BrowseBackend, settings: any SettingsBackend,
                 extras: any MacLCExtrasBackend = MacLCBasicExtras(),
-                addons: any AddonsBackend = MacLCPortableAddonsBackend()) {
+                addons: any AddonsBackend = MacLCPortableAddonsBackend(),
+                watch: any WatchBackend = MacLCPortableWatchBackend(),
+                youtube: any YouTubeBackend = MacLCPortableYouTubeBackend()) {
         self.player = player; self.queue = queue; self.library = library
         self.browse = browse; self.settings = settings; self.extras = extras; self.addons = addons
+        self.watch = watch; self.youtube = youtube
     }
 }
 
@@ -139,4 +146,11 @@ public struct Equalizer: Hashable, Sendable {
     public var bands = Array(repeating: 0.0, count: 10)  // dB, -20...20
     public var preset: String?
     public init() {}
+}
+
+/// A backend that plays through the app's own queue and player (the
+/// portable Watch and YouTube backends): MacLCAppModel hands itself over
+/// once its stores exist.
+public protocol MacLCAppModelClient: AnyObject {
+    func connect(_ app: MacLCAppModel)
 }

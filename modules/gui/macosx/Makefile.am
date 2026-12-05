@@ -153,6 +153,15 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Addons/MacLCAddonsStore.swift \
 	gui/apple/MacLCUI/Addons/MacLCAddonsView.swift \
 	gui/apple/MacLCUI/Addons/MacLCPortableAddonsBackend.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchStore.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchComponents.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchView.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchTitleView.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchLibraryViews.swift \
+	gui/apple/MacLCUI/Watch/MacLCPortableWatchBackend.swift \
+	gui/apple/MacLCUI/YouTube/MacLCYouTubeStore.swift \
+	gui/apple/MacLCUI/YouTube/MacLCYouTubeView.swift \
+	gui/apple/MacLCUI/YouTube/MacLCPortableYouTubeBackend.swift \
 	gui/apple/MacLCUI/Browse/MacLCBrowseComponents.swift \
 	gui/apple/MacLCUI/Browse/MacLCBrowseView.swift \
 	gui/apple/MacLCUI/Browse/MacLCOpenMediaView.swift \
