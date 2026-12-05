@@ -114,6 +114,34 @@ nonisolated public struct MediaTrack: Identifiable, Hashable, Sendable {
     }
 }
 
+/// Where the second subtitle track sits (the core's secondary-sub-alignment).
+nonisolated public enum SubtitleAlignment: Int, Sendable, Hashable, CaseIterable, Codable {
+    case aboveFirst = -1, top = 4, topLeft = 5, topRight = 6, bottomLeft = 9, bottomRight = 10
+
+    public var label: String {
+        switch self {
+        case .aboveFirst: "Above First Subtitle"
+        case .top: "Top"
+        case .topLeft: "Top Left"
+        case .topRight: "Top Right"
+        case .bottomLeft: "Bottom Left"
+        case .bottomRight: "Bottom Right"
+        }
+    }
+}
+
+/// How subtitles look and where they sit; each field is one core option.
+nonisolated public struct SubtitleStyle: Hashable, Sendable, Codable {
+    public var textScale = 100                          // %, 10...500        sub-text-scale
+    public var margin = 0                               // px up, 0...500     sub-margin
+    public var secondaryAlignment = SubtitleAlignment.aboveFirst //            secondary-sub-alignment
+    public var secondaryMargin = 100                    // px, 0...500        secondary-sub-margin
+    public var color = 0xFFFFFF                         // 0xRRGGBB           freetype-color
+    public var outline = 4                              // 0, 2, 4, 6         freetype-outline-thickness
+    public var backgroundOpacity = 0                    // 0...255            freetype-background-opacity
+    public init() {}
+}
+
 nonisolated public struct MediaChapter: Identifiable, Hashable, Sendable {
     public var id: Int
     public var title: String

@@ -83,12 +83,56 @@ public final class MacLCDemoBackend: PlayerBackend, PlayQueueBackend, LibraryBac
     public func setMuted(_ muted: Bool) { player?.isMuted = muted }
     public func select(_ track: MediaTrack?, kind: TrackKind) {
         guard let player else { return }
+        if kind == .subtitle {
+            if track == nil || player.secondarySubtitleID == track?.id {
+                player.secondarySubtitleID = nil
+            }
+            let secondary = player.secondarySubtitleID
+            player.tracks = player.tracks.map { t in
+                var t = t
+                if t.kind == .subtitle {
+                    t.isSelected = (t.id == track?.id) || (secondary != nil && t.id == secondary)
+                }
+                return t
+            }
+            return
+        }
         player.tracks = player.tracks.map { t in
             var t = t
             if t.kind == kind { t.isSelected = t.id == track?.id }
             return t
         }
     }
+    public func selectSecondarySubtitle(_ track: MediaTrack?) {
+        guard let player else { return }
+        let oldSecondary = player.secondarySubtitleID
+        let primary = player.tracks.first { $0.kind == .subtitle && $0.isSelected && $0.id != oldSecondary }
+        guard let track else {
+            player.secondarySubtitleID = nil
+            player.tracks = player.tracks.map { t in
+                var t = t
+                if t.kind == .subtitle { t.isSelected = (t.id == primary?.id) }
+                return t
+            }
+            return
+        }
+        if let primary, primary.id != track.id {
+            player.secondarySubtitleID = track.id
+            player.tracks = player.tracks.map { t in
+                var t = t
+                if t.kind == .subtitle { t.isSelected = (t.id == primary.id || t.id == track.id) }
+                return t
+            }
+        } else {
+            player.secondarySubtitleID = nil
+            player.tracks = player.tracks.map { t in
+                var t = t
+                if t.kind == .subtitle { t.isSelected = (t.id == track.id) }
+                return t
+            }
+        }
+    }
+    public func setSubtitleStyle(_ style: SubtitleStyle) {}
     public func selectChapter(_ index: Int) {
         guard let player, player.chapters.indices.contains(index), player.length > .zero else { return }
         player.chapterIndex = index
@@ -133,7 +177,9 @@ public final class MacLCDemoBackend: PlayerBackend, PlayQueueBackend, LibraryBac
             MediaTrack(id: "a1", kind: .audio, name: "English 5.1", language: "en", isSelected: true),
             MediaTrack(id: "a2", kind: .audio, name: "Français stéréo", language: "fr"),
             MediaTrack(id: "s1", kind: .subtitle, name: "English", language: "en"),
+            MediaTrack(id: "s2", kind: .subtitle, name: "Français", language: "fr"),
         ]
+        player.secondarySubtitleID = nil
         player.chapters = player.isVideo ? (0..<6).map { MediaChapter(id: $0, title: "Chapter \($0 + 1)", start: .seconds($0 * 900)) } : []
         player.state = .playing
         startClock()

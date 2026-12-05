@@ -789,6 +789,13 @@ extern const CGFloat VLCVolumeDefault;
 - (void)unselectTracksFromCategory:(enum es_format_category_e)category;
 
 /**
+ * select multiple subtitle tracks simultaneously (first becomes primary, second becomes secondary)
+ * @param tracks array of VLCTrackMetaData instances; tracks not in the array are unselected
+ * @note listen to VLCPlayerTrackSelectionChanged to be notified once the change occurred
+ */
+- (void)selectSubtitleTracks:(NSArray<VLCTrackMetaData *> *)tracks;
+
+/**
  * cycle to the previous track of a certain category
  * @param the category, @see es_format_category_e
  * @note listen to VLCTrackSelectionChanged to be notified once the change occurred

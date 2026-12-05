@@ -40,6 +40,7 @@
 #include <vlc_subpicture.h>
 #include <vlc_actions.h>
 #include <vlc_modules.h>
+#include <vlc_configuration.h>
 
 #include "libvlc_internal.h"
 #include "media_player_internal.h"
@@ -753,6 +754,10 @@ libvlc_media_player_new( libvlc_instance_t *instance,
     var_Create (mp, "video-filter", VLC_VAR_STRING | VLC_VAR_DOINHERIT);
     var_Create (mp, "sub-source", VLC_VAR_STRING | VLC_VAR_DOINHERIT);
     var_Create (mp, "sub-filter", VLC_VAR_STRING | VLC_VAR_DOINHERIT);
+    /* Inheriting an option no module declares crashes: the text renderer may not be built */
+    for (size_t i = 0; i < ARRAY_SIZE(libvlc_spu_options); i++)
+        if (config_FindConfig(libvlc_spu_options[i]) != NULL)
+            var_Create (mp, libvlc_spu_options[i], VLC_VAR_INTEGER | VLC_VAR_DOINHERIT);
 
     var_Create (mp, "osd", VLC_VAR_BOOL); // off
     var_Create (mp, "spu-fill", VLC_VAR_BOOL | VLC_VAR_DOINHERIT);

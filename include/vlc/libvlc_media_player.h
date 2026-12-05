@@ -2686,6 +2686,21 @@ LIBVLC_API float libvlc_video_get_spu_text_scale( libvlc_media_player_t *p_mi );
 LIBVLC_API void libvlc_video_set_spu_text_scale( libvlc_media_player_t *p_mi, float f_scale );
 
 /**
+ * Set a subtitle layout or look option, live and for later videos.
+ *
+ * \param p_mi media player
+ * \param psz_name one of "sub-margin" and "secondary-sub-margin" (pixels up
+ * from the bottom), "secondary-sub-alignment" (-1 to follow the first
+ * subtitle, else a combination of 0 center, 1 left, 2 right, 4 top, 8 bottom),
+ * "freetype-color" (0xRRGGBB), "freetype-outline-thickness" (0, 2, 4 or 6),
+ * "freetype-background-opacity" (0 to 255)
+ * \param i_value the value
+ * \return 0 on success, -1 if the option is not one of these
+ */
+LIBVLC_API int libvlc_video_set_spu_option( libvlc_media_player_t *p_mi,
+                                            const char *psz_name, int i_value );
+
+/**
  * Set the subtitle delay. This affects the timing of when the subtitle will
  * be displayed. Positive values result in subtitles being displayed later,
  * while negative values will result in subtitles being displayed earlier.

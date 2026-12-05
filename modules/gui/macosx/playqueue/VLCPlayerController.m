@@ -1809,6 +1809,28 @@ static int BossCallback(vlc_object_t *p_this,
     vlc_player_Unlock(_p_player);
 }
 
+- (void)selectSubtitleTracks:(NSArray<VLCTrackMetaData *> *)tracks
+{
+    vlc_es_id_t **ids = calloc(tracks.count + 1, sizeof(vlc_es_id_t *));
+    if (ids == NULL) {
+        return;
+    }
+
+    size_t count = 0;
+    for (VLCTrackMetaData *track in tracks) {
+        if (track.esID != NULL) {
+            ids[count++] = track.esID;
+        }
+    }
+    ids[count] = NULL;
+
+    vlc_player_Lock(_p_player);
+    vlc_player_SelectEsIdList(_p_player, SPU_ES, ids);
+    vlc_player_Unlock(_p_player);
+
+    free(ids);
+}
+
 - (void)selectPreviousTrackForCategory:(enum es_format_category_e)category
 {
     vlc_player_Lock(_p_player);

@@ -38,6 +38,10 @@ public final class PlayerStore {
     public var isMuted = false
     public var isSeekable = true
     public var tracks: [MediaTrack] = []
+    /// The track shown as the second subtitle (backend writes it).
+    public var secondarySubtitleID: String?
+    /// Saved in UserDefaults under "MacLCSubtitleStyle" (JSON); a saved one is applied at init.
+    public var subtitleStyle: SubtitleStyle
     public var chapters: [MediaChapter] = []
     public var chapterIndex: Int?
     public var audioDelay = 0.0       // seconds
@@ -52,10 +56,30 @@ public final class PlayerStore {
     public var isScrubbing = false
 
     @ObservationIgnored let backend: any PlayerBackend
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let subtitleStyleKey = "MacLCSubtitleStyle"
 
-    public init(backend: any PlayerBackend) {
+    public init(backend: any PlayerBackend, defaults: UserDefaults = .standard) {
         self.backend = backend
+        self.defaults = defaults
+        let saved = defaults.data(forKey: Self.subtitleStyleKey)
+            .flatMap { try? JSONDecoder().decode(SubtitleStyle.self, from: $0) }
+        self.subtitleStyle = saved.map(Self.clamped) ?? SubtitleStyle()
         backend.attach(self)
+        // Only a style the user set here: the engine's own settings stand otherwise.
+        if saved != nil { backend.setSubtitleStyle(subtitleStyle) }
+    }
+
+    private static func clamped(_ style: SubtitleStyle) -> SubtitleStyle {
+        var s = style
+        s.textScale = min(max(s.textScale, 10), 500)
+        s.margin = min(max(s.margin, 0), 500)
+        s.secondaryMargin = min(max(s.secondaryMargin, 0), 500)
+        s.color = min(max(s.color, 0), 0xFFFFFF)
+        let clippedOutline = min(max(s.outline, 0), 6)
+        s.outline = ((clippedOutline + 1) / 2) * 2
+        s.backgroundOpacity = min(max(s.backgroundOpacity, 0), 255)
+        return s
     }
 
     public func tracks(_ kind: TrackKind) -> [MediaTrack] { tracks.filter { $0.kind == kind } }
@@ -68,6 +92,15 @@ public final class PlayerStore {
     public func setVolume(_ volume: Double) { backend.setVolume(min(max(volume, 0), 2)) }
     public func toggleMute() { backend.setMuted(!isMuted) }
     public func select(_ track: MediaTrack?, kind: TrackKind) { backend.select(track, kind: kind) }
+    public func selectSecondarySubtitle(_ track: MediaTrack?) { backend.selectSecondarySubtitle(track) }
+    public func setSubtitleStyle(_ style: SubtitleStyle) {
+        let clamped = Self.clamped(style)
+        subtitleStyle = clamped
+        if let data = try? JSONEncoder().encode(clamped) {
+            defaults.set(data, forKey: Self.subtitleStyleKey)
+        }
+        backend.setSubtitleStyle(clamped)
+    }
     public func selectChapter(_ index: Int) { backend.selectChapter(index) }
     public func setAudioDelay(_ seconds: Double) { backend.setAudioDelay(seconds) }
     public func setSubtitleDelay(_ seconds: Double) { backend.setSubtitleDelay(seconds) }

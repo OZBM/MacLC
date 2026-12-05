@@ -36,6 +36,10 @@ public protocol PlayerBackend: AnyObject {
     func setVolume(_ volume: Double)
     func setMuted(_ muted: Bool)
     func select(_ track: MediaTrack?, kind: TrackKind)
+    /// Shows `track` as the second subtitle next to the selected one; nil hides the second subtitle.
+    func selectSecondarySubtitle(_ track: MediaTrack?)
+    /// Applies the whole style live and to later videos.
+    func setSubtitleStyle(_ style: SubtitleStyle)
     func selectChapter(_ index: Int)
     func setAudioDelay(_ seconds: Double)
     func setSubtitleDelay(_ seconds: Double)

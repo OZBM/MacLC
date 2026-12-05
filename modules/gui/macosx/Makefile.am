@@ -178,6 +178,7 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Panels/MacLCVideoEffectsView.swift \
 	gui/apple/MacLCUI/Player/MacLCPlayerControls.swift \
 	gui/apple/MacLCUI/Player/MacLCPlayerView.swift \
+	gui/apple/MacLCUI/Player/MacLCSubtitleOptionsView.swift \
 	gui/apple/MacLCUI/Preview/MacLCDemoBackend.swift \
 	gui/apple/MacLCUI/Queue/MacLCPlayQueueView.swift \
 	gui/apple/MacLCUI/Queue/MacLCQueueComponents.swift \

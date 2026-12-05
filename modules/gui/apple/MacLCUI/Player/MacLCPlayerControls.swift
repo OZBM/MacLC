@@ -192,27 +192,64 @@ struct MacLCScrubber: View {
 
 struct MacLCTrackMenu: View {
     @Environment(PlayerStore.self) private var player
-    /// The importer hangs off the menu, not its items: menu items are not in the
-    /// view hierarchy once the menu closes, so they cannot present anything.
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isCompact: Bool { sizeClass == .compact }
+    #else
+    private let isCompact = false
+    #endif
+    /// The importer and options sheet/popover hang off the menu, not its items:
+    /// menu items are not in the view hierarchy once the menu closes, so they
+    /// cannot present anything.
     @State private var importingSubtitle = false
+    @State private var showingSubtitleOptions = false
     var kind: TrackKind
 
     var body: some View {
         let tracks = player.tracks(kind)
+        let primarySubtitleID = kind == .subtitle
+            ? tracks.first(where: { $0.isSelected && $0.id != player.secondarySubtitleID })?.id
+            : nil
         Menu {
             if kind == .subtitle {
                 Button { player.select(nil, kind: .subtitle) } label: {
-                    if tracks.contains(where: \.isSelected) { Text("Off") } else { Label("Off", systemImage: "checkmark") }
+                    if primarySubtitleID != nil { Text("Off") } else { Label("Off", systemImage: "checkmark") }
                 }
                 Divider()
             }
             ForEach(tracks) { track in
                 Button { player.select(track, kind: kind) } label: {
-                    if track.isSelected { Label(track.name, systemImage: "checkmark") } else { Text(track.name) }
+                    let isPrimary = kind == .subtitle
+                        ? (track.isSelected && track.id != player.secondarySubtitleID)
+                        : track.isSelected
+                    if isPrimary { Label(track.name, systemImage: "checkmark") } else { Text(track.name) }
                 }
             }
             if kind == .subtitle {
+                if tracks.count >= 2 {
+                    Divider()
+                    Menu("Second Subtitle") {
+                        Button { player.selectSecondarySubtitle(nil) } label: {
+                            if player.secondarySubtitleID == nil {
+                                Label("Off", systemImage: "checkmark")
+                            } else {
+                                Text("Off")
+                            }
+                        }
+                        Divider()
+                        ForEach(tracks.filter { $0.id != primarySubtitleID }) { track in
+                            Button { player.selectSecondarySubtitle(track) } label: {
+                                if player.secondarySubtitleID == track.id {
+                                    Label(track.name, systemImage: "checkmark")
+                                } else {
+                                    Text(track.name)
+                                }
+                            }
+                        }
+                    }
+                }
                 Divider()
+                Button("Subtitle Options…") { showingSubtitleOptions = true }
                 Button("Add Subtitle File…") { importingSubtitle = true }
             }
         } label: {
@@ -222,6 +259,29 @@ struct MacLCTrackMenu: View {
         .maclcGlassButton()
         .accessibilityLabel(kind == .audio ? "Audio track" : "Subtitles")
         .disabled(tracks.isEmpty && kind == .audio)
+        .popover(isPresented: Binding(
+            get: { showingSubtitleOptions && !isCompact },
+            set: { if !$0 { showingSubtitleOptions = false } }
+        )) {
+            MacLCSubtitleOptionsView()
+        }
+        #if os(iOS)
+        .sheet(isPresented: Binding(
+            get: { showingSubtitleOptions && isCompact },
+            set: { if !$0 { showingSubtitleOptions = false } }
+        )) {
+            NavigationStack {
+                MacLCSubtitleOptionsView()
+                    .navigationTitle("Subtitle Options")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showingSubtitleOptions = false }
+                        }
+                    }
+            }
+        }
+        #endif
         .fileImporter(isPresented: $importingSubtitle, allowedContentTypes: [.data]) { result in
             guard case .success(let url) = result else { return }
             // Kept open: the engine reads the file after this returns.

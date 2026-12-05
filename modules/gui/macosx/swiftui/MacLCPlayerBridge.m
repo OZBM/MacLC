@@ -26,6 +26,7 @@
 
 #include <vlc_common.h>
 #include <vlc_aout.h>
+#include <vlc_configuration.h>
 #include <vlc_es.h>
 #include <vlc_player.h>
 #include <vlc_playlist.h>
@@ -274,6 +275,53 @@
             [player selectTrack:track exclusively:YES];
             return;
         }
+    }
+}
+
+- (void)selectSubtitleTracksWithIdentifiers:(NSArray<NSString *> *)identifiers
+{
+    VLCPlayerController * const player = self.player;
+    NSArray<VLCTrackMetaData *> * const subtitleTracks = player.subtitleTracks;
+    NSMutableArray<VLCTrackMetaData *> * const selected = [NSMutableArray arrayWithCapacity:identifiers.count];
+    for (NSString *identifier in identifiers) {
+        for (VLCTrackMetaData *track in subtitleTracks) {
+            if (track.esID == NULL)
+                continue;
+            const char * const strID = vlc_es_id_GetStrId(track.esID);
+            if (strID != NULL && [identifier isEqualToString:@(strID)]) {
+                [selected addObject:track];
+                break;
+            }
+        }
+    }
+    [player selectSubtitleTracks:selected];
+}
+
+- (void)setSubtitleStyleTextScale:(NSInteger)scale margin:(NSInteger)margin
+               secondaryAlignment:(NSInteger)alignment secondaryMargin:(NSInteger)secondaryMargin
+                            color:(NSInteger)color outline:(NSInteger)outline
+                backgroundOpacity:(NSInteger)opacity
+{
+    VLCPlayerController * const player = self.player;
+    player.subtitleTextScalingFactor = (unsigned int)MAX(scale, 0);
+
+    const struct { const char *name; int64_t value; } voutOptions[] = {
+        { "sub-margin", margin },
+        { "secondary-sub-alignment", alignment },
+        { "secondary-sub-margin", secondaryMargin },
+    };
+    for (size_t i = 0; i < ARRAY_SIZE(voutOptions); i++) {
+        config_PutInt(voutOptions[i].name, voutOptions[i].value);
+        [player setVideoOutputInteger:voutOptions[i].value forVariable:voutOptions[i].name];
+    }
+
+    const struct { const char *name; int64_t value; } rendererOptions[] = {
+        { "freetype-color", color },
+        { "freetype-outline-thickness", outline },
+        { "freetype-background-opacity", opacity },
+    };
+    for (size_t i = 0; i < ARRAY_SIZE(rendererOptions); i++) {
+        config_PutInt(rendererOptions[i].name, rendererOptions[i].value);
     }
 }
 

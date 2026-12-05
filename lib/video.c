@@ -384,6 +384,30 @@ void libvlc_video_set_spu_text_scale( libvlc_media_player_t *p_mi,
     vlc_player_Unlock(player);
 }
 
+int libvlc_video_set_spu_option( libvlc_media_player_t *p_mi,
+                                 const char *psz_name, int i_value )
+{
+    size_t i = 0;
+    while (i < ARRAY_SIZE(libvlc_spu_options) && strcmp(libvlc_spu_options[i], psz_name))
+        i++;
+    if (i == ARRAY_SIZE(libvlc_spu_options) || var_Type(p_mi, psz_name) == 0)
+        return -1;
+
+    /* Later video outputs and the text renderer inherit it from the player */
+    var_SetInteger(p_mi, psz_name, i_value);
+
+    size_t n;
+    vout_thread_t **vouts = GetVouts(p_mi, &n);
+    for (size_t k = 0; k < n; k++)
+    {
+        if (var_Type(vouts[k], psz_name) != 0)
+            var_SetInteger(vouts[k], psz_name, i_value);
+        vout_Release(vouts[k]);
+    }
+    free(vouts);
+    return 0;
+}
+
 static void libvlc_video_set_crop(libvlc_media_player_t *mp,
                                   const char *geometry)
 {

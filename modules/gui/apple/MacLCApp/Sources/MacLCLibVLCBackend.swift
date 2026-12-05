@@ -51,6 +51,8 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     /// Slot tokens in play order (shuffled or not).
     private var order: [Int] = []
     private var nextToken = 0
+    /// The subtitle track shown second, next to the primary one.
+    private var secondarySubtitleID: String?
     /// The playing file's sandbox access, held while it plays.
     private var scopedURL: URL?
     /// What libvlc's callbacks point to: a weak reference, so a callback
@@ -196,6 +198,12 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
             libvlc_media_tracklist_delete(list)
         }
         playerStore?.tracks = tracks
+        // Selection changes arrive one track at a time: drop the second
+        // subtitle only once its track is gone (a new media, the end).
+        if let id = secondarySubtitleID, !tracks.contains(where: { $0.id == id }) {
+            secondarySubtitleID = nil
+            playerStore?.secondarySubtitleID = nil
+        }
         // The list empties when a media ends: keep the last answer until the
         // next media's tracks arrive, or the video surface would go and come back.
         if !tracks.isEmpty { playerStore?.isVideo = tracks.contains { $0.kind == .video } }
@@ -235,6 +243,7 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     }
     public func setMuted(_ muted: Bool) { libvlc_audio_set_mute(player, muted ? 1 : 0); playerStore?.isMuted = muted }
     public func select(_ track: MediaTrack?, kind: TrackKind) {
+        if kind == .subtitle { selectSubtitles(primary: track?.id, secondary: track == nil ? nil : secondarySubtitleID); return }
         let type = switch kind { case .video: libvlc_track_video; case .audio: libvlc_track_audio; case .subtitle: libvlc_track_text }
         guard let track else { libvlc_media_player_unselect_track_type(player, type); return }
         guard let list = libvlc_media_player_get_tracklist(player, type, false) else { return }
@@ -243,6 +252,27 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
             if let t = libvlc_media_tracklist_at(list, i), String(cString: t.pointee.psz_id) == track.id {
                 libvlc_media_player_select_track(player, t)
             }
+        }
+    }
+    public func selectSecondarySubtitle(_ track: MediaTrack?) {
+        let primary = playerStore?.tracks(.subtitle).first { $0.isSelected && $0.id != secondarySubtitleID }
+        selectSubtitles(primary: primary?.id, secondary: track?.id)
+    }
+    /// The core shows at most two subtitle tracks; the first id is the primary.
+    private func selectSubtitles(primary: String?, secondary: String?) {
+        let ids = [primary, secondary == primary ? nil : secondary].compactMap { $0 }
+        secondarySubtitleID = ids.count == 2 ? ids[1] : nil
+        playerStore?.secondarySubtitleID = secondarySubtitleID
+        if ids.isEmpty { libvlc_media_player_unselect_track_type(player, libvlc_track_text) }
+        else { libvlc_media_player_select_tracks_by_ids(player, libvlc_track_text, ids.joined(separator: ",")) }
+    }
+    public func setSubtitleStyle(_ style: SubtitleStyle) {
+        libvlc_video_set_spu_text_scale(player, Float(style.textScale) / 100)
+        for (name, value) in [("sub-margin", style.margin), ("secondary-sub-margin", style.secondaryMargin),
+                              ("secondary-sub-alignment", style.secondaryAlignment.rawValue),
+                              ("freetype-color", style.color), ("freetype-outline-thickness", style.outline),
+                              ("freetype-background-opacity", style.backgroundOpacity)] {
+            _ = libvlc_video_set_spu_option(player, name, Int32(value))
         }
     }
     public func selectChapter(_ index: Int) { libvlc_media_player_set_chapter(player, Int32(index)) }

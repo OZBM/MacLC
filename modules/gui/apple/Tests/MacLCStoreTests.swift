@@ -40,6 +40,56 @@ import Testing
         #expect(Duration.seconds(3_723).clock == "1:02:03")
         #expect(Duration.seconds(65).clock == "1:05")
     }
+
+    @Test func subtitleStyleClampsAndPersistsAsJSON() {
+        let suite = "MacLCSubtitleStyleTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = PlayerStore(backend: MacLCDemoBackend(), defaults: defaults)
+        var style = SubtitleStyle()
+        style.textScale = 999
+        style.margin = -20
+        style.secondaryAlignment = .bottomRight
+        style.secondaryMargin = 750
+        style.color = 0x2FFFFFF
+        style.outline = 5
+        style.backgroundOpacity = 400
+        store.setSubtitleStyle(style)
+
+        #expect(store.subtitleStyle.textScale == 500)
+        #expect(store.subtitleStyle.margin == 0)
+        #expect(store.subtitleStyle.secondaryAlignment == .bottomRight)
+        #expect(store.subtitleStyle.secondaryMargin == 500)
+        #expect(store.subtitleStyle.color == 0xFFFFFF)
+        #expect([0, 2, 4, 6].contains(store.subtitleStyle.outline))
+        #expect(store.subtitleStyle.outline == 6)
+        #expect(store.subtitleStyle.backgroundOpacity == 255)
+
+        style.textScale = 5
+        style.margin = 120
+        style.secondaryAlignment = .topLeft
+        style.secondaryMargin = 80
+        style.color = 0x00FFFF
+        style.outline = -3
+        style.backgroundOpacity = -10
+        store.setSubtitleStyle(style)
+
+        #expect(store.subtitleStyle.textScale == 10)
+        #expect(store.subtitleStyle.margin == 120)
+        #expect(store.subtitleStyle.secondaryAlignment == .topLeft)
+        #expect(store.subtitleStyle.secondaryMargin == 80)
+        #expect(store.subtitleStyle.color == 0x00FFFF)
+        #expect(store.subtitleStyle.outline == 0)
+        #expect(store.subtitleStyle.backgroundOpacity == 0)
+
+        let data = defaults.data(forKey: "MacLCSubtitleStyle")
+        #expect(data != nil)
+
+        let reloaded = PlayerStore(backend: MacLCDemoBackend(), defaults: defaults)
+        #expect(reloaded.subtitleStyle == store.subtitleStyle)
+    }
 }
 
 @MainActor @Suite struct MacLCSettingsArgumentTests {

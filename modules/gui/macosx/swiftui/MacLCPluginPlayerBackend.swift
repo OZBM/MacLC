@@ -29,6 +29,7 @@ final class MacLCPluginPlayerBackend: PlayerBackend, PlayQueueBackend {
     private let bridge = MacLCPlayerBridge()
     private weak var playerStore: PlayerStore?
     private weak var queueStore: PlayQueueStore?
+    private var secondaryID: String?
 
     init() {
         bridge.playerDidChange = { [weak self] in self?.syncPlayer() }
@@ -61,6 +62,10 @@ final class MacLCPluginPlayerBackend: PlayerBackend, PlayQueueBackend {
         set(&store.tracks, bridge.tracks.map { track in
             MediaTrack(id: track.identifier, kind: Self.kind(track.kind), name: track.name, isSelected: track.selected)
         })
+        // Selection changes arrive one track at a time: drop the second
+        // subtitle only once its track is gone (a new media, the end).
+        if let id = secondaryID, !store.tracks.contains(where: { $0.id == id }) { secondaryID = nil }
+        set(&store.secondarySubtitleID, secondaryID)
         set(&store.chapters, zip(bridge.chapterNames, bridge.chapterTimes).enumerated().map { index, chapter in
             MediaChapter(id: index, title: chapter.0, start: .microseconds(chapter.1.int64Value))
         })
@@ -113,8 +118,54 @@ final class MacLCPluginPlayerBackend: PlayerBackend, PlayQueueBackend {
     func setVolume(_ volume: Double) { bridge.setVolume(Float(volume)) }
     func setMuted(_ muted: Bool) { bridge.setMuted(muted) }
     func select(_ track: MediaTrack?, kind: TrackKind) {
+        if kind == .subtitle {
+            guard let track else {
+                secondaryID = nil
+                playerStore?.secondarySubtitleID = nil
+                bridge.selectSubtitleTracks(withIdentifiers: [])
+                return
+            }
+            if secondaryID == track.id {
+                secondaryID = nil
+            }
+            let ids = secondaryID.map { [track.id, $0] } ?? [track.id]
+            playerStore?.secondarySubtitleID = secondaryID
+            bridge.selectSubtitleTracks(withIdentifiers: ids)
+            return
+        }
         let bridgeKind: MacLCBridgeTrackKind = switch kind { case .video: .video; case .audio: .audio; case .subtitle: .subtitle }
         bridge.selectTrack(withIdentifier: track?.id, kind: bridgeKind)
+    }
+    func selectSecondarySubtitle(_ track: MediaTrack?) {
+        let currentPrimary = playerStore?.tracks.first {
+            $0.kind == .subtitle && $0.isSelected && $0.id != secondaryID
+        }
+        guard let track else {
+            secondaryID = nil
+            playerStore?.secondarySubtitleID = nil
+            bridge.selectSubtitleTracks(withIdentifiers: currentPrimary.map { [$0.id] } ?? [])
+            return
+        }
+        if let currentPrimary, currentPrimary.id != track.id {
+            secondaryID = track.id
+            playerStore?.secondarySubtitleID = secondaryID
+            bridge.selectSubtitleTracks(withIdentifiers: [currentPrimary.id, track.id])
+        } else {
+            secondaryID = nil
+            playerStore?.secondarySubtitleID = nil
+            bridge.selectSubtitleTracks(withIdentifiers: [track.id])
+        }
+    }
+    func setSubtitleStyle(_ style: SubtitleStyle) {
+        bridge.setSubtitleStyleTextScale(
+            style.textScale,
+            margin: style.margin,
+            secondaryAlignment: style.secondaryAlignment.rawValue,
+            secondaryMargin: style.secondaryMargin,
+            color: style.color,
+            outline: style.outline,
+            backgroundOpacity: style.backgroundOpacity
+        )
     }
     func selectChapter(_ index: Int) { bridge.selectChapter(index) }
     func setAudioDelay(_ seconds: Double) { bridge.setAudioDelay(Int64(seconds * 1_000_000)) }

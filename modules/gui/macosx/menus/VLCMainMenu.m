@@ -143,9 +143,25 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
     __strong VLCCustomCropArWindowController *_customARController;
     NSMenuItem *_addonSearchMenuItem;
     NSMenuItem *_splitCompareItem;
+    NSMenuItem *_secondSubtitleTrackItem;
+    NSMenu *_secondSubtitleTrackMenu;
+    NSMenuItem *_subtitlePositionItem;
+    NSMenu *_subtitlePositionMenu;
+    NSMenuItem *_secondSubtitlePositionItem;
+    NSMenu *_secondSubtitlePositionMenu;
+    NSString *_secondarySubtitleTrackID;
 }
 
 @end
+
+static NSString *SubtitleTrackID(VLCTrackMetaData *track)
+{
+    if (track == nil || track.esID == NULL) {
+        return nil;
+    }
+    const char * const strID = vlc_es_id_GetStrId(track.esID);
+    return strID != NULL ? toNSStr(strID) : nil;
+}
 
 @implementation VLCMainMenu
 
@@ -237,6 +253,29 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
         _splitCompareItem = [[NSMenuItem alloc] initWithTitle:_NS("Compare Before and After") action:@selector(toggleSplitCompare:) keyEquivalent:@""];
         _splitCompareItem.target = self;
         [_videoMenu insertItem:_splitCompareItem atIndex:snapshotIndex + 1];
+    }
+
+    /* Subtitles > Second Subtitle Track, Subtitle Position, Second Subtitle Position. */
+    NSInteger subtitleTrackIndex = [_subtitlesMenu indexOfItem:_subtitle_track];
+    if (subtitleTrackIndex != -1) {
+        _secondSubtitleTrackMenu = [[NSMenu alloc] initWithTitle:_NS("Second Subtitle Track")];
+        _secondSubtitleTrackItem = [[NSMenuItem alloc] initWithTitle:_NS("Second Subtitle Track") action:nil keyEquivalent:@""];
+        _secondSubtitleTrackItem.submenu = _secondSubtitleTrackMenu;
+        [_subtitlesMenu insertItem:_secondSubtitleTrackItem atIndex:subtitleTrackIndex + 1];
+
+        _subtitlePositionMenu = [[NSMenu alloc] initWithTitle:_NS("Subtitle Position")];
+        _subtitlePositionMenu.delegate = self;
+        _subtitlePositionItem = [[NSMenuItem alloc] initWithTitle:_NS("Subtitle Position") action:nil keyEquivalent:@""];
+        _subtitlePositionItem.submenu = _subtitlePositionMenu;
+        [_subtitlesMenu insertItem:_subtitlePositionItem atIndex:subtitleTrackIndex + 2];
+
+        _secondSubtitlePositionMenu = [[NSMenu alloc] initWithTitle:_NS("Second Subtitle Position")];
+        _secondSubtitlePositionMenu.delegate = self;
+        _secondSubtitlePositionItem = [[NSMenuItem alloc] initWithTitle:_NS("Second Subtitle Position") action:nil keyEquivalent:@""];
+        _secondSubtitlePositionItem.submenu = _secondSubtitlePositionMenu;
+        [_subtitlesMenu insertItem:_secondSubtitlePositionItem atIndex:subtitleTrackIndex + 3];
+
+        [self setupSubtitlePositionMenus];
     }
 
     /* configure playback / controls menu */
@@ -788,6 +827,7 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
 
 - (void)mediaItemChanged:(NSNotification *)notification
 {
+    _secondarySubtitleTrackID = nil;
     [self updateTrackHandlingMenus:notification];
     [self updateRateControls:notification];
 
@@ -897,15 +937,20 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
 - (void)updateSubtitlesMenu:(NSNotification *)notification
 {
     const BOOL enabled = [self validateUserInterfaceItem:self.openSubtitleFile];
-    const BOOL hasSubtitleTracks = _playerController.subtitleTracks.count > 0;
+    const NSUInteger subtitleTrackCount = _playerController.subtitleTracks.count;
+    const BOOL hasSubtitleTracks = subtitleTrackCount > 0;
 
     self.subtitleSize.enabled = enabled;
     self.subtitle_track.enabled = enabled && hasSubtitleTracks;
+    _secondSubtitleTrackItem.enabled = enabled && subtitleTrackCount >= 2;
+    _subtitlePositionItem.enabled = enabled;
+    _secondSubtitlePositionItem.enabled = enabled;
     self.subtitle_textcolor.enabled = enabled;
     self.subtitle_outlinethickness.enabled = enabled;
     self.subtitle_bgopacity.enabled = enabled;
     self.subtitle_bgcolor.enabled = enabled;
     self.teletext.enabled = enabled && _playerController.teletextMenuAvailable;
+    [self updateSubtitlePositionMenuStates];
 
     self.subtitleSizeSlider.enabled = enabled;
 
@@ -1141,6 +1186,7 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
                withMetadata:subtitleTracks
                       count:numberOfSubtitleTracks
                    category:SPU_ES];
+    [self rebuildSecondSubtitleTracksMenu:subtitleTracks];
 
     [self updateSubtitlesMenu:notification];
     [self updateVideoSubmenuEnablement];
@@ -1185,15 +1231,139 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
     }
 }
 
+- (void)rebuildSecondSubtitleTracksMenu:(NSArray<VLCTrackMetaData *> *)subtitleTracks
+{
+    [_secondSubtitleTrackMenu removeAllItems];
+
+    NSMenuItem * const offItem = [[NSMenuItem alloc] initWithTitle:_NS("Off")
+                                                            action:@selector(selectSecondSubtitleTrack:)
+                                                     keyEquivalent:@""];
+    offItem.target = self;
+    offItem.enabled = YES;
+    [_secondSubtitleTrackMenu addItem:offItem];
+
+    BOOL rememberedTrackInList = NO;
+    BOOL secondarySelected = NO;
+
+    for (VLCTrackMetaData * const metaDataItem in subtitleTracks) {
+        NSMenuItem * const menuItem = [[NSMenuItem alloc] initWithTitle:metaDataItem.name
+                                                                 action:@selector(selectSecondSubtitleTrack:)
+                                                          keyEquivalent:@""];
+        menuItem.target = self;
+        menuItem.representedObject = metaDataItem;
+        menuItem.enabled = YES;
+
+        NSString * const trackID = SubtitleTrackID(metaDataItem);
+        if (_secondarySubtitleTrackID != nil && [trackID isEqualToString:_secondarySubtitleTrackID]) {
+            rememberedTrackInList = YES;
+            if (metaDataItem.selected) {
+                secondarySelected = YES;
+                menuItem.state = NSControlStateValueOn;
+            }
+        }
+        [_secondSubtitleTrackMenu addItem:menuItem];
+    }
+
+    if (!rememberedTrackInList) {
+        _secondarySubtitleTrackID = nil;
+    }
+
+    if (!secondarySelected) {
+        offItem.state = NSControlStateValueOn;
+    }
+}
+
 - (void)selectTrack:(NSMenuItem *)sender
 {
-    NSEvent *currentEvent = [NSApp currentEvent];
-    [_playerController selectTrack:[sender representedObject] exclusively:!(currentEvent.modifierFlags & NSEventModifierFlagOption)];
+    NSEvent * const currentEvent = [NSApp currentEvent];
+    const BOOL optionHeld = (currentEvent.modifierFlags & NSEventModifierFlagOption) != 0;
+    VLCTrackMetaData * const pickedTrack = [sender representedObject];
+
+    if (!optionHeld &&
+        [pickedTrack isKindOfClass:[VLCTrackMetaData class]] &&
+        pickedTrack.esID != NULL &&
+        vlc_es_id_GetCat(pickedTrack.esID) == SPU_ES &&
+        _secondarySubtitleTrackID != nil) {
+        NSString * const pickedID = SubtitleTrackID(pickedTrack);
+        if ([pickedID isEqualToString:_secondarySubtitleTrackID]) {
+            _secondarySubtitleTrackID = nil;
+        } else {
+            VLCTrackMetaData *secondaryTrack = nil;
+            for (VLCTrackMetaData * const track in _playerController.subtitleTracks) {
+                if (track.selected && [SubtitleTrackID(track) isEqualToString:_secondarySubtitleTrackID]) {
+                    secondaryTrack = track;
+                    break;
+                }
+            }
+            if (secondaryTrack != nil) {
+                [_playerController selectSubtitleTracks:@[pickedTrack, secondaryTrack]];
+                return;
+            }
+        }
+    }
+
+    [_playerController selectTrack:pickedTrack exclusively:!optionHeld];
+}
+
+- (void)selectSecondSubtitleTrack:(NSMenuItem *)sender
+{
+    VLCTrackMetaData * const pickedTrack = sender.representedObject;
+    NSArray<VLCTrackMetaData *> * const subtitleTracks = _playerController.subtitleTracks;
+
+    if (pickedTrack == nil) {
+        VLCTrackMetaData *primaryTrack = nil;
+        for (VLCTrackMetaData * const track in subtitleTracks) {
+            if (track.selected &&
+                (_secondarySubtitleTrackID == nil || ![SubtitleTrackID(track) isEqualToString:_secondarySubtitleTrackID])) {
+                primaryTrack = track;
+                break;
+            }
+        }
+        _secondarySubtitleTrackID = nil;
+        if (primaryTrack != nil) {
+            [_playerController selectSubtitleTracks:@[primaryTrack]];
+        } else {
+            [_playerController unselectTracksFromCategory:SPU_ES];
+        }
+        return;
+    }
+
+    NSString * const pickedID = SubtitleTrackID(pickedTrack);
+    VLCTrackMetaData *primaryTrack = nil;
+    VLCTrackMetaData *fallbackPrimary = nil;
+    for (VLCTrackMetaData * const track in subtitleTracks) {
+        NSString * const trackID = SubtitleTrackID(track);
+        if (!track.selected || [trackID isEqualToString:pickedID]) {
+            continue;
+        }
+        if (_secondarySubtitleTrackID == nil || ![trackID isEqualToString:_secondarySubtitleTrackID]) {
+            primaryTrack = track;
+            break;
+        }
+        if (fallbackPrimary == nil) {
+            fallbackPrimary = track;
+        }
+    }
+    if (primaryTrack == nil) {
+        primaryTrack = fallbackPrimary;
+    }
+
+    if (primaryTrack != nil) {
+        _secondarySubtitleTrackID = pickedID;
+        [_playerController selectSubtitleTracks:@[primaryTrack, pickedTrack]];
+    } else {
+        _secondarySubtitleTrackID = nil;
+        [_playerController selectSubtitleTracks:@[pickedTrack]];
+    }
 }
 
 - (void)unselectTrackCategory:(NSMenuItem *)sender
 {
-    [_playerController unselectTracksFromCategory:(enum es_format_category_e)sender.tag];
+    const enum es_format_category_e category = (enum es_format_category_e)sender.tag;
+    if (category == SPU_ES) {
+        _secondarySubtitleTrackID = nil;
+    }
+    [_playerController unselectTracksFromCategory:category];
 }
 
 #pragma mark - title and chapter handling
@@ -1482,6 +1652,89 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
         [menu itemAtIndex:x].state = NSControlStateValueOff;
     }
     [menu itemWithTag:intValue].state = NSControlStateValueOn;
+}
+
+- (void)applySubtitleInteger:(int64_t)value forVariable:(const char *)name
+{
+    config_PutInt(name, value);
+    [_playerController setVideoOutputInteger:value forVariable:name];
+}
+
+- (void)setupSubtitlePositionMenus
+{
+    NSArray<NSDictionary *> * const primaryPresets = @[
+        @{ @"title": _NS("Bottom"),          @"margin": @(0) },
+        @{ @"title": _NS("Slightly Raised"), @"margin": @(40) },
+        @{ @"title": _NS("Raised"),          @"margin": @(100) },
+        @{ @"title": _NS("High"),            @"margin": @(200) },
+    ];
+    [_subtitlePositionMenu removeAllItems];
+    for (NSDictionary * const preset in primaryPresets) {
+        NSMenuItem * const item = [[NSMenuItem alloc] initWithTitle:preset[@"title"]
+                                                             action:@selector(selectSubtitlePosition:)
+                                                      keyEquivalent:@""];
+        item.target = self;
+        item.tag = [preset[@"margin"] integerValue];
+        [_subtitlePositionMenu addItem:item];
+    }
+
+    NSArray<NSDictionary *> * const secondaryPresets = @[
+        @{ @"title": _NS("Above First Subtitle"), @"alignment": @(-1), @"margin": @(100) },
+        @{ @"title": _NS("Top"),                  @"alignment": @(4),  @"margin": @(20) },
+        @{ @"title": _NS("Top Left"),             @"alignment": @(5),  @"margin": @(20) },
+        @{ @"title": _NS("Top Right"),            @"alignment": @(6),  @"margin": @(20) },
+        @{ @"title": _NS("Bottom Left"),          @"alignment": @(9),  @"margin": @(20) },
+        @{ @"title": _NS("Bottom Right"),         @"alignment": @(10), @"margin": @(20) },
+    ];
+    [_secondSubtitlePositionMenu removeAllItems];
+    for (NSDictionary * const preset in secondaryPresets) {
+        NSMenuItem * const item = [[NSMenuItem alloc] initWithTitle:preset[@"title"]
+                                                             action:@selector(selectSecondarySubtitlePosition:)
+                                                      keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = preset;
+        [_secondSubtitlePositionMenu addItem:item];
+    }
+
+    [self updateSubtitlePositionMenuStates];
+}
+
+- (void)updateSubtitlePositionMenuStates
+{
+    const int64_t currentMargin = config_GetInt("sub-margin");
+    for (NSMenuItem * const item in _subtitlePositionMenu.itemArray) {
+        item.state = (item.tag == currentMargin) ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+
+    const int64_t currentSecondaryAlignment = config_GetInt("secondary-sub-alignment");
+    const int64_t currentSecondaryMargin = config_GetInt("secondary-sub-margin");
+    for (NSMenuItem * const item in _secondSubtitlePositionMenu.itemArray) {
+        NSDictionary * const preset = item.representedObject;
+        const int64_t alignment = [preset[@"alignment"] longLongValue];
+        const int64_t margin = [preset[@"margin"] longLongValue];
+        item.state = (alignment == currentSecondaryAlignment && margin == currentSecondaryMargin)
+            ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+}
+
+- (void)selectSubtitlePosition:(NSMenuItem *)sender
+{
+    if (sender == nil) {
+        return;
+    }
+    [self applySubtitleInteger:sender.tag forVariable:"sub-margin"];
+    [self updateSubtitlePositionMenuStates];
+}
+
+- (void)selectSecondarySubtitlePosition:(NSMenuItem *)sender
+{
+    NSDictionary * const preset = sender.representedObject;
+    if (preset == nil) {
+        return;
+    }
+    [self applySubtitleInteger:[preset[@"alignment"] longLongValue] forVariable:"secondary-sub-alignment"];
+    [self applySubtitleInteger:[preset[@"margin"] longLongValue] forVariable:"secondary-sub-margin"];
+    [self updateSubtitlePositionMenuStates];
 }
 
 - (IBAction)switchSubtitleBackgroundOpacity:(id)sender
@@ -2127,6 +2380,15 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
 
 #pragma mark - menu delegation
 
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+    if (menu == _subtitlesMenu) {
+        [self updateSubtitlesMenu:nil];
+    } else if (menu == _subtitlePositionMenu || menu == _secondSubtitlePositionMenu) {
+        [self updateSubtitlePositionMenuStates];
+    }
+}
+
 - (void)menuWillOpen:(NSMenu *)menu
 {
     [_rendererMenuController startRendererDiscoveries];
@@ -2274,9 +2536,14 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
         if (parent == self.subtitle_textcolor || mi == self.subtitle_textcolor ||
             parent == self.subtitle_bgcolor || mi == self.subtitle_bgcolor     ||
             parent == self.subtitle_bgopacity || mi == self.subtitle_bgopacity ||
-            parent == self.subtitle_outlinethickness || mi == self.subtitle_outlinethickness) {
+            parent == self.subtitle_outlinethickness || mi == self.subtitle_outlinethickness ||
+            parent == _subtitlePositionItem || mi == _subtitlePositionItem ||
+            parent == _secondSubtitlePositionItem || mi == _secondSubtitlePositionItem) {
 
             return [self validateUserInterfaceItem:self.openSubtitleFile];
+        } else if (parent == _secondSubtitleTrackItem || mi == _secondSubtitleTrackItem) {
+            return [self validateUserInterfaceItem:self.openSubtitleFile] &&
+                   _playerController.subtitleTracks.count >= 2;
         } else if (parent == self.teletext || mi == self.teletext) {
             return _playerController.teletextMenuAvailable;
         }

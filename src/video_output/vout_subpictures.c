@@ -2489,6 +2489,15 @@ void spu_ChangeFilters(spu_t *spu, const char *filters)
     vlc_mutex_unlock(&sys->lock);
 }
 
+void spu_ChangeSecondaryAlignment(spu_t *spu, int alignment)
+{
+    spu_private_t *sys = container_of(spu, spu_private_t, spu);
+
+    vlc_mutex_lock(&sys->lock);
+    sys->secondary_alignment = alignment;
+    vlc_mutex_unlock(&sys->lock);
+}
+
 void spu_ChangeChannelOrderMargin(spu_t *spu, enum vlc_vout_order order,
                                   int margin)
 {
