@@ -44,7 +44,8 @@ final class MacLCShellHost: NSObject {
         let model = MacLCAppModel(backend: MacLCBackend(
             player: engine, queue: engine, library: MacLCPluginLibraryBackend(), browse: files,
             settings: MacLCPluginSettingsBackend(sections: MacLCSettingsCatalog.sections),
-            addons: MacLCPluginAddonsBackend()))
+            addons: MacLCPluginAddonsBackend(), watch: MacLCPluginWatchBackend(),
+            youtube: MacLCPluginYouTubeBackend()))
         model.hostsVideo = false
         model.showExternalPlayer = {
             // The plugin's video windows; the class is looked up by name because

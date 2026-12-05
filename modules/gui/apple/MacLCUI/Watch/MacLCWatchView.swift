@@ -20,16 +20,70 @@
 
 import SwiftUI
 
-// Placeholder: replaced by the browse pages.
 public struct MacLCWatchView: View {
+    @Environment(WatchStore.self) private var watch
+    @Environment(MacLCAppModel.self) private var app
+
     var section: MacLCSection
-    public init(section: MacLCSection) { self.section = section }
-    public var body: some View {
-        NavigationStack {
-            ContentUnavailableView(section.title, systemImage: section.symbol)
-                .navigationDestination(for: MacLCWatchRoute.self) { route in
-                    if case .title(let title, let playNow) = route { MacLCWatchTitleView(title: title, playNow: playNow) }
-                }
+    @State private var path: [MacLCWatchRoute] = []
+
+    public init(section: MacLCSection) {
+        self.section = section
+    }
+
+    private var mediaType: WatchMediaType? {
+        switch section {
+        case .watchMovies: "movie"
+        case .watchShows: "series"
+        default: nil
         }
     }
+
+    public var body: some View {
+        NavigationStack(path: $path) {
+            MacLCWatchBrowseView(section: section, mediaType: mediaType) { route in
+                path.append(route)
+            }
+            .navigationDestination(for: MacLCWatchRoute.self) { route in
+                switch route {
+                case .title(let title, let playNow):
+                    MacLCWatchTitleView(title: title, playNow: playNow)
+                case .catalog(let catalog, let genre, let heading):
+                    MacLCWatchCatalogPage(catalog: catalog, genre: genre, heading: heading)
+                case .collection(let collection):
+                    MacLCWatchCollectionPage(collection: collection)
+                }
+            }
+        }
+        .onChange(of: watch.pendingTitle, initial: true) { _, title in
+            openPendingTitleIfNeeded(title)
+        }
+    }
+
+    private func openPendingTitleIfNeeded(_ title: WatchTitle?) {
+        guard let title else { return }
+        let isTarget = app.section == section
+            || (section == .watchHome && app.section != .watchMovies && app.section != .watchShows)
+        guard isTarget else { return }
+        path.append(.title(title, playNow: false))
+        watch.pendingTitle = nil
+    }
+}
+
+#Preview("Watch Home") {
+    let app = MacLCDemoBackend.makeApp()
+    MacLCWatchView(section: .watchHome)
+        .maclcEnvironment(app)
+}
+
+#Preview("Watch Movies") {
+    let app = MacLCDemoBackend.makeApp()
+    MacLCWatchView(section: .watchMovies)
+        .maclcEnvironment(app)
+}
+
+#Preview("Watch TV Shows") {
+    let app = MacLCDemoBackend.makeApp()
+    MacLCWatchView(section: .watchShows)
+        .maclcEnvironment(app)
 }

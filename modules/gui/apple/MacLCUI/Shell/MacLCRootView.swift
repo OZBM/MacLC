@@ -51,7 +51,13 @@ public struct MacLCRootView: View {
     public var body: some View {
         // Last, so the mini player, the player cover and the ornament,
         // attached below, see the stores too.
-        shell.maclcEnvironment(app)
+        shell
+            // Google sign-in of the portable YouTube backend (the Mac plugin
+            // opens its own window instead).
+            .sheet(isPresented: Bindable(MacLCYouTubeSignInController.shared).isPresented) {
+                MacLCYouTubeSignInSheet()
+            }
+            .maclcEnvironment(app)
     }
 
     private var shell: some View {

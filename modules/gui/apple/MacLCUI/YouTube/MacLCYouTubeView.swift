@@ -1,5 +1,5 @@
 /*****************************************************************************
- * MacLCYouTubeView.swift: the YouTube sections
+ * MacLCYouTubeView.swift: the YouTube sections and route destinations
  *****************************************************************************
  * Copyright (C) 2026 Hazen Studio
  *
@@ -18,11 +18,72 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
  *****************************************************************************/
 
+import Foundation
 import SwiftUI
 
-// Placeholder: replaced by the YouTube screens.
+/// Pages pushed inside a YouTube section's navigation stack.
+public enum MacLCYouTubeRoute: Hashable {
+    case video(YouTubeVideo)
+    case channel(URL, name: String? = nil)
+    case playlist(YouTubePlaylist)
+}
+
+/// Root view for the six YouTube sections (.youtubeHome, .youtubeSubscriptions,
+/// .youtubeHistory, .youtubeWatchLater, .youtubeLiked, .youtubePlaylists).
 public struct MacLCYouTubeView: View {
+    @Environment(YouTubeStore.self) private var store
+    @State private var pendingVideo: YouTubeVideo?
+
     var section: MacLCSection
-    public init(section: MacLCSection) { self.section = section }
-    public var body: some View { ContentUnavailableView(section.title, systemImage: section.symbol) }
+
+    public init(section: MacLCSection) {
+        self.section = section
+    }
+
+    public var body: some View {
+        MacLCYouTubeFeedRootView(section: section)
+            .id(section)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    MacLCYouTubeAccountButton()
+                }
+            }
+            .navigationDestination(for: MacLCYouTubeRoute.self) { route in
+                switch route {
+                case .video(let video):
+                    MacLCYouTubeVideoView(video: video)
+                case .channel(let url, let name):
+                    MacLCYouTubeChannelView(url: url, name: name)
+                case .playlist(let playlist):
+                    MacLCYouTubePlaylistView(playlist: playlist)
+                }
+            }
+            .navigationDestination(item: $pendingVideo) { video in
+                MacLCYouTubeVideoView(video: video)
+            }
+            .onChange(of: store.pendingVideo, initial: true) {
+                if let video = store.pendingVideo {
+                    pendingVideo = video
+                    store.pendingVideo = nil
+                }
+            }
+    }
+}
+
+#Preview("YouTube Home") {
+    let app = MacLCDemoBackend.makeApp()
+    NavigationStack {
+        MacLCYouTubeView(section: .youtubeHome)
+            .navigationTitle(MacLCSection.youtubeHome.title)
+    }
+    .maclcEnvironment(app)
+}
+
+#Preview("Subscriptions") {
+    let app = MacLCDemoBackend.makeApp()
+    NavigationStack {
+        MacLCYouTubeView(section: .youtubeSubscriptions)
+            .navigationTitle(MacLCSection.youtubeSubscriptions.title)
+    }
+    .maclcEnvironment(app)
 }

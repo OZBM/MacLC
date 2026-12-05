@@ -145,6 +145,8 @@ libmacosx_plugin_la_SWIFT_srcs = \
 	gui/macosx/swiftui/MacLCPluginLibraryBackend.swift \
 	gui/macosx/swiftui/MacLCPluginPlayerBackend.swift \
 	gui/macosx/swiftui/MacLCPluginSettingsBackend.swift \
+	gui/macosx/swiftui/MacLCPluginWatchBackend.swift \
+	gui/macosx/swiftui/MacLCPluginYouTubeBackend.swift \
 	gui/macosx/swiftui/MacLCShellHost.swift \
 	$(libmacosx_plugin_la_MACLCUI_srcs)
 # The shared SwiftUI interface (MacLCUI, the iPhone, iPad and Vision Pro
@@ -153,15 +155,28 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Addons/MacLCAddonsStore.swift \
 	gui/apple/MacLCUI/Addons/MacLCAddonsView.swift \
 	gui/apple/MacLCUI/Addons/MacLCPortableAddonsBackend.swift \
-	gui/apple/MacLCUI/Watch/MacLCWatchStore.swift \
-	gui/apple/MacLCUI/Watch/MacLCWatchComponents.swift \
-	gui/apple/MacLCUI/Watch/MacLCWatchView.swift \
-	gui/apple/MacLCUI/Watch/MacLCWatchTitleView.swift \
-	gui/apple/MacLCUI/Watch/MacLCWatchLibraryViews.swift \
 	gui/apple/MacLCUI/Watch/MacLCPortableWatchBackend.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchBrowse.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchBrowseCards.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchComponents.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchDiscoveryData.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchGridPages.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchHeroCarousel.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchLibraryFile.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchLibraryViews.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchStore.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchStreamFacts.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchStreamPicker.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchTitleView.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchView.swift \
+	gui/apple/MacLCUI/YouTube/MacLCInnerTube.swift \
+	gui/apple/MacLCUI/YouTube/MacLCPortableYouTubeBackend.swift \
+	gui/apple/MacLCUI/YouTube/MacLCYouTubeComponents.swift \
+	gui/apple/MacLCUI/YouTube/MacLCYouTubeFeedViews.swift \
+	gui/apple/MacLCUI/YouTube/MacLCYouTubePages.swift \
+	gui/apple/MacLCUI/YouTube/MacLCYouTubeSignIn.swift \
 	gui/apple/MacLCUI/YouTube/MacLCYouTubeStore.swift \
 	gui/apple/MacLCUI/YouTube/MacLCYouTubeView.swift \
-	gui/apple/MacLCUI/YouTube/MacLCPortableYouTubeBackend.swift \
 	gui/apple/MacLCUI/Browse/MacLCBrowseComponents.swift \
 	gui/apple/MacLCUI/Browse/MacLCBrowseView.swift \
 	gui/apple/MacLCUI/Browse/MacLCOpenMediaView.swift \
@@ -193,6 +208,8 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Player/MacLCPlayerView.swift \
 	gui/apple/MacLCUI/Player/MacLCSubtitleOptionsView.swift \
 	gui/apple/MacLCUI/Preview/MacLCDemoAddonsBackend.swift \
+	gui/apple/MacLCUI/Preview/MacLCDemoYouTubeBackend.swift \
+	gui/apple/MacLCUI/Preview/MacLCDemoWatchBackend.swift \
 	gui/apple/MacLCUI/Preview/MacLCDemoBackend.swift \
 	gui/apple/MacLCUI/Queue/MacLCPlayQueueView.swift \
 	gui/apple/MacLCUI/Queue/MacLCQueueComponents.swift \
