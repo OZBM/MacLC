@@ -44,8 +44,8 @@ public struct MacLCRootView: View {
     public static let portableSections: [MacLCSection] = [
         .home, .favorites, .videos, .shows, .movies, .music, .artists, .albums, .songs, .genres,
         .playlists, .groups, .watchHome, .watchMovies, .watchShows, .watchFavorites, .watchHistory,
-        .watchAddons, .youtubeHome, .youtubeSubscriptions, .youtubeHistory, .youtubeWatchLater,
-        .youtubeLiked, .youtubePlaylists, .browse, .queue, .settings,
+        .youtubeHome, .youtubeSubscriptions, .youtubeHistory, .youtubeWatchLater,
+        .youtubeLiked, .youtubePlaylists, .browse, .watchAddons, .queue, .settings,
     ]
 
     public var body: some View {
@@ -154,7 +154,7 @@ public struct MacLCRootView: View {
         return main + shown.filter { !main.contains($0) }
     }
 
-    static let tabBarSections: [MacLCSection] = [.home, .watchHome, .youtubeHome, .videos, .music, .browse, .queue]
+    static let tabBarSections: [MacLCSection] = [.watchHome, .youtubeHome, .home, .videos, .music, .browse, .queue]
     static let compactGroupHeads: [MacLCSection] = [.watchHome, .youtubeHome]
 
     static func isCompactSubsection(_ section: MacLCSection) -> Bool {

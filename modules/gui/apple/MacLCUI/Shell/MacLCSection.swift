@@ -40,18 +40,19 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
     public var id: Int { rawValue }
 
     public enum Group: String, CaseIterable, Sendable {
-        case library = "Library", watch = "Watch", youtube = "YouTube", locations = "Locations", app = "MacLC"
+        // Sidebar order: Watch first, the app opens on it.
+        case watch = "Watch", youtube = "YouTube", library = "Library", locations = "Locations", app = "MacLC"
     }
 
     public var group: Group {
         switch self {
         case .home, .favorites, .videos, .shows, .movies, .music, .artists, .albums, .songs, .genres,
              .playlists, .groups: .library
-        case .watchHome, .watchMovies, .watchShows, .watchFavorites, .watchHistory, .watchAddons: .watch
+        case .watchHome, .watchMovies, .watchShows, .watchFavorites, .watchHistory: .watch
         case .youtubeHome, .youtubeSubscriptions, .youtubeHistory, .youtubeWatchLater, .youtubeLiked,
              .youtubePlaylists: .youtube
         case .browse: .locations
-        case .queue, .settings: .app
+        case .watchAddons, .queue, .settings: .app
         }
     }
 

@@ -256,7 +256,8 @@ public final class MacLCAppModel {
     public let addons: AddonsStore
     public let watch: WatchStore
     public let youtube: YouTubeStore
-    public var section: MacLCSection = .home
+    /// The app opens on Watch.
+    public var section: MacLCSection = .watchHome
     /// iPhone: which section of the Watch and YouTube groups their single tab shows.
     public var compactScope: [MacLCSection.Group: MacLCSection] = [:]
     /// The full-screen player is up (iPhone, iPad, visionOS; on the Mac the
