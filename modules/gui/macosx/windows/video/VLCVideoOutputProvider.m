@@ -272,6 +272,10 @@ static int WindowFloatOnTop(vlc_object_t *obj,
     NSInteger _currentWindowLevel;
 
     VLCPlayerController *_playerController;
+
+    /* The video window that took the main window's place (see
+     * -takeShellPlaceWithVideoWindow:). */
+    __weak VLCVideoWindowCommon *_shellReplacement;
 }
 @end
 
@@ -400,24 +404,76 @@ static int WindowFloatOnTop(vlc_object_t *obj,
     newVideoWindow.minSize = NSMakeSize(VLCVideoWindowCommonMinimalHeight, VLCVideoWindowCommonMinimalHeight);
     newVideoWindow.titlebarAppearsTransparent = YES;
 
-    newVideoWindow.videoViewController.displayLibraryControls = NO;
+    /* One window: the first video takes the main window's place and size
+     * (the main window steps aside until the video window closes), without
+     * fitting itself to the video. Not over a full-screen main window. */
+    NSWindow * const shellWindow = MacLCShellHost.shared.window;
+    const BOOL inPlace = !multipleVoutWindows && shellWindow.isVisible && !shellWindow.isMiniaturized
+        && (shellWindow.styleMask & NSWindowStyleMaskFullScreen) == 0;
+
+    newVideoWindow.videoViewController.displayLibraryControls = inPlace;
     newVideoWindow.videoViewController.view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     newVideoWindow.videoViewController.view.frame = newVideoWindow.contentView.frame;
     [newVideoWindow enableVideoTitleBarMode];
 
     [newVideoWindow.contentView addSubview:newVideoWindow.videoViewController.view positioned:NSWindowAbove relativeTo:nil];
 
-    // no frame autosave for additional vout windows
-    if (multipleVoutWindows) {
+    // no frame autosave for additional vout windows, nor for one in the main window's place
+    if (multipleVoutWindows || inPlace) {
         newVideoWindow.frameAutosaveName = @"";
     }
 
     newVideoWindow.releasedWhenClosed = NO;
     newVideoWindow.delegate = newVideoWindow;
     newVideoWindow.level = NSNormalWindowLevel;
+    if (inPlace) {
+        [newVideoWindow setFrame:shellWindow.frame display:NO];
+        [self takeShellPlaceWithVideoWindow:newVideoWindow];
+        return newVideoWindow;
+    }
     [newVideoWindow center];
     [newVideoWindow beginVideoFitSession];
     return newVideoWindow;
+}
+
+#pragma mark - One window
+
+- (void)takeShellPlaceWithVideoWindow:(VLCVideoWindowCommon *)videoWindow
+{
+    _shellReplacement = videoWindow;
+    NSNotificationCenter * const center = NSNotificationCenter.defaultCenter;
+    /* Shown again (the next item, playback resumed): the main window steps
+     * aside again; closed (the back button, the close button): it comes back
+     * where the video was. */
+    [center addObserver:self selector:@selector(shellReplacementBecameKey:)
+                   name:NSWindowDidBecomeKeyNotification object:videoWindow];
+    [center addObserver:self selector:@selector(shellReplacementWillClose:)
+                   name:NSWindowWillCloseNotification object:videoWindow];
+}
+
+- (void)shellReplacementBecameKey:(NSNotification *)notification
+{
+    NSWindow * const videoWindow = notification.object;
+    NSWindow * const shellWindow = MacLCShellHost.shared.window;
+    if (videoWindow != _shellReplacement || !shellWindow.isVisible)
+        return;
+    if ((videoWindow.styleMask & NSWindowStyleMaskFullScreen) == 0
+        && (shellWindow.styleMask & NSWindowStyleMaskFullScreen) == 0)
+        [videoWindow setFrame:shellWindow.frame display:YES];
+    msg_Dbg(getIntf(), "one window: video in the main window's place %s (video window %s)",
+            NSStringFromRect(shellWindow.frame).UTF8String, NSStringFromRect(videoWindow.frame).UTF8String);
+    [shellWindow orderOut:nil];
+}
+
+- (void)shellReplacementWillClose:(NSNotification *)notification
+{
+    NSWindow * const videoWindow = notification.object;
+    NSWindow * const shellWindow = MacLCShellHost.shared.window;
+    if (videoWindow != _shellReplacement || shellWindow == nil)
+        return;
+    if ((videoWindow.styleMask & NSWindowStyleMaskFullScreen) == 0)
+        [shellWindow setFrame:videoWindow.frame display:NO];
+    [shellWindow makeKeyAndOrderFront:nil];
 }
 
 - (VLCVideoWindowCommon *)setupVideoWindow
@@ -469,9 +525,11 @@ static int WindowFloatOnTop(vlc_object_t *obj,
     NSSize videoViewSize = NSMakeSize(videoViewPosition.size.width, videoViewPosition.size.height);
 
     // set (only!) window origin if specified, before the window is fitted
-    // to the video around its centre
-    [self setupWindowOriginForVideoWindow:videoWindow
-                               atPosition:videoViewPosition];
+    // to the video around its centre; a window in the main window's place stays there
+    if (videoWindow != _shellReplacement) {
+        [self setupWindowOriginForVideoWindow:videoWindow
+                                   atPosition:videoViewPosition];
+    }
 
     if (videoViewSize.width > 0. && videoViewSize.height > 0.
         && [videoWindow isKindOfClass:[VLCFullVideoViewWindow class]]) {
@@ -485,6 +543,9 @@ static int WindowFloatOnTop(vlc_object_t *obj,
 
     [NSApp activate];
     [videoWindow makeKeyAndOrderFront: self];
+    /* Also when the application is not active (no key window change). */
+    if (videoWindow == _shellReplacement)
+        [MacLCShellHost.shared.window orderOut:nil];
 }
 
 - (void)setupVideoOutputForVideoWindow:(VLCVideoWindowCommon *)videoWindow

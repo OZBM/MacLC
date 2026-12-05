@@ -232,10 +232,12 @@ public struct MacLCPlayQueueView: View {
                 Menu {
                     optionsMenuContent
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
                         .maclcHitTarget()
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .maclcGlassButton()
+                .buttonBorderShape(.circle)
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .accessibilityLabel("Play queue options")

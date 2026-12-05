@@ -465,7 +465,7 @@ final class MacLCPluginWatchBackend: WatchBackend {
     // MARK: WatchBackend — Discovery
 
     func edit(for type: WatchMediaType?, date: Date) -> [WatchCollection] {
-        discovery.edit(for: date, mediaType: type, count: 3).map(watchCollection(from:))
+        discovery.edit(for: date, mediaType: type, count: UInt(MacLCWatchDiscoveryData.editCount)).map(watchCollection(from:))
     }
 
     func nextEditDate(after date: Date) -> Date {

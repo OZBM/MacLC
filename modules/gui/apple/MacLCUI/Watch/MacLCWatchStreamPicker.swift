@@ -446,6 +446,7 @@ public struct MacLCWatchStreamPicker: View {
             Text(languageMenuTitle)
                 .lineLimit(1)
         }
+        .maclcGlassButton()
         .accessibilityLabel("Filter by language")
         .accessibilityValue(languageAccessibilityValue)
     }
@@ -468,6 +469,7 @@ public struct MacLCWatchStreamPicker: View {
                 Text("Subtitles: \(subtitleLanguage.isEmpty ? "Off" : MacLCWatchSubtitles.displayName(subtitleLanguage))")
                     .lineLimit(1)
             }
+            .maclcGlassButton()
             .fixedSize()
             .help("Subtitles to show when the stream plays")
             .accessibilityLabel("Subtitles to show")
@@ -756,6 +758,7 @@ public struct MacLCWatchStreamPicker: View {
             }
             Spacer(minLength: 8)
             Button("Cancel") { dismiss() }
+                .maclcGlassButton()
                 .keyboardShortcut(.cancelAction)
             Button(playButtonTitle) { playSelected() }
                 .maclcGlassButton(prominent: true)

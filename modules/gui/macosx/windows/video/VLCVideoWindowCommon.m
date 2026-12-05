@@ -176,7 +176,12 @@ NSString *VLCWindowShouldShowController = @"VLCWindowShouldShowController";
     NSURL * const mediaURL = [NSURL URLWithString:inputItem.MRL];
     self.representedURL = mediaURL.isFileURL ? mediaURL : nil;
 
-    if (self.hasActiveVideo && !self.isVisible && !self.playerController.currentMediaIsAudioOnly && self.playerController.videoTracksEnabled) {
+    /* Back on screen for a new item or when playback resumes; not for the
+     * pause that closing the window makes, which would reopen it at once. */
+    const BOOL reopen = [aNotification.name isEqualToString:VLCPlayerCurrentMediaItemChanged]
+        || ([aNotification.name isEqualToString:VLCPlayerStateChanged]
+            && self.playerController.playerState == VLC_PLAYER_STATE_PLAYING);
+    if (reopen && self.hasActiveVideo && !self.isVisible && !self.playerController.currentMediaIsAudioOnly && self.playerController.videoTracksEnabled) {
         [self makeKeyAndOrderFront:self];
     }
 }

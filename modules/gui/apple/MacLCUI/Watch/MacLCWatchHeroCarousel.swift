@@ -265,6 +265,8 @@ struct MacLCWatchHeroView: View {
                 .accessibilityAddTraits(active ? .isSelected : [])
             }
         }
+        .padding(.horizontal, 6)
+        .maclcGlassCapsule(interactive: true)
         .frame(maxWidth: .infinity, alignment: isCompact ? .center : .trailing)
         .padding(.horizontal, isCompact ? 16 : 40)
         .padding(.bottom, isCompact ? 8 : 34)

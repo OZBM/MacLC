@@ -1474,8 +1474,7 @@ public struct MacLCVideoDetailView: View {
                         .font(.caption.monospacedDigit().weight(.semibold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(.black.opacity(0.65), in: Capsule())
-                        .foregroundStyle(.white)
+                        .maclcGlassCapsule()
                         .padding(8)
                 }
             }

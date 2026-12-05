@@ -25,6 +25,7 @@
 #include <vlc_common.h>
 #include <vlc_configuration.h>
 #include <vlc_fs.h>
+#include <vlc_rand.h>
 #include <vlc_variables.h>
 
 #include <algorithm>
@@ -584,6 +585,9 @@ void HandleAlerts(Session *s, std::vector<lt::alert *> &alerts,
         else if (lt::alert_cast<lt::metadata_failed_alert>(a)
               || lt::alert_cast<lt::tracker_error_alert>(a)
               || lt::alert_cast<lt::listen_failed_alert>(a)
+              || lt::alert_cast<lt::listen_succeeded_alert>(a)
+              || lt::alert_cast<lt::portmap_alert>(a)
+              || lt::alert_cast<lt::portmap_error_alert>(a)
               || lt::alert_cast<lt::torrent_removed_alert>(a))
         {
             QueueLog(s, a->message());
@@ -719,6 +723,33 @@ void RefreshStats(const TorrentRef &t)
 std::string DhtStatePath(const Session *s)
 {
     return s->download_dir + "/Metadata/dht.dat";
+}
+
+/* The port to listen on when none is set: the same one every launch, so
+ * that the router's UPnP / NAT-PMP mapping and the firewall's answer keep
+ * applying (a new port each time leaves stale mappings behind). Saved next
+ * to the DHT state; a random dynamic port the first time. libtorrent falls
+ * back to a free port when it is taken (listen_system_port_fallback). */
+int StableListenPort(const std::string &download_dir)
+{
+    const std::string path = download_dir + "/Metadata/port";
+    int port = 0;
+    if (FILE *f = vlc_fopen(path.c_str(), "r"))
+    {
+        if (fscanf(f, "%d", &port) != 1)
+            port = 0;
+        fclose(f);
+    }
+    if (port >= 49152 && port <= 65535)
+        return port;
+    port = 49152 + (int)(vlc_lrand48() % 16384);
+    if (mkdir((download_dir + "/Metadata").c_str(), 0700) == 0 || errno == EEXIST)
+        if (FILE *f = vlc_fopen(path.c_str(), "w"))
+        {
+            fprintf(f, "%d\n", port);
+            fclose(f);
+        }
+    return port;
 }
 
 void SaveDhtState(Session *s)
@@ -1002,14 +1033,17 @@ Session *StartSession(vlc_object_t *obj, std::string &err)
     if (!s->keep_files && s->download_dir == DefaultDownloadDir())
         ClearLeftovers(s->download_dir);
 
-    const int port = var_InheritInteger(obj, "bittorrent-port");
+    int port = var_InheritInteger(obj, "bittorrent-port");
+    if (port == 0)
+        port = StableListenPort(s->download_dir);
     const int upload = var_InheritInteger(obj, "bittorrent-upload-rate");
 
     lt::settings_pack pack;
     pack.set_int(lt::settings_pack::alert_mask,
                  lt::alert_category::error | lt::alert_category::status
                | lt::alert_category::storage | lt::alert_category::piece_progress
-               | lt::alert_category::file_progress | lt::alert_category::tracker);
+               | lt::alert_category::file_progress | lt::alert_category::tracker
+               | lt::alert_category::port_mapping);
     const std::string listen = "0.0.0.0:" + std::to_string(port)
                              + ",[::]:" + std::to_string(port);
     pack.set_str(lt::settings_pack::listen_interfaces, listen);
@@ -1175,12 +1209,14 @@ void AddDefaultTrackers(lt::add_torrent_params &params)
     };
     if (params.ti != nullptr && params.ti->priv())
         return;
-    /* load_torrent_*() and parse_magnet_uri() both put the trackers here. */
-    if (params.trackers.size() >= 3)
-        return;
+    /* load_torrent_*() and parse_magnet_uri() both put the trackers here.
+     * With three or more, only the HTTPS ones are added: add-on links often
+     * carry several UDP trackers, and some networks block UDP. */
+    const bool few = params.trackers.size() < 3;
     const std::vector<std::string> known = params.trackers;
     for (const char *url : defaults)
-        if (std::find(known.begin(), known.end(), url) == known.end())
+        if ((few || strncmp(url, "https://", 8) == 0)
+         && std::find(known.begin(), known.end(), url) == known.end())
             params.trackers.push_back(url);
 }
 
@@ -1245,13 +1281,15 @@ TorrentRef Acquire(vlc_object_t *obj, lt::add_torrent_params &&params,
             lock.unlock();
             if (!move_to.empty())
                 MoveToStaging(s, t, move_to);
-            /* A magnet link can bring trackers and peers the first
-             * source did not have. */
+            /* A magnet link can bring trackers, peers and web seeds (ws=)
+             * the first source did not have. */
             Try([&] {
                 for (size_t i = 0; i < params.trackers.size(); i++)
                     t->handle.add_tracker(lt::announce_entry(params.trackers[i]));
                 for (const lt::tcp::endpoint &peer : params.peers)
                     t->handle.connect_peer(peer);
+                for (const std::string &url : params.url_seeds)
+                    t->handle.add_url_seed(url);
             });
             FlushLog(obj);
             return t;

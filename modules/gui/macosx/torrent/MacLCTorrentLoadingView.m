@@ -32,6 +32,7 @@
 #import "playqueue/VLCPlayQueueController.h"
 #import "playqueue/VLCPlayerController.h"
 #import "theme/MacLCDesign.h"
+#import "windows/video/VLCVideoWindowCommon.h"
 #import "theme/MacLCGlassView.h"
 #import "torrent/MacLCTorrentMonitor.h"
 
@@ -825,7 +826,7 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
     NSAppearance *_appearanceBeforeOverlay;
 }
 
-- (instancetype)initWithHostView:(NSView *)hostView
+- (instancetype)initWithHostView:(nullable NSView *)hostView
                     controlsView:(NSView *)controlsView
                      avoidedView:(NSView *)avoidedView
 {
@@ -850,7 +851,7 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
     return self;
 }
 
-- (instancetype)initWithHostView:(NSView *)hostView controlsView:(NSView *)controlsView
+- (instancetype)initWithHostView:(nullable NSView *)hostView controlsView:(NSView *)controlsView
 {
     return [self initWithHostView:hostView controlsView:controlsView avoidedView:nil];
 }
@@ -918,22 +919,41 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
     _overlay.cancelHandler = ^{ [weakSelf cancel]; };
 }
 
-/* Over the video when that view is on screen; else over the library
- * window's content area (it shows its video only once the tracks exist). */
+static BOOL MLCVideoWindowVisible(void)
+{
+    for (NSWindow * const window in NSApp.windows) {
+        if ([window isKindOfClass:VLCVideoWindowCommon.class] && window.isVisible)
+            return YES;
+    }
+    return NO;
+}
+
+/* A video window's controller: over its video while it is on screen. The
+ * main window's controller (no host): over the main window while no video
+ * window shows (one opens only once the tracks exist), so one screen shows. */
 - (void)placeOverlay
 {
     NSView * const host = _hostView;
     NSView *target = nil;
     NSView *relative = nil;
+    BOOL above = NO;
     BOOL inHost = NO;
-    if (host != nil && host.window != nil && !host.hiddenOrHasHiddenAncestor) {
-        target = host;
-        relative = _controlsView.superview == host ? _controlsView : nil;
-        inHost = YES;
-    } else {
+    if (host != nil) {
+        if (host.window != nil && !host.hiddenOrHasHiddenAncestor) {
+            target = host;
+            relative = _controlsView.superview == host ? _controlsView : nil;
+            inHost = YES;
+        }
+    } else if (!MLCVideoWindowVisible()) {
+        /* The SwiftUI hosting view renders only its own layers: a subview of
+         * it never shows. So the overlay sits in the window's frame view,
+         * just above the content view and below the toolbar. */
         NSWindow * const shellWindow = MacLCShellHost.shared.window;
-        if (shellWindow != nil && shellWindow.isVisible) {
-            target = shellWindow.contentView;
+        NSView * const content = shellWindow.contentView;
+        if (shellWindow.isVisible && content.superview != nil) {
+            target = content.superview;
+            relative = content;
+            above = YES;
         }
     }
     if (target == nil || target.window == nil) {
@@ -948,7 +968,9 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
     if (ordered) {
         NSArray<NSView *> * const subviews = target.subviews;
         const NSUInteger own = [subviews indexOfObject:_overlay];
-        if (relative != nil)
+        if (relative != nil && above)
+            ordered = own == [subviews indexOfObject:relative] + 1;
+        else if (relative != nil)
             ordered = own + 1 == [subviews indexOfObject:relative];
         else
             ordered = own == subviews.count - 1;
@@ -957,9 +979,9 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
     if (ordered)
         return;
     [_overlay removeFromSuperview];
-    _overlay.frame = target.bounds;
+    _overlay.frame = above ? relative.frame : target.bounds;
     if (relative != nil)
-        [target addSubview:_overlay positioned:NSWindowBelow relativeTo:relative];
+        [target addSubview:_overlay positioned:above ? NSWindowAbove : NSWindowBelow relativeTo:relative];
     else
         [target addSubview:_overlay positioned:NSWindowAbove relativeTo:nil];
 }

@@ -302,7 +302,8 @@ struct MacLCInstalledAddonRow: View {
                         .maclcHitTarget()
                 }
                 .menuStyle(.button)
-                .buttonStyle(.borderless)
+                .maclcGlassButton()
+                .buttonBorderShape(.circle)
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .accessibilityLabel("Options for \(addon.name)")
@@ -345,8 +346,8 @@ struct MacLCDiscoverAddonCard: View {
                         Text("Get")
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14).padding(.vertical, 5)
-                            .background(.tint.opacity(0.15), in: Capsule())
                             .foregroundStyle(.tint)
+                            .maclcGlassCapsule(interactive: true)
                     }
                 }
                 Text(addon.summary ?? " ")
@@ -510,6 +511,7 @@ struct MacLCAddonInstallSheet: View {
                     if let first = strings.first { address = first; read() }
                 }
                 .labelStyle(.iconOnly)
+                .maclcGlassButton()
                 .buttonBorderShape(.capsule)
             }
 

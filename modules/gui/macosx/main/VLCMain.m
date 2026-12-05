@@ -102,6 +102,7 @@
 #endif
 
 #import "MacLC-Swift.h"
+#import "torrent/MacLCTorrentLoadingView.h"
 
 NSString *VLCConfigurationChangedNotification = @"VLCConfigurationChangedNotification";
 
@@ -130,6 +131,7 @@ NSString * const kVLCPreferencesVersion = @"VLCPreferencesVersion";
     VLCConvertAndSaveWindowController *_convertAndSaveWindow;
     VLCClickerManager *_clickerManager;
     VLCDetachedAudioWindow *_detachedAudioWindow;
+    MacLCTorrentLoadingController *_torrentLoading;
 #ifdef HAVE_SPARKLE
     SPUStandardUpdaterController *_sparkleUpdaterController;
 #endif
@@ -385,6 +387,10 @@ static VLCMain *sharedInstance = nil;
     _launched = YES;
 
     [MacLCShellHost.shared showWindow];
+    /* The torrent loading screen over the main window, and the flag that
+     * keeps the BitTorrent module's own progress dialog away, from launch:
+     * a video window (with its own controller) opens only once tracks exist. */
+    _torrentLoading = [[MacLCTorrentLoadingController alloc] initWithHostView:nil controlsView:nil];
 
     if (NSScreen.touchInterfaceEnabled) {
         [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidBecomeKeyNotification

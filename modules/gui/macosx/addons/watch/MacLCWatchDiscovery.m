@@ -83,6 +83,9 @@ static NSString *CollectionsCachePath(void)
 - (void)addSubrequest:(MacLCAddonRequest *)request;
 @end
 
+/* New collections every week (MacLCWatchDiscoveryData.editPeriodDays matches). */
+static const NSInteger MacLCWatchEditPeriodDays = 7;
+
 @implementation MacLCWatchDiscoveryRequest
 
 - (instancetype)init
@@ -501,7 +504,7 @@ static NSString *CollectionsCachePath(void)
     NSDate *startOfDay = [calendar startOfDayForDate:date ?: [NSDate date]];
     NSDateComponents *diff = [calendar components:NSCalendarUnitDay fromDate:anchor toDate:startOfDay options:0];
     NSInteger days = diff.day;
-    NSInteger periodIndex = (NSInteger)floor((double)days / 14.0);
+    NSInteger periodIndex = (NSInteger)floor((double)days / MacLCWatchEditPeriodDays);
 
     return [self picksFromCandidates:candidates count:count targetPeriod:periodIndex];
 }
@@ -521,10 +524,10 @@ static NSString *CollectionsCachePath(void)
     NSDate *startOfDay = [calendar startOfDayForDate:date ?: [NSDate date]];
     NSDateComponents *diff = [calendar components:NSCalendarUnitDay fromDate:anchor toDate:startOfDay options:0];
     NSInteger days = diff.day;
-    NSInteger periodIndex = (NSInteger)floor((double)days / 14.0);
+    NSInteger periodIndex = (NSInteger)floor((double)days / MacLCWatchEditPeriodDays);
 
     NSDateComponents *addComp = [[NSDateComponents alloc] init];
-    addComp.day = (periodIndex + 1) * 14;
+    addComp.day = (periodIndex + 1) * MacLCWatchEditPeriodDays;
     return [calendar dateByAddingComponents:addComp toDate:anchor options:0];
 }
 

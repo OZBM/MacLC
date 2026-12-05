@@ -91,11 +91,13 @@ public struct MacLCWatchPoster: View {
             .frame(width: width, height: width / MacLCMetrics.posterAspect)
             .overlay(alignment: .topTrailing) {
                 if entry?.isWatched == true {
-                    Image(systemName: "checkmark.circle.fill")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .tint)
-                        .font(.title3)
-                        .padding(6)
+                    Image(systemName: "checkmark")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.tint)
+                        .padding(7)
+                        .maclcGlass(in: .circle)
+                        .padding(4)
+                        .accessibilityLabel("Watched")
                 } else if entry?.isFavorite == true {
                     Image(systemName: "heart.fill")
                         .foregroundStyle(.pink)

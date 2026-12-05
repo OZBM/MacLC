@@ -69,20 +69,21 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 /// Follows MacLCTorrentMonitor and the player, and shows the right thing in
-/// the right place: over the video view (above the video, below the controls)
-/// when that view is on screen, else - the library window shows its video only
-/// once the tracks exist - over the library window's content area.
+/// the right place. With a host view (a video window's): over it, above the
+/// video and below the controls, while it is on screen. Without one (the main
+/// window's controller, made at launch): over the main window while no video
+/// window is visible - a video window opens only once the tracks exist.
 /// MACLC_DEBUG_TORRENT_OVERLAY=1 together with MACLC_DEBUG_TORRENT_FIXTURE
 /// shows it without a playing input.
 @interface MacLCTorrentLoadingController : NSObject
 
-/// hostView: the video controller's view; controlsView: its controls
+/// hostView: the video controller's view, nil for the main window's; controlsView: its controls
 /// (the overlay goes just below it); avoidedView: the bar the compact
 /// capsule stays above.
-- (instancetype)initWithHostView:(NSView *)hostView
+- (instancetype)initWithHostView:(nullable NSView *)hostView
                     controlsView:(nullable NSView *)controlsView
                      avoidedView:(nullable NSView *)avoidedView NS_DESIGNATED_INITIALIZER;
-- (instancetype)initWithHostView:(NSView *)hostView controlsView:(nullable NSView *)controlsView;
+- (instancetype)initWithHostView:(nullable NSView *)hostView controlsView:(nullable NSView *)controlsView;
 - (instancetype)init NS_UNAVAILABLE;
 
 @end

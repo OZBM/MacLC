@@ -156,6 +156,7 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Watch/MacLCWatchBrowseCards.swift \
 	gui/apple/MacLCUI/Watch/MacLCWatchComponents.swift \
 	gui/apple/MacLCUI/Watch/MacLCWatchDiscoveryData.swift \
+	gui/apple/MacLCUI/Watch/MacLCWatchDiscoveryRows.swift \
 	gui/apple/MacLCUI/Watch/MacLCWatchGridPages.swift \
 	gui/apple/MacLCUI/Watch/MacLCWatchHeroCarousel.swift \
 	gui/apple/MacLCUI/Watch/MacLCWatchLibraryFile.swift \

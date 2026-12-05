@@ -255,20 +255,20 @@ import Testing
         #expect(reloaded.streamInfo(forTitle: movieB.id, videoID: movieB.id)?.mrl == "https://example.com/b.mp4")
     }
 
-    @Test func theEditRotatesEveryTwoWeeksAndComputesNextDate() {
+    @Test func theEditRotatesEveryWeekAndComputesNextDate() {
         let calendar = Calendar(identifier: .gregorian)
         let firstDate = calendar.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 12))!
-        let twoWeeksLater = calendar.date(from: DateComponents(year: 2026, month: 1, day: 19, hour: 12))!
+        let weekLater = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 12))!
 
         let firstEdit = MacLCWatchDiscoveryData.edit(for: nil, date: firstDate)
-        let secondEdit = MacLCWatchDiscoveryData.edit(for: nil, date: twoWeeksLater)
+        let secondEdit = MacLCWatchDiscoveryData.edit(for: nil, date: weekLater)
 
-        #expect(firstEdit.count == 3)
-        #expect(secondEdit.count == 3)
+        #expect(firstEdit.count == 6)
+        #expect(secondEdit.count == 6)
         #expect(Set(firstEdit.map(\.id)).isDisjoint(with: Set(secondEdit.map(\.id))))
 
         let nextDate = MacLCWatchDiscoveryData.nextEditDate(after: firstDate)
-        let expectedNext = calendar.date(from: DateComponents(year: 2026, month: 1, day: 19, hour: 0, minute: 0, second: 0))!
+        let expectedNext = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 0, minute: 0, second: 0))!
         #expect(nextDate == expectedNext)
     }
 

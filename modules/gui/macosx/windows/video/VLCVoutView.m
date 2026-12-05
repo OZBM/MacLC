@@ -383,6 +383,10 @@
     vlc_mutex_lock(&_mutex);
     _wnd = p_wnd;
     vlc_mutex_unlock(&_mutex);
+    /* A layout before the video output attached reported no size: without a
+     * new one, the picture keeps its requested size in a corner. */
+    if (p_wnd != NULL)
+        self.needsLayout = YES;
 }
 
 - (vlc_window_t *)voutWindow

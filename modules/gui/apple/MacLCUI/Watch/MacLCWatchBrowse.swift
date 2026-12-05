@@ -499,6 +499,9 @@ struct MacLCWatchBrowseView: View {
             ) { collection in
                 MacLCWatchCollectionCard(collection: collection)
             }
+            MacLCWatchSurpriseCard(collections: collections) { title in
+                onOpenRoute(.title(title))
+            }
         }
 
         let tops = model.topCatalogs(using: watch)
@@ -519,6 +522,13 @@ struct MacLCWatchBrowseView: View {
                 }
             }
         }
+
+        // Two of this week's collections as their titles, between the catalogs.
+        if let first = collections.first {
+            MacLCWatchSpotlightShelf(collection: first, posterWidth: posterWidth)
+        }
+
+        MacLCWatchBecauseYouWatchedShelf(mediaType: model.mediaType, posterWidth: posterWidth)
 
         let genres = watch.genres(for: model.mediaType)
         if !genres.isEmpty {
@@ -543,7 +553,10 @@ struct MacLCWatchBrowseView: View {
         let otherCatalogs = watch.shelfCatalogs(for: model.mediaType).filter {
             !topIDs.contains($0.id) && !model.failedCatalogIDs.contains($0.id)
         }
-        ForEach(otherCatalogs) { catalog in
+        ForEach(Array(otherCatalogs.enumerated()), id: \.element.id) { index, catalog in
+            if index == 2, collections.count > 1 {
+                MacLCWatchSpotlightShelf(collection: collections[1], posterWidth: posterWidth)
+            }
             let title = shelfHeading(for: catalog)
             let titles = model.catalogTitles[catalog.id] ?? []
             if model.isCatalogLoading(catalog) || !titles.isEmpty {
@@ -558,6 +571,9 @@ struct MacLCWatchBrowseView: View {
                     MacLCWatchPoster(title: item, width: posterWidth)
                 }
             }
+        }
+        if otherCatalogs.count <= 2, collections.count > 1 {
+            MacLCWatchSpotlightShelf(collection: collections[1], posterWidth: posterWidth)
         }
 
         if let mediaType = model.mediaType, let top = watch.topCatalog(for: mediaType) ?? tops.first {
@@ -735,7 +751,7 @@ struct MacLCWatchBrowseView: View {
         let nextDate = watch.nextEditDate()
         let formatter = DateFormatter()
         formatter.setLocalizedDateFormatFromTemplate("MMM d")
-        return "New collections every two weeks · Next on \(formatter.string(from: nextDate))"
+        return "New collections every week · Next on \(formatter.string(from: nextDate))"
     }
 
     private func shelfHeading(for catalog: WatchCatalog) -> String {

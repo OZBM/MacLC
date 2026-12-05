@@ -1503,11 +1503,13 @@ private struct MacLCWatchEpisodeRow: View {
             .opacity(isWatched ? 0.65 : 1)
             .overlay(alignment: .topTrailing) {
                 if isWatched {
-                    Image(systemName: "checkmark.circle.fill")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .tint)
-                        .font(.title3)
-                        .padding(6)
+                    Image(systemName: "checkmark")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.tint)
+                        .padding(7)
+                        .maclcGlass(in: .circle)
+                        .padding(4)
+                        .accessibilityLabel("Watched")
                 }
             }
             .overlay(alignment: .bottom) {

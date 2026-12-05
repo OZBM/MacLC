@@ -621,7 +621,7 @@ public final class MacLCPortableWatchBackend: WatchBackend, MacLCAppModelClient 
     // MARK: - Discovery
 
     public func edit(for type: WatchMediaType?, date: Date) -> [WatchCollection] {
-        MacLCWatchDiscoveryData.edit(for: type, date: date, count: 3)
+        MacLCWatchDiscoveryData.edit(for: type, date: date)
     }
 
     public func nextEditDate(after date: Date) -> Date {
