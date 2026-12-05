@@ -95,7 +95,7 @@ public struct WatchCatalog: Identifiable, Hashable, Sendable {
 }
 
 /// Search results of one catalog.
-public struct WatchSearchGroup: Identifiable, Hashable, Sendable {
+public struct WatchSearchSection: Identifiable, Hashable, Sendable {
     public var id: String
     public var name: String
     public var type: WatchMediaType
@@ -334,7 +334,7 @@ public protocol WatchBackend: AnyObject {
     /// One page of a catalog (skip = titles already shown).
     func titles(in catalog: WatchCatalog, genre: String?, skip: Int) async throws -> [WatchTitle]
     /// Every installed add-on with search, per catalog.
-    func search(_ query: String) async -> [WatchSearchGroup]
+    func search(_ query: String) async -> [WatchSearchSection]
     func meta(for title: WatchTitle) async throws -> WatchMeta
     /// "More Like This": titles of the first genre, without this one.
     func related(to title: WatchTitle) async -> [WatchTitle]
@@ -414,7 +414,7 @@ public final class WatchStore {
     public func titles(in catalog: WatchCatalog, genre: String? = nil, skip: Int = 0) async throws -> [WatchTitle] {
         try await backend.titles(in: catalog, genre: genre, skip: skip)
     }
-    public func search(_ query: String) async -> [WatchSearchGroup] { await backend.search(query) }
+    public func search(_ query: String) async -> [WatchSearchSection] { await backend.search(query) }
     public func meta(for title: WatchTitle) async throws -> WatchMeta { try await backend.meta(for: title) }
     public func related(to title: WatchTitle) async -> [WatchTitle] { await backend.related(to: title) }
     public func streams(for title: WatchTitle, episode: WatchEpisode?) -> AsyncStream<WatchStreamGroup> {

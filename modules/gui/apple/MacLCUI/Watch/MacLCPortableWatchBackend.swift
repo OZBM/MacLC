@@ -26,7 +26,7 @@ public final class MacLCPortableWatchBackend: WatchBackend, MacLCAppModelClient 
     public func connect(_ app: MacLCAppModel) {}
     public func attach(_ store: WatchStore) {}
     public func titles(in catalog: WatchCatalog, genre: String?, skip: Int) async throws -> [WatchTitle] { [] }
-    public func search(_ query: String) async -> [WatchSearchGroup] { [] }
+    public func search(_ query: String) async -> [WatchSearchSection] { [] }
     public func meta(for title: WatchTitle) async throws -> WatchMeta { WatchMeta(title: title) }
     public func related(to title: WatchTitle) async -> [WatchTitle] { [] }
     public func streams(for title: WatchTitle, episode: WatchEpisode?) -> AsyncStream<WatchStreamGroup> { AsyncStream { $0.finish() } }
