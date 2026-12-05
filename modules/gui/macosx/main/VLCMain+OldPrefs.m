@@ -30,7 +30,21 @@
 #import <vlc_interface.h>
 
 #import "extensions/NSString+Helpers.h"
-#import "preferences/VLCSimplePrefsController.h"
+
+static void MacLCUpdateRightToLeftSettings(void)
+{
+    NSUserDefaults * const defaults = NSUserDefaults.standardUserDefaults;
+    NSString * const isoCode = [defaults stringForKey:@"language"];
+
+    if (isoCode == nil || [isoCode isEqualToString:@"auto"]) {
+        [defaults removeObjectForKey:@"NSForceRightToLeftWritingDirection"];
+        [defaults removeObjectForKey:@"AppleTextDirection"];
+    } else {
+        const BOOL isRTL = [isoCode isEqualToString:@"ar"] || [isoCode isEqualToString:@"he"];
+        [defaults setBool:isRTL forKey:@"NSForceRightToLeftWritingDirection"];
+        [defaults setBool:isRTL forKey:@"AppleTextDirection"];
+    }
+}
 
 /* MacLC shipped for a while under upstream VLC's bundle identifier. That kept
  * user settings in place across the rename, but it also meant macOS could not
@@ -141,7 +155,7 @@ static const int kCurrentPreferencesVersion = 4;
     } else if (version == 3) {
         /* version 4 (introduced in 3.0.0) adds RTL settings depending on stored language */
         [defaults setInteger:kCurrentPreferencesVersion forKey:kVLCPreferencesVersion];
-        [VLCSimplePrefsController updateRightToLeftSettings];
+        MacLCUpdateRightToLeftSettings();
         CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
 
         // In VLC 2.2.x, config for filters was fully controlled by audio and video effects panel.

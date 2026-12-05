@@ -28,7 +28,6 @@
 #endif
 
 #import <Cocoa/Cocoa.h>
-#import <MetalKit/MetalKit.h>
 
 #import <vlc_common.h>
 #import <vlc_interface.h>
@@ -51,15 +50,11 @@ extern NSString * const kVLCPreferencesVersion;
  *****************************************************************************/
 @class VLCExtensionsManager;
 @class VLCMainMenu;
-@class VLCSimplePrefsController;
 @class VLCPrefs;
-@class MacLCSettingsWindowController;
 @class VLCCoreDialogProvider;
 @class VLCBookmarksWindowController;
 @class VLCOpenWindowController;
 @class VLCLogWindowController;
-@class VLCLibraryWindow;
-@class VLCLibraryWindowController;
 @class VLCTrackSynchronizationWindowController;
 @class VLCAudioEffectsWindowController;
 @class VLCVideoEffectsWindowController;
@@ -88,23 +83,14 @@ extern NSString * const kVLCPreferencesVersion;
 @property (readonly) VLCExtensionsManager *extensionsManager;
 @property (readonly) VLCLogWindowController *debugMsgPanel;
 @property (readonly) VLCLibraryController *libraryController;
-@property (readonly) VLCLibraryWindow *libraryWindow;
-/// The library window, created now if the application has not finished
-/// launching yet: a video opened from the Finder at launch plays in it too.
-- (VLCLibraryWindow *)libraryWindowCreatingIfNeeded;
-@property (readwrite) VLCLibraryWindowController *libraryWindowController;
 @property (readonly) VLCMainMenu *mainMenu;
 @property (readonly) VLCOpenWindowController *open;
 @property (readonly) VLCPlayQueueController *playQueueController;
 @property (readonly) VLCPrefs *preferences;
-@property (readonly) VLCSimplePrefsController *simplePreferences;
-@property (readonly) MacLCSettingsWindowController *settingsWindowController;
 @property (readonly) VLCTrackSynchronizationWindowController *trackSyncPanel;
 @property (readonly) VLCVideoEffectsWindowController *videoEffectsPanel;
 @property (readonly) VLCVideoOutputProvider *voutProvider;
 @property (readonly) VLCDetachedAudioWindow *detachedAudioWindow;
-@property (readonly) id<MTLDevice> metalDevice;
-@property (readonly) id<MTLLibrary> metalLibrary;
 #ifdef HAVE_SPARKLE
 @property (readonly) SPUStandardUpdaterController *sparkleUpdaterController;
 #endif

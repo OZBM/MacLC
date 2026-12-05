@@ -28,9 +28,6 @@
 #import "library/VLCLibraryDataTypes.h"
 #import "library/VLCLibraryModel.h"
 
-#import "library/audio-library/VLCLibraryAllAudioGroupsMediaLibraryItem.h"
-#import "library/favorites-library/VLCLibraryFavoritesDataSource.h"
-
 #import "main/VLCMain.h"
 
 #import "playqueue/VLCPlayQueueController.h"
@@ -172,24 +169,9 @@
     return parentItemId;
 }
 
-- (const id<VLCMediaLibraryItemProtocol>)parentItemForAudioItem:(const id<VLCMediaLibraryItemProtocol>)item
+- (nullable const id<VLCMediaLibraryItemProtocol>)parentItemForAudioItem:(const id<VLCMediaLibraryItemProtocol>)item
 {
-    // If we have no defined parent type, use the all audio groups item.
-    // This item essentially represents the entirety of the library and all of its media items.
     const VLCMediaLibraryParentGroupType parentType = self.parentType;
-    if (parentType == VLCMediaLibraryParentGroupTypeUnknown || parentType == VLCMediaLibraryParentGroupTypeAudioLibrary) {
-        return [[VLCLibraryAllAudioGroupsMediaLibraryItem alloc] initWithDisplayString:_NS("All items")];
-    } else if ([self.item conformsToProtocol:@protocol(VLCMediaLibraryAudioGroupProtocol)]) {
-        // If the parent item class and the actual item class are the same, we likely want
-        // to also play the entirety of the library -- think of playing an album within the
-        // albums view, or playing a song within the songs view.
-        const id<VLCMediaLibraryAudioGroupProtocol> audioGroupItem = (id<VLCMediaLibraryAudioGroupProtocol>)self.item;
-        if (audioGroupItem.matchingParentType == parentType) {
-            return [[VLCLibraryAllAudioGroupsMediaLibraryItem alloc] initWithDisplayString:_NS("All items")
-                                                                     accordingToParentType:self.parentType];
-        }
-    }
-
     const int64_t parentItemId = [self parentItemIdForAudioItem:item];
     if (parentItemId == NSNotFound) {
         return nil;
@@ -213,19 +195,28 @@
         return self.parentItem.mediaItems;
     }
 
+    VLCLibraryModel * const libraryModel = VLCMain.sharedInstance.libraryController.libraryModel;
     if (self.parentType == VLCMediaLibraryParentGroupTypeAllFavorites) {
-        VLCLibraryModel * const libraryModel = VLCMain.sharedInstance.libraryController.libraryModel;
         return [libraryModel listOfMediaItemsForParentType:self.parentType];
     }
 
     const BOOL isVideo = self.mediaType == VLC_ML_MEDIA_TYPE_VIDEO;
     if (isVideo) {
-        VLCLibraryModel * const libraryModel = VLCMain.sharedInstance.libraryController.libraryModel;
         return [libraryModel listOfMediaItemsForParentType:self.parentType];
-    } else {
-        const id<VLCMediaLibraryItemProtocol> parentAudioItem = [self parentItemForAudioItem:item];
-        return parentAudioItem.mediaItems;
     }
+
+    const VLCMediaLibraryParentGroupType parentType = self.parentType;
+    if (parentType == VLCMediaLibraryParentGroupTypeUnknown || parentType == VLCMediaLibraryParentGroupTypeAudioLibrary) {
+        return libraryModel.listOfAudioMedia;
+    } else if ([self.item conformsToProtocol:@protocol(VLCMediaLibraryAudioGroupProtocol)]) {
+        const id<VLCMediaLibraryAudioGroupProtocol> audioGroupItem = (id<VLCMediaLibraryAudioGroupProtocol>)self.item;
+        if (audioGroupItem.matchingParentType == parentType) {
+            return [libraryModel listOfMediaItemsForParentType:parentType];
+        }
+    }
+
+    const id<VLCMediaLibraryItemProtocol> parentAudioItem = [self parentItemForAudioItem:item];
+    return parentAudioItem.mediaItems;
 }
 
 - (NSArray<VLCMediaLibraryMediaItem *> *)parentMediaArray

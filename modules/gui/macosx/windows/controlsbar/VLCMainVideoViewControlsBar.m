@@ -39,7 +39,6 @@
 #import "playqueue/VLCPlayerController.h"
 
 #import "settings/MacLCConfigSafe.h"
-#import "settings/panes/MacLCHDRSettingsViewController.h"
 #import "hdr/MacLCHDRController.h"
 #import "hdr/MacLCHDRPanelViewController.h"
 #import "hdr/MacLCSDRToHDRPanelViewController.h"

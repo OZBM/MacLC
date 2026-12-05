@@ -288,6 +288,8 @@
 - (IBAction)showAbout:(id)sender;
 - (IBAction)showLicense:(id)sender;
 - (IBAction)showPreferences:(id)sender;
+- (IBAction)showAdvancedPreferences:(id)sender;
+- (IBAction)focusSearch:(id)sender;
 - (IBAction)showHelp:(id)sender;
 - (IBAction)openDocumentation:(id)sender;
 - (IBAction)openWebsite:(id)sender;

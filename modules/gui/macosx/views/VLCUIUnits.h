@@ -22,8 +22,6 @@
 
 #import <Cocoa/Cocoa.h>
 
-@class VLCLibraryCollectionViewFlowLayout;
-
 typedef NS_ENUM(NSUInteger, VLCLibraryCollectionViewItemAspectRatio) {
     VLCLibraryCollectionViewItemAspectRatioDefaultItem = 0,
     VLCLibraryCollectionViewItemAspectRatioVideoItem,
@@ -113,14 +111,6 @@ extern NSString * const VLCLibraryCollectionViewItemAdjustmentKey;
 @property (class, readonly) const CGFloat smallPlaybackControlButtonSize;
 
 @property (class, readonly) const CGFloat sliderTickThickness;
-
-+ (const NSSize)adjustedCollectionViewItemSizeForCollectionView:(NSCollectionView *)collectionView
-                                                     withLayout:(VLCLibraryCollectionViewFlowLayout *)collectionViewLayout
-                                           withItemsAspectRatio:(VLCLibraryCollectionViewItemAspectRatio)itemsAspectRatio;
-
-+ (VLCCollectionViewItemSizing *)adjustedItemSizingForCollectionView:(NSCollectionView *)collectionView
-                                                          withLayout:(VLCLibraryCollectionViewFlowLayout *)collectionViewLayout
-                                                withItemsAspectRatio:(VLCLibraryCollectionViewItemAspectRatio)itemsAspectRatio;
 
 @end
 

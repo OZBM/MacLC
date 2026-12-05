@@ -33,8 +33,7 @@
 
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
-#import "library/VLCLibrarySegment.h"
-#import "medialib/shell/MacLCLibraryRouter.h"
+#import "MacLC-Swift.h"
 
 /// "52:10", "1:12:05": a position in seconds.
 static NSString *ClockText(NSTimeInterval seconds)
@@ -2247,8 +2246,8 @@ typedef NS_ENUM(NSInteger, MacLCStreamSelectionSource) {
 - (void)openAddonsSettings:(id)sender
 {
     [self endSheetWithResponse:NSModalResponseCancel];
-    /* The add-ons are managed in the library window, in Watch ▸ Add-ons. */
-    [MacLCLibraryRouter showSegmentType:VLCLibraryWatchAddonsSegmentType];
+    /* Watch ▸ Add-ons (MacLCSection.watchAddons = 29). */
+    [MacLCShellHost.shared showSection:29];
 }
 
 #pragma mark - Table View Data Source & Delegate

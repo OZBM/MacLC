@@ -27,7 +27,6 @@
 #import "extensions/NSScreen+VLCAdditions.h"
 #import "extensions/NSString+Helpers.h"
 
-#import "library/VLCLibraryWindow.h"
 #import "library/VLCInputItem.h"
 
 #import "main/CompatibilityFixes.h"

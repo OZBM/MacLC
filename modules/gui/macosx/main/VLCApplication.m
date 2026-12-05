@@ -60,22 +60,6 @@
         /* we need to keep a file reference to the app's current location so we can find out where
          * it ends-up after being relocated or rename */
         _appLocationURL = [[[NSBundle mainBundle] bundleURL] fileReferenceURL];
-
-        /* Drives the seasonal snow effect. It used to swap the app icon for a
-         * cone in a Father Xmas hat as well; MacLC has its own icon and keeps
-         * it all year. */
-        if (config_GetInt("macosx-icon-change")) {
-            NSCalendar *const gregorian =
-                [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
-            const NSUInteger dayOfYear = [gregorian ordinalityOfUnit:NSCalendarUnitDay
-                                                              inUnit:NSCalendarUnitYear
-                                                             forDate:[NSDate date]];
-
-            if (dayOfYear >= 354) {
-                _winterHolidaysTheming = YES;
-            }
-        }
-
     }
     return self;
 }

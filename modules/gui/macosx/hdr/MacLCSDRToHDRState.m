@@ -24,7 +24,6 @@
 #import "playqueue/VLCPlayQueueController.h"
 #import "playqueue/VLCPlayerController.h"
 #import "settings/MacLCConfigSafe.h"
-#import "settings/panes/MacLCHDRSettingsViewController.h"
 #import "extensions/NSString+Helpers.h"
 
 #include <vlc_common.h>
@@ -33,6 +32,7 @@
 #include <vlc_vout.h>
 
 NSString * const MacLCSDRToHDRStateDidChangeNotification = @"MacLCSDRToHDRStateDidChangeNotification";
+NSString * const MacLCHDRExpansionChangedNotification = @"MacLCHDRExpansionChangedNotification";
 
 @implementation MacLCSDRToHDRState
 {

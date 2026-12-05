@@ -38,6 +38,7 @@
 #include <libtorrent/add_torrent_params.hpp>
 #include <libtorrent/torrent_handle.hpp>
 #include <libtorrent/torrent_info.hpp>
+#include <libtorrent/version.hpp>
 
 /*
  * One libtorrent session is shared by every torrent the player opens. A
@@ -98,6 +99,19 @@ struct Torrent
     std::string key;                 /* hex of the best info hash */
     std::string save_path;           /* where its files are written */
 
+    /* Library mode: when keeping into library_dir, download into
+     * <library_dir>/.downloading and move into library_dir once the opened
+     * file(s) are complete. */
+    bool keep = false;
+    std::string library_dir;         /* empty when not keeping into a library */
+    std::string staging_dir;         /* <library_dir>/.downloading while staged */
+    std::set<int> kept_files;        /* file indices opened to keep */
+    std::set<int> completed_files;   /* file indices libtorrent finished */
+    bool moving_to_staging = false;  /* upgrade move_storage(staging_dir) in flight */
+    bool moving_to_library = false;  /* move_storage(library_dir) in flight */
+    bool moved_to_library = false;   /* storage reached library_dir */
+    bool move_failed = false;        /* final move_storage(library_dir) failed */
+
     std::string name;                /* display name */
     int users = 0;                   /* readers and accesses holding it */
     vlc_tick_t idle_since = VLC_TICK_INVALID;
@@ -155,6 +169,26 @@ void Broadcast();
 TorrentRef Acquire(vlc_object_t *obj, lt::add_torrent_params &&params,
                    std::string &err);
 void Release(TorrentRef &torrent);
+
+/* Marks a file as wanted in full for a keeping torrent: sets its priority
+ * to default_priority and moves storage if it is already complete on disk. */
+void KeepFile(const TorrentRef &torrent, int file_index);
+
+/* True when a torrent is keeping files into a library folder. Lock held. */
+inline bool IsLibrary(const Torrent &torrent)
+{
+    return torrent.keep && !torrent.library_dir.empty();
+}
+
+/* files() became layout() in libtorrent 2.1. */
+inline const lt::file_storage &FilesOf(const lt::torrent_info &info)
+{
+#if LIBTORRENT_VERSION_NUM >= 20100
+    return info.layout();
+#else
+    return info.files();
+#endif
+}
 
 /* Verified bytes in a row from `pos` in the file of `stats` (whole pieces,
  * clipped to the file). Lock held. */

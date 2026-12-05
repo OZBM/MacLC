@@ -59,9 +59,10 @@
 
 #import "extensions/NSString+Helpers.h"
 #import "main/VLCMain.h"
+#import "main/VLCMain+OldPrefs.h"
 #import "preferences/prefs.h"
-#import "preferences/VLCSimplePrefsController.h"
 #import "preferences/prefs_widgets.h"
+#import "MacLC-Swift.h"
 
 #define LEFTMARGIN  18
 #define RIGHTMARGIN 18
@@ -230,12 +231,27 @@ enum VLCTreeBranchType {
 - (IBAction)showSimplePrefs: (id)sender
 {
     [self.window orderOut: self];
-    [VLCMain.sharedInstance.simplePreferences showSimplePrefs];
+    [MacLCShellHost.shared showSection:1001];
 }
 
 - (IBAction)resetPrefs:(id)sender
 {
-    [VLCMain.sharedInstance.simplePreferences resetPreferences:sender];
+    NSAlert * const alert = [[NSAlert alloc] init];
+    [alert setAlertStyle:NSAlertStyleInformational];
+    [alert setMessageText:_NS("Reset Preferences")];
+    [alert setInformativeText:_NS("This will reset MacLC's preferences.\n\n"
+                                  "Note that MacLC will restart during the process, so your current "
+                                  "play queue will be emptied and eventual playback, streaming or "
+                                  "transcoding activities will stop immediately.\n\n"
+                                  "The Media Library will not be affected.\n\n"
+                                  "Are you sure you want to continue?")];
+    [alert addButtonWithTitle:_NS("Cancel")];
+    [alert addButtonWithTitle:_NS("Continue")];
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse returnCode) {
+        if (returnCode == NSAlertSecondButtonReturn) {
+            [VLCMain.sharedInstance resetPreferences];
+        }
+    }];
 }
 
 - (void)loadConfigTree

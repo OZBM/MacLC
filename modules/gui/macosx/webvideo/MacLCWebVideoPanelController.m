@@ -29,8 +29,8 @@
 #import "theme/MacLCSymbolButton.h"
 #import "theme/MacLCFormatBadgeView.h"
 
-#import "library/VLCLibraryWindow.h"
 #import "main/VLCMain.h"
+#import "MacLC-Swift.h"
 #import "playqueue/VLCPlayQueueController.h"
 #import "windows/VLCOpenInputMetadata.h"
 #import "extensions/NSString+Helpers.h"
@@ -287,9 +287,9 @@ NS_ASSUME_NONNULL_BEGIN
         [self startResolution];
     }
     
-    /* One window for the whole application: the panel is a sheet of the
-     * library window (a free panel only when that window is not on screen). */
-    NSWindow * const parent = VLCMain.sharedInstance.libraryWindow;
+    /* Sheet of the main window when visible, otherwise a free panel. */
+    NSWindow * const candidate = MacLCShellHost.shared.window ?: NSApp.keyWindow;
+    NSWindow * const parent = candidate != self.window ? candidate : nil;
     if (self.window.sheetParent != nil) {
         [self.window makeKeyAndOrderFront:nil];
     } else if (parent != nil && parent.visible) {

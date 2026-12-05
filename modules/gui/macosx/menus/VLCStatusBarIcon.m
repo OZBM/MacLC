@@ -30,6 +30,7 @@
 #import "playqueue/VLCPlayerController.h"
 #import "library/VLCInputItem.h"
 #import "windows/VLCDetachedAudioWindow.h"
+#import "MacLC-Swift.h"
 
 #import <vlc_configuration.h>
 
@@ -459,7 +460,7 @@
 - (IBAction)statusBarIconShowMainWindow:(id)sender
 {
     [NSApp activate];
-    [(NSWindow *)VLCMain.sharedInstance.libraryWindow makeKeyAndOrderFront:sender];
+    [MacLCShellHost.shared showWindow];
 }
 
 // Action: Toggle Play / Pause

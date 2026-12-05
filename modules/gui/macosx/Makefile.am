@@ -132,12 +132,6 @@ swift_verbose_0 = @echo "  SWIFTC  " $@;
 swift_verbose__0 = $(swift_verbose_0)
 
 libmacosx_plugin_la_SWIFT_srcs = \
-	gui/macosx/addons/watch/MacLCWatchBrowsePage.swift \
-	gui/macosx/addons/watch/MacLCWatchCards.swift \
-	gui/macosx/addons/watch/MacLCWatchDetailPage.swift \
-	gui/macosx/addons/watch/MacLCWatchHero.swift \
-	gui/macosx/addons/watch/MacLCWatchPages.swift \
-	gui/macosx/addons/watch/MacLCWatchShelves.swift \
 	gui/macosx/support/MacLCSupport.swift \
 	gui/macosx/support/MacLCSupportNudge.swift \
 	gui/macosx/support/MacLCWhatsNew.swift \
@@ -230,14 +224,8 @@ libmacosx_plugin_la_SWIFT_deps = \
 	gui/macosx/addons/watch/MacLCStreamPicker.h \
 	gui/macosx/addons/watch/MacLCWatchComponents.h \
 	gui/macosx/addons/watch/MacLCWatchDiscovery.h \
-	gui/macosx/addons/watch/MacLCWatchDiscoveryViews.h \
 	gui/macosx/addons/watch/MacLCWatchLibrary.h \
-	gui/macosx/addons/watch/MacLCWatchLibraryViews.h \
 	gui/macosx/addons/watch/MacLCWatchPlayback.h \
-	gui/macosx/addons/watch/MacLCWatchSections.h \
-	gui/macosx/addons/watch/MacLCWatchLibrarySections.h \
-	gui/macosx/medialib/sections/MacLCLibrarySectionViewController.h \
-	gui/macosx/medialib/MacLCLibraryTypes.h \
 	gui/macosx/theme/MacLCGlyphTile.h \
 	gui/macosx/settings/MacLCConfigSafe.h \
 	gui/macosx/swiftui/MacLCExtrasLibraryBridge.h \
@@ -330,227 +318,26 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/library/VLCInputItem.m \
 	gui/macosx/library/VLCInputNode.h \
 	gui/macosx/library/VLCInputNode.m \
-	gui/macosx/library/VLCInputNodePathControl.h \
-	gui/macosx/library/VLCInputNodePathControl.m \
-	gui/macosx/library/VLCInputNodePathControlItem.h \
-	gui/macosx/library/VLCInputNodePathControlItem.m \
-	gui/macosx/library/VLCLibraryAbstractGroupingDataSource.h \
-	gui/macosx/library/VLCLibraryAbstractGroupingDataSource.m \
-	gui/macosx/library/VLCLibraryAbstractMediaLibrarySegmentViewController.h \
-	gui/macosx/library/VLCLibraryAbstractMediaLibrarySegmentViewController.m \
-	gui/macosx/library/VLCLibraryAbstractSegmentViewController.h \
-	gui/macosx/library/VLCLibraryAbstractSegmentViewController.m \
 	gui/macosx/library/VLCLibraryAddToPlaylistMenuController.h \
 	gui/macosx/library/VLCLibraryAddToPlaylistMenuController.m \
-	gui/macosx/library/VLCLibraryCarouselViewItemView.h \
-	gui/macosx/library/VLCLibraryCarouselViewItemView.m \
-	gui/macosx/library/VLCLibraryCollectionView.h \
-	gui/macosx/library/VLCLibraryCollectionView.m \
-	gui/macosx/library/VLCLibraryCollectionViewDataSource.h \
-	gui/macosx/library/VLCLibraryCollectionViewDelegate.h \
-	gui/macosx/library/VLCLibraryCollectionViewDelegate.m \
-	gui/macosx/library/VLCLibraryCollectionViewFlowLayout.h \
-	gui/macosx/library/VLCLibraryCollectionViewFlowLayout.m \
-	gui/macosx/library/VLCLibraryCollectionViewItem.h \
-	gui/macosx/library/VLCLibraryCollectionViewItem.m \
-	gui/macosx/library/VLCLibraryCollectionViewMediaItemSupplementaryDetailView.h \
-	gui/macosx/library/VLCLibraryCollectionViewMediaItemSupplementaryDetailView.m \
-	gui/macosx/library/VLCLibraryCollectionViewMediaItemListSupplementaryDetailView.h \
-	gui/macosx/library/VLCLibraryCollectionViewMediaItemListSupplementaryDetailView.m \
-	gui/macosx/library/VLCLibraryCollectionViewSupplementaryDetailView.h \
-	gui/macosx/library/VLCLibraryCollectionViewSupplementaryDetailView.m \
-	gui/macosx/library/VLCLibraryCollectionViewSupplementaryElementView.h \
-	gui/macosx/library/VLCLibraryCollectionViewSupplementaryElementView.m \
 	gui/macosx/library/VLCLibraryController.h \
 	gui/macosx/library/VLCLibraryController.m \
-	gui/macosx/library/VLCLibraryConnectableDataSource.h \
-	gui/macosx/library/VLCLibraryDataSource.h \
 	gui/macosx/library/VLCLibraryDataTypes.h \
 	gui/macosx/library/VLCLibraryDataTypes.m \
-	gui/macosx/library/VLCLibraryDynamicToolbarFlagsCapable.h \
-	gui/macosx/library/VLCLibraryDynamicViewModeCapable.h \
-	gui/macosx/library/VLCLibraryNameCache.h \
-	gui/macosx/library/VLCLibraryNameCache.m \
-	gui/macosx/library/VLCLibraryGroupHeaderDelegate.h \
-	gui/macosx/library/VLCLibraryHeroView.h \
-	gui/macosx/library/VLCLibraryHeroView.m \
 	gui/macosx/library/VLCLibraryImageCache.h \
 	gui/macosx/library/VLCLibraryImageCache.m \
-	gui/macosx/library/VLCThumbnailRequest.h \
-	gui/macosx/library/VLCThumbnailRequest.m \
-	gui/macosx/library/VLCLibraryItemInternalMediaItemsDataSource.h \
-	gui/macosx/library/VLCLibraryItemInternalMediaItemsDataSource.m \
-	gui/macosx/library/VLCLibraryItemPresentingCapable.h \
-	gui/macosx/library/VLCLibraryMasterDetailViewTableViewDataSource.h \
-	gui/macosx/library/VLCLibraryMasterDetailViewTableViewDelegate.h \
-	gui/macosx/library/VLCLibraryMasterDetailViewTableViewDelegate.m \
-	gui/macosx/library/VLCLibraryMenuController.h \
-	gui/macosx/library/VLCLibraryMenuController.m \
 	gui/macosx/library/VLCLibraryModel.h \
 	gui/macosx/library/VLCLibraryModel.m \
 	gui/macosx/library/VLCLibraryModelChangeDelegate.h \
 	gui/macosx/library/VLCLibraryModelChangeDelegate.m \
+	gui/macosx/library/VLCLibraryNameCache.h \
+	gui/macosx/library/VLCLibraryNameCache.m \
 	gui/macosx/library/VLCLibraryRepresentedItem.h \
 	gui/macosx/library/VLCLibraryRepresentedItem.m \
-	gui/macosx/library/VLCLibrarySegment.h \
-	gui/macosx/library/VLCLibrarySegment.m \
-	gui/macosx/library/VLCLibrarySegmentBookmarkedLocation.h \
-	gui/macosx/library/VLCLibrarySegmentBookmarkedLocation.m \
-	gui/macosx/library/VLCLibrarySortingMenuController.h \
-	gui/macosx/library/VLCLibrarySortingMenuController.m \
-	gui/macosx/library/VLCLibraryTableView.h \
-	gui/macosx/library/VLCLibraryTableView.m \
-	gui/macosx/library/VLCLibraryTableViewDataSource.h \
-	gui/macosx/library/VLCLibrarySectionedTableViewDataSource.h \
-	gui/macosx/library/VLCLibraryTableViewDelegate.h \
-	gui/macosx/library/VLCLibraryTableViewDelegate.m \
-	gui/macosx/library/VLCLibraryTableCellView.h \
-	gui/macosx/library/VLCLibraryTableCellView.m \
-	gui/macosx/library/VLCLibraryTableCellViewProtocol.h \
-	gui/macosx/library/VLCLibraryTwoPaneSplitViewDelegate.h \
-	gui/macosx/library/VLCLibraryTwoPaneSplitViewDelegate.m \
-	gui/macosx/library/VLCLibraryWindow.h \
-	gui/macosx/library/VLCLibraryWindow.m \
-	gui/macosx/library/VLCLibraryWindowController.h \
-	gui/macosx/library/VLCLibraryWindowController.m \
-	gui/macosx/library/VLCLibraryWindowAbstractSidebarViewController.h \
-	gui/macosx/library/VLCLibraryWindowAbstractSidebarViewController.m \
-	gui/macosx/library/VLCLibraryWindowChaptersSidebarViewController.h \
-	gui/macosx/library/VLCLibraryWindowChaptersSidebarViewController.m \
-	gui/macosx/library/VLCLibraryWindowNavigationSidebarOutlineView.h \
-	gui/macosx/library/VLCLibraryWindowNavigationSidebarOutlineView.m \
-	gui/macosx/library/VLCLibraryWindowNavigationSidebarViewController.h \
-	gui/macosx/library/VLCLibraryWindowNavigationSidebarViewController.m \
-	gui/macosx/library/VLCLibraryWindowPersistentPreferences.h \
-	gui/macosx/library/VLCLibraryWindowPersistentPreferences.m \
-	gui/macosx/library/VLCLibraryWindowPlayQueueSidebarViewController.h \
-	gui/macosx/library/VLCLibraryWindowPlayQueueSidebarViewController.m \
-	gui/macosx/library/VLCLibraryWindowSidebarChildViewController.h \
-	gui/macosx/library/VLCLibraryWindowSidebarRootViewController.h \
-	gui/macosx/library/VLCLibraryWindowSidebarRootViewController.m \
-	gui/macosx/library/VLCLibraryWindowSplitViewController.h \
-	gui/macosx/library/VLCLibraryWindowSplitViewController.m \
-	gui/macosx/library/VLCLibraryWindowTitlesSidebarViewController.h \
-	gui/macosx/library/VLCLibraryWindowTitlesSidebarViewController.m \
-	gui/macosx/library/VLCLibraryWindowToolbarDelegate.h \
-	gui/macosx/library/VLCLibraryWindowToolbarDelegate.m \
 	gui/macosx/library/VLCMediaLibraryFolderObserver.h \
 	gui/macosx/library/VLCMediaLibraryFolderObserver.m \
-	gui/macosx/library/groups-library/VLCLibraryGroupsDataSource.h \
-	gui/macosx/library/groups-library/VLCLibraryGroupsDataSource.m \
-	gui/macosx/library/groups-library/VLCLibraryGroupsViewController.h \
-	gui/macosx/library/groups-library/VLCLibraryGroupsViewController.m \
-	gui/macosx/library/home-library/VLCLibraryHomeViewActionButtonCell.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewActionButtonCell.m \
-	gui/macosx/library/home-library/VLCLibraryHomeViewActionsView.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewActionsView.m \
-	gui/macosx/library/home-library/VLCLibraryHomeViewAudioCarouselContainerView.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewAudioCarouselContainerView.m \
-	gui/macosx/library/home-library/VLCLibraryHomeViewBaseCarouselContainerView.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewBaseCarouselContainerView.m \
-	gui/macosx/library/home-library/VLCLibraryHomeViewStackViewController.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewStackViewController.m \
-	gui/macosx/library/home-library/VLCLibraryHomeViewContainerView.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewController.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewController.m \
-	gui/macosx/library/home-library/VLCLibraryHomeViewVideoContainerView.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewVideoCarouselContainerView.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewVideoCarouselContainerView.m \
-	gui/macosx/library/home-library/VLCLibraryHomeViewVideoContainerViewDataSource.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewVideoContainerViewDataSource.m \
-	gui/macosx/library/home-library/VLCLibraryHomeViewVideoGridContainerView.h \
-	gui/macosx/library/home-library/VLCLibraryHomeViewVideoGridContainerView.m \
-	gui/macosx/library/video-library/VLCLibraryMoviesDataSource.h \
-	gui/macosx/library/video-library/VLCLibraryMoviesDataSource.m \
-	gui/macosx/library/video-library/VLCLibraryShowsDataSource.h \
-	gui/macosx/library/video-library/VLCLibraryShowsDataSource.m \
-	gui/macosx/library/video-library/VLCLibraryVideoViewController.h \
-	gui/macosx/library/video-library/VLCLibraryVideoViewController.m \
-	gui/macosx/library/video-library/VLCLibraryVideoGroupDescriptor.h \
-	gui/macosx/library/video-library/VLCLibraryVideoGroupDescriptor.m \
-	gui/macosx/library/video-library/VLCLibraryVideoDataSource.h \
-	gui/macosx/library/video-library/VLCLibraryVideoDataSource.m \
-	gui/macosx/library/video-library/VLCLibraryVideoTableViewDelegate.h \
-	gui/macosx/library/video-library/VLCLibraryVideoTableViewDelegate.m \
-	gui/macosx/library/audio-library/VLCLibraryAlbumTableCellView.h \
-	gui/macosx/library/audio-library/VLCLibraryAlbumTableCellView.m \
-	gui/macosx/library/audio-library/VLCLibraryAlbumTracksTableViewDelegate.h \
-	gui/macosx/library/audio-library/VLCLibraryAlbumTracksTableViewDelegate.m \
-	gui/macosx/library/audio-library/VLCLibraryAllAudioGroupsMediaLibraryItem.h \
-	gui/macosx/library/audio-library/VLCLibraryAllAudioGroupsMediaLibraryItem.m \
-	gui/macosx/library/audio-library/VLCLibraryAudioDataSource.h \
-	gui/macosx/library/audio-library/VLCLibraryAudioDataSource.m \
-	gui/macosx/library/audio-library/VLCLibraryAudioGroupDataSource.h \
-	gui/macosx/library/audio-library/VLCLibraryAudioGroupDataSource.m \
-	gui/macosx/library/VLCLibraryHeaderCell.h \
-	gui/macosx/library/VLCLibraryHeaderCell.m \
-	gui/macosx/library/VLCLibraryHeaderView.h \
-	gui/macosx/library/VLCLibraryHeaderView.m \
-	gui/macosx/library/audio-library/VLCLibraryAudioGroupTableViewDelegate.h \
-	gui/macosx/library/audio-library/VLCLibraryAudioGroupTableViewDelegate.m \
-	gui/macosx/library/audio-library/VLCLibraryAudioTableViewDelegate.h \
-	gui/macosx/library/audio-library/VLCLibraryAudioTableViewDelegate.m \
-	gui/macosx/library/audio-library/VLCLibraryAudioViewController.h \
-	gui/macosx/library/audio-library/VLCLibraryAudioViewController.m \
-	gui/macosx/library/audio-library/VLCLibraryCollectionViewAudioGroupSupplementaryDetailView.h \
-	gui/macosx/library/audio-library/VLCLibraryCollectionViewAudioGroupSupplementaryDetailView.m \
-	gui/macosx/library/audio-library/VLCLibrarySongTableCellView.h \
-	gui/macosx/library/audio-library/VLCLibrarySongTableCellView.m \
-	gui/macosx/library/audio-library/VLCLibrarySongsTableViewSongPlayingTableCellView.h \
-	gui/macosx/library/audio-library/VLCLibrarySongsTableViewSongPlayingTableCellView.m \
-	gui/macosx/library/favorites-library/VLCLibraryFavoritesDataSource.h \
-	gui/macosx/library/favorites-library/VLCLibraryFavoritesDataSource.m \
-	gui/macosx/library/favorites-library/VLCLibraryFavoritesTableViewDelegate.h \
-	gui/macosx/library/favorites-library/VLCLibraryFavoritesTableViewDelegate.m \
-	gui/macosx/library/favorites-library/VLCLibraryFavoritesViewController.h \
-	gui/macosx/library/favorites-library/VLCLibraryFavoritesViewController.m \
-	gui/macosx/library/media-source/MacLCBrowseEmptyView.h \
-	gui/macosx/library/media-source/MacLCBrowseEmptyView.m \
-	gui/macosx/library/media-source/MacLCBrowseHeaderView.h \
-	gui/macosx/library/media-source/MacLCBrowseHeaderView.m \
-	gui/macosx/library/media-source/MacLCBrowseItemCollectionViewItem.h \
-	gui/macosx/library/media-source/MacLCBrowseItemCollectionViewItem.m \
-	gui/macosx/library/media-source/MacLCBrowseLocationCardItem.h \
-	gui/macosx/library/media-source/MacLCBrowseLocationCardItem.m \
-	gui/macosx/library/media-source/MacLCBrowseSectionHeaderView.h \
-	gui/macosx/library/media-source/MacLCBrowseSectionHeaderView.m \
-	gui/macosx/library/media-source/MacLCBrowseTableCellView.h \
-	gui/macosx/library/media-source/MacLCBrowseTableCellView.m \
-	gui/macosx/library/media-source/VLCLibraryMediaSourceViewController.h \
-	gui/macosx/library/media-source/VLCLibraryMediaSourceViewController.m \
-	gui/macosx/library/media-source/VLCMediaSource.h \
-	gui/macosx/library/media-source/VLCMediaSource.m \
-	gui/macosx/library/media-source/VLCLocalMediaSource.h \
-	gui/macosx/library/media-source/VLCLocalMediaSource.m \
-	gui/macosx/library/media-source/VLCLocalMediaSourceNodeObservation.h \
-	gui/macosx/library/media-source/VLCLocalMediaSourceNodeObservation.m \
-	gui/macosx/library/media-source/VLCMediaSourceNodeObservation.h \
-	gui/macosx/library/media-source/VLCMediaSourceBaseDataSource.h \
-	gui/macosx/library/media-source/VLCMediaSourceBaseDataSource.m \
-	gui/macosx/library/media-source/VLCMediaSourceCollectionViewItem.h \
-	gui/macosx/library/media-source/VLCMediaSourceCollectionViewItem.m \
-	gui/macosx/library/media-source/VLCMediaSourceDataSource.h \
-	gui/macosx/library/media-source/VLCMediaSourceDataSource.m \
-	gui/macosx/library/media-source/VLCMediaSourceDeviceCollectionViewItem.h \
-	gui/macosx/library/media-source/VLCMediaSourceDeviceCollectionViewItem.m \
-	gui/macosx/library/media-source/VLCLibraryMediaSourceViewNavigationStack.h \
-	gui/macosx/library/media-source/VLCLibraryMediaSourceViewNavigationStack.m \
-	gui/macosx/library/media-source/VLCLibraryMediaSourceViewNavigationState.h \
-	gui/macosx/library/media-source/VLCLibraryMediaSourceViewNavigationState.m \
-	gui/macosx/library/media-source/VLCMediaSourceProvider.h \
-	gui/macosx/library/media-source/VLCMediaSourceProvider.m \
-	gui/macosx/library/playlist-library/VLCLibraryPlaylistDataSource.h \
-	gui/macosx/library/playlist-library/VLCLibraryPlaylistDataSource.m \
-	gui/macosx/library/playlist-library/VLCLibraryPlaylistViewController.h \
-	gui/macosx/library/playlist-library/VLCLibraryPlaylistViewController.m \
-	gui/macosx/library/VLCLibrarySectionedTableViewDelegate.h \
-	gui/macosx/library/VLCLibrarySectionedTableViewDelegate.m \
-	gui/macosx/library/search-library/VLCLibrarySearchDataSource.h \
-	gui/macosx/library/search-library/VLCLibrarySearchDataSource.m \
-	gui/macosx/library/search-library/VLCLibrarySearchProvider.h \
-	gui/macosx/library/search-library/VLCLibrarySearchProvider.m \
-	gui/macosx/library/search-library/VLCLibrarySearchViewController.h \
-	gui/macosx/library/search-library/VLCLibrarySearchViewController.m \
+	gui/macosx/library/VLCThumbnailRequest.h \
+	gui/macosx/library/VLCThumbnailRequest.m \
 	gui/macosx/main/CompatibilityFixes.h \
 	gui/macosx/main/CompatibilityFixes.m \
 	gui/macosx/main/VLCApplication.h \
@@ -642,43 +429,12 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/playqueue/VLCPlayQueueTableCellView.m \
 	gui/macosx/playqueue/VLCPlayQueueTableView.h \
 	gui/macosx/playqueue/VLCPlayQueueTableView.m \
-	gui/macosx/preferences/VLCHotkeyChangeWindow.h \
-	gui/macosx/preferences/VLCHotkeyChangeWindow.m \
-	gui/macosx/preferences/VLCSimplePrefsController.h \
-	gui/macosx/preferences/VLCSimplePrefsController.m \
-	gui/macosx/preferences/VLCSimplePrefsWindow.h \
-	gui/macosx/preferences/VLCSimplePrefsWindow.m \
 	gui/macosx/preferences/prefs.h \
 	gui/macosx/preferences/prefs.m \
 	gui/macosx/preferences/prefs_widgets.h \
 	gui/macosx/preferences/prefs_widgets.m \
 	gui/macosx/settings/MacLCConfigSafe.h \
 	gui/macosx/settings/MacLCConfigSafe.m \
-	gui/macosx/settings/MacLCSettingsPane.h \
-	gui/macosx/settings/MacLCSettingsRow.h \
-	gui/macosx/settings/MacLCSettingsRow.m \
-	gui/macosx/settings/MacLCSettingsSelfTest.h \
-	gui/macosx/settings/MacLCSettingsSelfTest.m \
-	gui/macosx/settings/MacLCSettingsWindowController.h \
-	gui/macosx/settings/MacLCSettingsWindowController.m \
-	gui/macosx/settings/panes/MacLCAudioSettingsViewController.h \
-	gui/macosx/settings/panes/MacLCAudioSettingsViewController.m \
-	gui/macosx/settings/panes/MacLCGeneralSettingsViewController.h \
-	gui/macosx/settings/panes/MacLCGeneralSettingsViewController.m \
-	gui/macosx/settings/panes/MacLCHDRSettingsViewController.h \
-	gui/macosx/settings/panes/MacLCHDRSettingsViewController.m \
-	gui/macosx/settings/panes/MacLCInterfaceSettingsViewController.h \
-	gui/macosx/settings/panes/MacLCInterfaceSettingsViewController.m \
-	gui/macosx/settings/panes/MacLCPlaybackSettingsViewController.h \
-	gui/macosx/settings/panes/MacLCPlaybackSettingsViewController.m \
-	gui/macosx/settings/panes/MacLCShortcutsSettingsViewController.h \
-	gui/macosx/settings/panes/MacLCShortcutsSettingsViewController.m \
-	gui/macosx/settings/panes/MacLCSubtitlesSettingsViewController.h \
-	gui/macosx/settings/panes/MacLCSubtitlesSettingsViewController.m \
-	gui/macosx/settings/panes/MacLCUpscalingSettingsViewController.h \
-	gui/macosx/settings/panes/MacLCUpscalingSettingsViewController.m \
-	gui/macosx/settings/panes/MacLCVideoSettingsViewController.h \
-	gui/macosx/settings/panes/MacLCVideoSettingsViewController.m \
 	gui/macosx/shaders/VLCShaderTypes.h \
 	gui/macosx/hdr/MacLCDisplayInfo.h \
 	gui/macosx/hdr/MacLCDisplayInfo.m \
@@ -718,15 +474,8 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/addons/MacLCAddons.m \
 	gui/macosx/addons/MacLCStreamFacts.h \
 	gui/macosx/addons/MacLCStreamFacts.m \
-	gui/macosx/addons/MacLCAddonSearchWindowController.h \
-	gui/macosx/addons/MacLCAddonSearchWindowController.m \
-	gui/macosx/addons/MacLCAddonsSectionViewController.h \
-	gui/macosx/addons/MacLCAddonsSectionViewController.m \
-	gui/macosx/addons/watch/MacLCWatchBrowse.m \
 	gui/macosx/addons/watch/MacLCWatchComponents.h \
 	gui/macosx/addons/watch/MacLCWatchComponents.m \
-	gui/macosx/addons/watch/MacLCWatchDetail.m \
-	gui/macosx/addons/watch/MacLCWatchSections.h \
 	gui/macosx/addons/watch/MacLCExplainer.h \
 	gui/macosx/addons/watch/MacLCExplainer.m \
 	gui/macosx/addons/watch/MacLCStreamPicker.h \
@@ -734,16 +483,10 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/addons/watch/MacLCWatchCollectionsPool.m \
 	gui/macosx/addons/watch/MacLCWatchDiscovery.h \
 	gui/macosx/addons/watch/MacLCWatchDiscovery.m \
-	gui/macosx/addons/watch/MacLCWatchDiscoveryViews.h \
-	gui/macosx/addons/watch/MacLCWatchDiscoveryViews.m \
 	gui/macosx/addons/watch/MacLCWatchLibrary.h \
 	gui/macosx/addons/watch/MacLCWatchLibrary.m \
 	gui/macosx/addons/watch/MacLCWatchPlayback.h \
 	gui/macosx/addons/watch/MacLCWatchPlayback.m \
-	gui/macosx/addons/watch/MacLCWatchLibraryViews.h \
-	gui/macosx/addons/watch/MacLCWatchLibraryViews.m \
-	gui/macosx/addons/watch/MacLCWatchLibrarySections.h \
-	gui/macosx/addons/watch/MacLCWatchLibrarySections.m \
 	gui/macosx/torrent/MacLCTorrentSwarmView.h \
 	gui/macosx/torrent/MacLCTorrentSwarmView.m \
 	gui/macosx/torrent/MacLCTorrentStats.h \
@@ -762,11 +505,6 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/youtube/MacLCYouTubeAccount.m \
 	gui/macosx/youtube/MacLCYouTubeSignInWindowController.h \
 	gui/macosx/youtube/MacLCYouTubeSignInWindowController.m \
-	gui/macosx/youtube/MacLCYouTubeViews.h \
-	gui/macosx/youtube/MacLCYouTubeViews.m \
-	gui/macosx/youtube/MacLCYouTubeSections.h \
-	gui/macosx/youtube/MacLCYouTubeSections.m \
-	gui/macosx/youtube/MacLCYouTubePages.m \
 	gui/macosx/cast/MacLCCastController.h \
 	gui/macosx/cast/MacLCCastController.m \
 	gui/macosx/cast/MacLCCastStatusView.h \
@@ -781,70 +519,6 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/sound/MacLCSoundPanelViewController.m \
 	gui/macosx/sound/MacLCSoundPresets.h \
 	gui/macosx/sound/MacLCSoundPresets.m \
-	gui/macosx/medialib/components/MacLCArtworkView.h \
-	gui/macosx/medialib/components/MacLCArtworkView.m \
-	gui/macosx/medialib/components/MacLCCollectionLayout.h \
-	gui/macosx/medialib/components/MacLCCollectionLayout.m \
-	gui/macosx/medialib/components/MacLCDetailHeaderView.h \
-	gui/macosx/medialib/components/MacLCDetailHeaderView.m \
-	gui/macosx/medialib/components/MacLCEmptyStateView.h \
-	gui/macosx/medialib/components/MacLCEmptyStateView.m \
-	gui/macosx/medialib/components/MacLCHeroView.h \
-	gui/macosx/medialib/components/MacLCHeroView.m \
-	gui/macosx/medialib/components/MacLCMediaCardItem.h \
-	gui/macosx/medialib/components/MacLCMediaCardItem.m \
-	gui/macosx/medialib/components/MacLCSectionHeaderView.h \
-	gui/macosx/medialib/components/MacLCSectionHeaderView.m \
-	gui/macosx/medialib/components/MacLCTrackListController.h \
-	gui/macosx/medialib/components/MacLCTrackListController.m \
-	gui/macosx/medialib/data/MacLCArtworkLoader.h \
-	gui/macosx/medialib/data/MacLCArtworkLoader.m \
-	gui/macosx/medialib/data/MacLCLibraryActions.h \
-	gui/macosx/medialib/data/MacLCLibraryActions.m \
-	gui/macosx/medialib/data/MacLCLibraryStore.h \
-	gui/macosx/medialib/data/MacLCLibraryStore.m \
-	gui/macosx/medialib/data/MacLCMediaFormat.h \
-	gui/macosx/medialib/data/MacLCMediaFormat.m \
-	gui/macosx/medialib/MacLCLibraryFormatting.h \
-	gui/macosx/medialib/MacLCLibraryFormatting.m \
-	gui/macosx/medialib/MacLCLibraryTypes.h \
-	gui/macosx/medialib/sections/MacLCAlbumDetailViewController.m \
-	gui/macosx/medialib/sections/MacLCArtistDetailViewController.m \
-	gui/macosx/medialib/sections/MacLCGenreDetailViewController.m \
-	gui/macosx/medialib/sections/MacLCLibraryAlbumsViewController.m \
-	gui/macosx/medialib/sections/MacLCLibraryArtistsViewController.m \
-	gui/macosx/medialib/sections/MacLCLibraryDetailScaffold.h \
-	gui/macosx/medialib/sections/MacLCLibraryDetailScaffold.m \
-	gui/macosx/medialib/sections/MacLCLibraryFavoritesViewController.m \
-	gui/macosx/medialib/sections/MacLCLibraryGenresViewController.m \
-	gui/macosx/medialib/sections/MacLCLibraryGridSection.h \
-	gui/macosx/medialib/sections/MacLCLibraryGridSection.m \
-	gui/macosx/medialib/sections/MacLCLibraryGridViewController.h \
-	gui/macosx/medialib/sections/MacLCLibraryGridViewController.m \
-	gui/macosx/medialib/sections/MacLCLibraryHomeViewController.m \
-	gui/macosx/medialib/sections/MacLCLibraryPlaylistsViewController.m \
-	gui/macosx/medialib/sections/MacLCLibrarySections.h \
-	gui/macosx/medialib/sections/MacLCLibrarySectionViewController.h \
-	gui/macosx/medialib/sections/MacLCLibrarySectionViewController.m \
-	gui/macosx/medialib/sections/MacLCLibraryShowsViewController.m \
-	gui/macosx/medialib/sections/MacLCLibrarySongsViewController.m \
-	gui/macosx/medialib/sections/MacLCLibraryVideosViewController.m \
-	gui/macosx/medialib/sections/MacLCPlaylistDetailViewController.m \
-	gui/macosx/medialib/sections/MacLCShowDetailViewController.m \
-	gui/macosx/medialib/shell/MacLCLibraryFoldersController.h \
-	gui/macosx/medialib/shell/MacLCLibraryFoldersController.m \
-	gui/macosx/medialib/shell/MacLCLibraryRouter.h \
-	gui/macosx/medialib/shell/MacLCLibraryRouter.m \
-	gui/macosx/medialib/shell/MacLCLibrarySidebarViewController.h \
-	gui/macosx/medialib/shell/MacLCLibrarySidebarViewController.m \
-	gui/macosx/medialib/shell/MacLCLibraryToolbarController.h \
-	gui/macosx/medialib/shell/MacLCLibraryToolbarController.m \
-	gui/macosx/medialib/shell/MacLCNowPlayingBar.h \
-	gui/macosx/medialib/shell/MacLCNowPlayingBar.m \
-	gui/macosx/medialib/shell/MacLCUpNextViewController.h \
-	gui/macosx/medialib/shell/MacLCUpNextViewController.m \
-	gui/macosx/menus/MacLCLibraryMenus.h \
-	gui/macosx/menus/MacLCLibraryMenus.m \
 	gui/macosx/menus/MacLCGlassMenuPopover.h \
 	gui/macosx/menus/MacLCGlassMenuPopover.m \
 	gui/macosx/menus/MacLCMenuSymbols.h \
@@ -873,8 +547,6 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/webvideo/MacLCWebVideoPanelController.m \
 	gui/macosx/webvideo/MacLCWebVideoResolver.h \
 	gui/macosx/webvideo/MacLCWebVideoResolver.m \
-	gui/macosx/views/iCarousel/iCarousel.h \
-	gui/macosx/views/iCarousel/iCarousel.m \
 	gui/macosx/views/VLCBasicView.h \
 	gui/macosx/views/VLCBasicView.m \
 	gui/macosx/views/VLCBottomBarView.h \
@@ -899,8 +571,6 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/views/VLCLoadingOverlayView.m \
 	gui/macosx/views/MacLCNestedScrollRouter.h \
 	gui/macosx/views/MacLCNestedScrollRouter.m \
-	gui/macosx/views/VLCMediaItemCollectionViewItem.h \
-	gui/macosx/views/VLCMediaItemCollectionViewItem.m \
 	gui/macosx/views/VLCNoResultsLabel.h \
 	gui/macosx/views/VLCNoResultsLabel.m \
 	gui/macosx/views/VLCPlaybackEndViewController.h \
@@ -915,14 +585,10 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/views/VLCScrollingClipView.m \
 	gui/macosx/views/VLCSettingTextField.h \
 	gui/macosx/views/VLCSettingTextField.m \
-	gui/macosx/views/VLCSnowEffectView.h \
-	gui/macosx/views/VLCSnowEffectView.m \
 	gui/macosx/views/VLCSpacingConstraint.h \
 	gui/macosx/views/VLCSpacingConstraint.m \
 	gui/macosx/views/VLCStackView.h \
 	gui/macosx/views/VLCStackView.m \
-	gui/macosx/views/VLCStatusNotifierView.h \
-	gui/macosx/views/VLCStatusNotifierView.m \
 	gui/macosx/views/VLCSubScrollView.h \
 	gui/macosx/views/VLCSubScrollView.m \
 	gui/macosx/views/VLCTimeField.h \
@@ -973,8 +639,6 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/windows/controlsbar/VLCControlsBarCommon.m \
 	gui/macosx/windows/controlsbar/VLCMainVideoViewControlsBar.h \
 	gui/macosx/windows/controlsbar/VLCMainVideoViewControlsBar.m \
-	gui/macosx/windows/controlsbar/VLCMainWindowControlsBar.h \
-	gui/macosx/windows/controlsbar/VLCMainWindowControlsBar.m \
 	gui/macosx/windows/video/MacLCVideoFitGeometry.h \
 	gui/macosx/windows/video/MacLCVideoFitGeometry.m \
 	gui/macosx/windows/video/VLCAspectRatioRetainingVideoWindow.h \
@@ -1016,28 +680,10 @@ libmacosx_plugin_la_XIB_SOURCES = \
 	gui/macosx/UI/MainMenu.xib \
 	gui/macosx/UI/VLCCustomCropARPanel.xib \
 	gui/macosx/UI/VLCDetachedAudioWindow.xib \
-	gui/macosx/UI/VLCLibraryAlbumTableCellView.xib \
-	gui/macosx/UI/VLCLibraryWindow.xib \
-	gui/macosx/UI/VLCLibraryWindowChaptersView.xib \
-	gui/macosx/UI/VLCLibraryWindowNavigationSidebarView.xib \
-	gui/macosx/UI/VLCLibraryWindowPlayQueueView.xib \
-	gui/macosx/UI/VLCLibraryWindowSidebarRootView.xib \
-	gui/macosx/UI/VLCLibraryWindowTitlesView.xib \
-	gui/macosx/UI/VLCLibraryTableCellView.xib \
-	gui/macosx/UI/VLCLibraryVideoTableCellView.xib \
 	gui/macosx/UI/VLCPlayQueueTableCellView.xib \
-	gui/macosx/UI/VLCLibraryCarouselViewItemView.xib \
-	gui/macosx/UI/VLCLibraryCollectionViewMediaItemListSupplementaryDetailView.xib \
-	gui/macosx/UI/VLCLibraryCollectionViewAudioGroupSupplementaryDetailView.xib \
-	gui/macosx/UI/VLCLibraryCollectionViewMediaItemSupplementaryDetailView.xib \
-	gui/macosx/UI/VLCLibraryHeroView.xib \
-	gui/macosx/UI/VLCLibraryHomeViewActionsView.xib \
-	gui/macosx/UI/VLCLibrarySongTableCellView.xib \
 	gui/macosx/UI/VLCClassicMainVideoView.xib \
 	gui/macosx/UI/VLCMainVideoView.xib \
 	gui/macosx/UI/VLCMainVideoViewAudioMediaDecorativeView.xib \
-	gui/macosx/UI/VLCMediaItemCollectionViewItem.xib \
-	gui/macosx/UI/VLCMediaSourceDeviceCollectionViewItem.xib \
 	gui/macosx/UI/VLCInformationWindow.xib \
 	gui/macosx/UI/VLCPlaybackEndView.xib \
 	gui/macosx/UI/Open.xib \
@@ -1045,7 +691,6 @@ libmacosx_plugin_la_XIB_SOURCES = \
 	gui/macosx/UI/PopupPanel.xib \
 	gui/macosx/UI/Preferences.xib \
 	gui/macosx/UI/ResumeDialog.xib \
-	gui/macosx/UI/SimplePreferences.xib \
 	gui/macosx/UI/StreamOutput.xib \
 	gui/macosx/UI/SyncTracks.xib \
 	gui/macosx/UI/TextfieldPanel.xib \

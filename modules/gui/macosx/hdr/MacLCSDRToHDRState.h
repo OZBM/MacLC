@@ -25,6 +25,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 extern NSString * const MacLCSDRToHDRStateDidChangeNotification; // object = the state
+extern NSString * const MacLCHDRExpansionChangedNotification;
 
 typedef NS_ENUM(NSInteger, MacLCSDRToHDRQuality) {
     MacLCSDRToHDRQualityAuto = 0,

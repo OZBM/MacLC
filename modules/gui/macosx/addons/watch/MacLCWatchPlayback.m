@@ -25,11 +25,12 @@
 #import "addons/MacLCStreamFacts.h"
 #import "addons/watch/MacLCStreamPicker.h"
 #import "addons/watch/MacLCWatchLibrary.h"
+#import "extensions/NSString+Helpers.h"
 #import "library/VLCInputItem.h"
-#import "library/VLCLibraryWindow.h"
 #import "main/VLCMain.h"
 #import "playqueue/VLCPlayQueueController.h"
 #import "playqueue/VLCPlayerController.h"
+#import "webvideo/MacLCWebVideoResolver.h"
 #import "windows/VLCOpenInputMetadata.h"
 #import "MacLC-Swift.h"
 
@@ -735,7 +736,7 @@ videoIdentifier:(NSString *)videoIdentifier
     if (getIntf() == NULL || VLCMain.sharedInstance.isTerminating) {
         return;
     }
-    NSWindow * const window = VLCMain.sharedInstance.libraryWindow;
+    NSWindow * const window = MacLCShellHost.shared.window ?: NSApp.keyWindow;
     if (window == nil || window.attachedSheet != nil) {
         return;
     }
@@ -755,3 +756,103 @@ videoIdentifier:(NSString *)videoIdentifier
 }
 
 @end
+
+#pragma mark - Runtime Formatter
+
+NSString *MacLCFormatRuntime(NSString * _Nullable raw)
+{
+    if (!raw || raw.length == 0) {
+        return raw ?: @"";
+    }
+    NSString *trimmed = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (trimmed.length == 0) {
+        return raw;
+    }
+
+    static NSRegularExpression *hmRegex;
+    static NSRegularExpression *hOnlyRegex;
+    static NSRegularExpression *mOnlyRegex;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        hmRegex = [NSRegularExpression regularExpressionWithPattern:@"^(\\d+)\\s*h(?:r|ours?)?\\s*(\\d+)\\s*(?:m|min|mins|minutes?)?$"
+                                                            options:NSRegularExpressionCaseInsensitive
+                                                              error:nil];
+        hOnlyRegex = [NSRegularExpression regularExpressionWithPattern:@"^(\\d+)\\s*h(?:r|ours?)?$"
+                                                                options:NSRegularExpressionCaseInsensitive
+                                                                  error:nil];
+        mOnlyRegex = [NSRegularExpression regularExpressionWithPattern:@"^(\\d+)\\s*(?:m|min|mins|minutes?)?$"
+                                                                options:NSRegularExpressionCaseInsensitive
+                                                                  error:nil];
+    });
+
+    NSTextCheckingResult *hmMatch = [hmRegex firstMatchInString:trimmed options:0 range:NSMakeRange(0, trimmed.length)];
+    if (hmMatch && hmMatch.numberOfRanges >= 3) {
+        NSInteger h = [[trimmed substringWithRange:[hmMatch rangeAtIndex:1]] integerValue];
+        NSInteger m = [[trimmed substringWithRange:[hmMatch rangeAtIndex:2]] integerValue];
+        if (h > 0 && m > 0) {
+            return [NSString stringWithFormat:@"%ld h %ld min", (long)h, (long)m];
+        } else if (h > 0 && m == 0) {
+            return [NSString stringWithFormat:@"%ld h", (long)h];
+        } else if (h == 0 && m > 0) {
+            return [NSString stringWithFormat:@"%ld min", (long)m];
+        }
+    }
+
+    NSTextCheckingResult *hMatch = [hOnlyRegex firstMatchInString:trimmed options:0 range:NSMakeRange(0, trimmed.length)];
+    if (hMatch && hMatch.numberOfRanges >= 2) {
+        NSInteger h = [[trimmed substringWithRange:[hMatch rangeAtIndex:1]] integerValue];
+        if (h > 0) {
+            return [NSString stringWithFormat:@"%ld h", (long)h];
+        }
+    }
+
+    NSTextCheckingResult *mMatch = [mOnlyRegex firstMatchInString:trimmed options:0 range:NSMakeRange(0, trimmed.length)];
+    if (mMatch && mMatch.numberOfRanges >= 2) {
+        NSInteger totalMins = [[trimmed substringWithRange:[mMatch rangeAtIndex:1]] integerValue];
+        if (totalMins > 0) {
+            if (totalMins < 60) {
+                return [NSString stringWithFormat:@"%ld min", (long)totalMins];
+            } else {
+                NSInteger h = totalMins / 60;
+                NSInteger m = totalMins % 60;
+                if (m > 0) {
+                    return [NSString stringWithFormat:@"%ld h %ld min", (long)h, (long)m];
+                } else {
+                    return [NSString stringWithFormat:@"%ld h", (long)h];
+                }
+            }
+        }
+    }
+
+    return raw;
+}
+
+#pragma mark - Trailer
+
+void MacLCWatchPlayTrailer(NSString *trailer, NSString *name, NSWindow * _Nullable window,
+                           void (^ _Nullable done)(void))
+{
+    /* Add-ons give either a bare YouTube id or a full address. Resolve it like
+     * the YouTube section does: the core cannot play a watch page directly. */
+    NSString * const mrl = [trailer hasPrefix:@"http"] ? trailer
+        : [NSString stringWithFormat:@"https://www.youtube.com/watch?v=%@", trailer];
+    NSString * const itemName = [NSString stringWithFormat:_NS("%@ — Trailer"), name];
+    __weak NSWindow * const weakWindow = window;
+    [MacLCWebVideoResolver.sharedResolver resolveAddress:mrl completion:^(MacLCWebVideoItem *item, NSError *error) {
+        if (done != nil)
+            done();
+        VLCOpenInputMetadata * const metadata = item.playQueueItem;
+        if (metadata != nil) {
+            metadata.itemName = itemName;
+            [VLCMain.sharedInstance.playQueueController addPlayQueueItems:@[metadata] atPosition:(size_t)-1 startPlayback:YES];
+            return;
+        }
+        NSWindow * const alertWindow = weakWindow;
+        if (alertWindow == nil) return;
+        NSAlert * const alert = [[NSAlert alloc] init];
+        alert.alertStyle = NSAlertStyleWarning;
+        alert.messageText = _NS("Could Not Play Trailer");
+        alert.informativeText = error.localizedDescription ?: _NS("This trailer is not available.");
+        [alert beginSheetModalForWindow:alertWindow completionHandler:nil];
+    }];
+}

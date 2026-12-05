@@ -78,6 +78,7 @@ struct Session
     std::thread thread;
     std::map<std::string, TorrentRef> torrents;
     std::deque<std::string> log;
+    std::vector<std::string> cleanups; /* empty .downloading dirs to remove */
     std::string download_dir;
     bool keep_files = false;
     vlc_tick_t empty_since = VLC_TICK_INVALID;
@@ -108,6 +109,242 @@ void QueueLog(Session *s, std::string line)
     if (s->log.size() >= kMaxLogLines)
         s->log.pop_front();
     s->log.push_back(std::move(line));
+}
+
+std::string StripTrailingSlashes(std::string path)
+{
+    while (path.size() > 1 && path.back() == '/')
+        path.pop_back();
+    return path;
+}
+
+std::string StagingDir(const std::string &library_dir)
+{
+    if (library_dir == "/")
+        return "/.downloading";
+    return library_dir + "/.downloading";
+}
+
+bool MakeDirs(const std::string &path, mode_t mode = 0700)
+{
+    std::string partial;
+    size_t start = 0;
+    while (start <= path.size())
+    {
+        size_t slash = path.find('/', start);
+        if (slash == std::string::npos)
+            slash = path.size();
+        partial = path.substr(0, slash);
+        if (!partial.empty() && vlc_mkdir(partial.c_str(), mode) != 0)
+        {
+            struct stat sb;
+            if (stat(partial.c_str(), &sb) != 0 || !S_ISDIR(sb.st_mode))
+                return false;
+        }
+        start = slash + 1;
+    }
+    return true;
+}
+
+/* Creates <library_dir>/.downloading and an empty .nomedia marker inside it
+ * so media scanners skip half-downloaded files. */
+bool PrepareStagingDir(const std::string &staging_dir)
+{
+    if (staging_dir.empty() || !MakeDirs(staging_dir, 0755))
+        return false;
+    const std::string marker = staging_dir + "/.nomedia";
+    FILE *f = vlc_fopen(marker.c_str(), "ab");
+    if (f != nullptr)
+        fclose(f);
+    return true;
+}
+
+bool FilePiecesComplete(const Torrent &t, int index)
+{
+    /* Lock held. */
+    if (!t.has_metadata || t.info == nullptr)
+        return false;
+    const lt::file_storage &files = FilesOf(*t.info);
+    if (index < 0 || index >= files.num_files())
+        return false;
+    const lt::file_index_t fi(index);
+    const int64_t size = files.file_size(fi);
+    if (size <= 0)
+        return true;
+    const int pl = t.info->piece_length();
+    if (pl <= 0)
+        return false;
+    const int64_t offset = files.file_offset(fi);
+    const int first = static_cast<int>(offset / pl);
+    const int last = static_cast<int>((offset + size - 1) / pl);
+    if (last >= static_cast<int>(t.have.size()))
+        return false;
+    for (int p = first; p <= last; p++)
+        if (!t.have[p])
+            return false;
+    return true;
+}
+
+bool IsFileComplete(const Torrent &t, int index)
+{
+    /* Lock held. */
+    return t.completed_files.count(index) > 0 || FilePiecesComplete(t, index);
+}
+
+bool AllKeptFilesComplete(const Torrent &t)
+{
+    /* Lock held. */
+    if (t.kept_files.empty())
+        return false;
+    for (int index : t.kept_files)
+        if (!IsFileComplete(t, index))
+            return false;
+    return true;
+}
+
+/* True while a keeping torrent still has an opened file to finish or a final
+ * move into library_dir that has not settled yet. Lock held. */
+bool ShouldKeepAlive(const Torrent &t)
+{
+    if (!IsLibrary(t) || t.kept_files.empty() || !t.error.empty())
+        return false;
+    if (!AllKeptFilesComplete(t))
+        return true;
+    return !t.moved_to_library && !t.move_failed;
+}
+
+using PendingMove = std::pair<TorrentRef, std::string>;
+
+void MaybeQueueLibraryMove(Session *s, const TorrentRef &t,
+                           std::vector<PendingMove> &moves)
+{
+    /* Lock held. */
+    if (!IsLibrary(*t) || t->moving_to_staging || t->moving_to_library
+     || t->moved_to_library || t->move_failed)
+        return;
+    if (!AllKeptFilesComplete(*t))
+        return;
+    t->moving_to_library = true;
+    QueueLog(s, "moving completed torrent " + t->key + " to " + t->library_dir);
+    moves.emplace_back(t, t->library_dir);
+}
+
+/* Removes a .downloading staging folder once nothing remains in it besides
+ * our .nomedia marker and no torrent is using it. Ignores errors. Lock held. */
+void CleanupStagingDirs(Session *s)
+{
+    if (s->cleanups.empty() || s->adding > 0)
+        return;
+
+    std::vector<std::string> dirs;
+    dirs.swap(s->cleanups);
+    for (const std::string &dir : dirs)
+    {
+        bool in_use = false;
+        for (const auto &entry : s->torrents)
+        {
+            const Torrent &t = *entry.second;
+            if (t.save_path == dir || (t.moving_to_staging && t.staging_dir == dir))
+            {
+                in_use = true;
+                break;
+            }
+        }
+        if (in_use)
+            continue;
+
+        DIR *d = opendir(dir.c_str());
+        if (d == nullptr)
+            continue;
+        bool has_other = false;
+        bool has_nomedia = false;
+        while (struct dirent *e = readdir(d))
+        {
+            const char *name = e->d_name;
+            if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
+                continue;
+            if (strcmp(name, ".nomedia") == 0)
+                has_nomedia = true;
+            else
+            {
+                has_other = true;
+                break;
+            }
+        }
+        closedir(d);
+
+        if (has_other)
+            continue;
+
+        const std::string marker = dir + "/.nomedia";
+        if (has_nomedia)
+            unlink(marker.c_str());
+        if (rmdir(dir.c_str()) == 0)
+            QueueLog(s, "removed empty staging folder " + dir);
+        else if (has_nomedia && errno == ENOTEMPTY)
+        {
+            /* Something appeared in the folder meanwhile: restore the marker. */
+            if (FILE *f = vlc_fopen(marker.c_str(), "ab"))
+                fclose(f);
+        }
+    }
+}
+
+/* Promotes a torrent already in the session to keeping mode (never the
+ * reverse). Returns a staging folder to move storage into, or empty if no
+ * move is needed. Lock held. */
+std::string UpgradeToKeeping(Session *s, const TorrentRef &t,
+                             bool keep, const std::string &library_dir)
+{
+    if (!keep)
+        return std::string();
+    if (!t->keep)
+    {
+        t->keep = true;
+        QueueLog(s, "keeping torrent " + t->key);
+    }
+    if (library_dir.empty() || !t->library_dir.empty())
+        return std::string();
+
+    t->library_dir = library_dir;
+    t->staging_dir = StagingDir(library_dir);
+    if (t->save_path == t->library_dir)
+    {
+        t->moved_to_library = true;
+        return std::string();
+    }
+    if (t->save_path == t->staging_dir)
+        return std::string();
+
+    t->moving_to_staging = true;
+    return t->staging_dir;
+}
+
+void MoveToStaging(Session *s, const TorrentRef &t, const std::string &staging_dir)
+{
+    if (!PrepareStagingDir(staging_dir))
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        t->moving_to_staging = false;
+        if (g_session == s)
+            QueueLog(s, "could not create staging folder " + staging_dir);
+        return;
+    }
+    const bool ok = Try([&] {
+        t->handle.move_storage(staging_dir, lt::move_flags_t::dont_replace);
+    });
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (ok)
+    {
+        if (g_session == s)
+            QueueLog(s, "moving torrent " + t->key + " to staging folder " + staging_dir);
+    }
+    else
+    {
+        t->moving_to_staging = false;
+        if (g_session == s)
+            QueueLog(s, "could not move torrent " + t->key + " to " + staging_dir);
+    }
 }
 
 TorrentRef FindByHandle(Session *s, const lt::torrent_handle &handle)
@@ -184,7 +421,8 @@ void StorePiece(const TorrentRef &t, int piece, PieceData &&data)
 }
 
 void HandleAlerts(Session *s, std::vector<lt::alert *> &alerts,
-                  std::vector<TorrentRef> &publish)
+                  std::vector<TorrentRef> &publish,
+                  std::vector<PendingMove> &moves)
 {
     bool changed = false;
     for (lt::alert *a : alerts)
@@ -257,6 +495,78 @@ void HandleAlerts(Session *s, std::vector<lt::alert *> &alerts,
             if (TorrentRef t = FindByHandle(s, c->handle))
                 publish.push_back(t);
         }
+        else if (auto *fc = lt::alert_cast<lt::file_completed_alert>(a))
+        {
+            TorrentRef t = FindByHandle(s, fc->handle);
+            if (t == nullptr)
+                continue;
+            const int index = static_cast<int>(fc->index);
+            t->completed_files.insert(index);
+            QueueLog(s, "file " + std::to_string(index) + " completed (" + t->key + ")");
+            MaybeQueueLibraryMove(s, t, moves);
+            changed = true;
+        }
+        else if (auto *tf = lt::alert_cast<lt::torrent_finished_alert>(a))
+        {
+            TorrentRef t = FindByHandle(s, tf->handle);
+            if (t == nullptr)
+                continue;
+            QueueLog(s, "torrent finished (" + t->key + ")");
+            /* A torrent added with all files at priority 0 can post
+             * torrent_finished before any file is opened: only count kept
+             * files whose pieces are actually verified. */
+            if (!t->kept_files.empty())
+            {
+                for (int index : t->kept_files)
+                    if (FilePiecesComplete(*t, index))
+                        t->completed_files.insert(index);
+                MaybeQueueLibraryMove(s, t, moves);
+            }
+            changed = true;
+        }
+        else if (auto *sm = lt::alert_cast<lt::storage_moved_alert>(a))
+        {
+            TorrentRef t = FindByHandle(s, sm->handle);
+            const std::string dest = StripTrailingSlashes(sm->storage_path());
+            QueueLog(s, "storage moved to " + dest
+                     + (t != nullptr ? " (" + t->key + ")" : std::string()));
+            if (t != nullptr)
+            {
+                t->save_path = dest;
+                if (t->moving_to_staging)
+                {
+                    t->moving_to_staging = false;
+                    MaybeQueueLibraryMove(s, t, moves);
+                }
+                else if (t->moving_to_library)
+                {
+                    t->moving_to_library = false;
+                    t->moved_to_library = true;
+                    if (!t->staging_dir.empty())
+                        s->cleanups.push_back(t->staging_dir);
+                }
+            }
+            changed = true;
+        }
+        else if (auto *smf = lt::alert_cast<lt::storage_moved_failed_alert>(a))
+        {
+            TorrentRef t = FindByHandle(s, smf->handle);
+            QueueLog(s, "storage move failed: " + smf->message());
+            if (t != nullptr)
+            {
+                if (t->moving_to_staging)
+                {
+                    t->moving_to_staging = false;
+                    MaybeQueueLibraryMove(s, t, moves);
+                }
+                else if (t->moving_to_library)
+                {
+                    t->moving_to_library = false;
+                    t->move_failed = true;
+                }
+            }
+            changed = true;
+        }
         else if (auto *e = lt::alert_cast<lt::torrent_error_alert>(a))
         {
             if (TorrentRef t = FindByHandle(s, e->handle))
@@ -285,18 +595,27 @@ void HandleAlerts(Session *s, std::vector<lt::alert *> &alerts,
 
 /* Removes what nobody has read for a while, and says whether the session
  * itself should end. Lock held. */
-bool Housekeep(Session *s, vlc_tick_t now)
+bool Housekeep(Session *s, vlc_tick_t now, std::vector<PendingMove> &moves)
 {
     for (auto it = s->torrents.begin(); it != s->torrents.end();)
     {
         const TorrentRef &t = it->second;
-        if (t->users == 0 && t->idle_since != VLC_TICK_INVALID
+        /* Safety net for kept files that were already complete on disk (after
+         * a check on resume or an upgrade) without a fresh completion alert. */
+        MaybeQueueLibraryMove(s, t, moves);
+
+        if (t->users == 0 && !ShouldKeepAlive(*t)
+         && t->idle_since != VLC_TICK_INVALID
          && now - t->idle_since > kTorrentLinger)
         {
+            const bool keep_files = t->keep || s->keep_files;
             const lt::remove_flags_t flags =
-                s->keep_files ? lt::remove_flags_t{} : lt::session::delete_files;
+                keep_files ? lt::remove_flags_t{} : lt::session::delete_files;
             Try([&] { s->ses->remove_torrent(t->handle, flags); });
-            QueueLog(s, "removed torrent " + t->key);
+            QueueLog(s, std::string("removed torrent ") + t->key
+                     + (keep_files ? " (kept)" : ""));
+            if (!t->staging_dir.empty())
+                s->cleanups.push_back(t->staging_dir);
             it = s->torrents.erase(it);
         }
         else
@@ -441,13 +760,14 @@ void Run(Session *s)
     for (;;)
     {
         std::vector<TorrentRef> publish, refresh;
+        std::vector<PendingMove> moves;
         s->ses->wait_for_alert(lt::milliseconds(250));
         s->ses->pop_alerts(&alerts);
 
         bool end = false;
         {
             std::lock_guard<std::mutex> lock(g_mutex);
-            HandleAlerts(s, alerts, publish);
+            HandleAlerts(s, alerts, publish, moves);
 
             const vlc_tick_t now = vlc_tick_now();
             if (now >= next_housekeeping)
@@ -455,13 +775,14 @@ void Run(Session *s)
                 next_housekeeping = now + VLC_TICK_FROM_SEC(1);
                 s->ses->post_torrent_updates();
                 s->ses->post_session_stats(); /* DHT size, for the snapshot */
-                end = Housekeep(s, now);
+                end = Housekeep(s, now, moves);
             }
+            CleanupStagingDirs(s);
             if (now >= next_refresh)
             {
                 next_refresh = now + VLC_TICK_FROM_MS(500);
                 for (auto &entry : s->torrents)
-                    if (entry.second->users > 0)
+                    if (entry.second->users > 0 || ShouldKeepAlive(*entry.second))
                         refresh.push_back(entry.second);
             }
             if (s->quit)
@@ -474,8 +795,28 @@ void Run(Session *s)
         for (const TorrentRef &t : publish)
             PublishMetadata(t);
         if (!end)
+        {
+            for (const PendingMove &move : moves)
+            {
+                const bool ok = Try([&] {
+                    move.first->handle.move_storage(move.second,
+                                                    lt::move_flags_t::dont_replace);
+                });
+                if (!ok)
+                {
+                    std::lock_guard<std::mutex> lock(g_mutex);
+                    if (move.first->moving_to_library)
+                    {
+                        move.first->moving_to_library = false;
+                        move.first->move_failed = true;
+                    }
+                    QueueLog(s, "could not start storage move to " + move.second
+                             + " (" + move.first->key + ")");
+                }
+            }
             for (const TorrentRef &t : refresh)
                 RefreshStats(t);
+        }
 
         if (end)
             break;
@@ -486,9 +827,12 @@ void Run(Session *s)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         for (auto &entry : s->torrents)
-            if (!s->keep_files)
-                Try([&] { s->ses->remove_torrent(entry.second->handle,
-                                                  lt::session::delete_files); });
+        {
+            const TorrentRef &t = entry.second;
+            const lt::remove_flags_t flags =
+                (t->keep || s->keep_files) ? lt::remove_flags_t{} : lt::session::delete_files;
+            Try([&] { s->ses->remove_torrent(t->handle, flags); });
+        }
         s->torrents.clear();
     }
 
@@ -536,23 +880,6 @@ void StopAtExit()
     }
     if (s->thread.joinable())
         s->thread.join();
-}
-
-bool MakeDirs(const std::string &path)
-{
-    std::string partial;
-    size_t start = 0;
-    while (start <= path.size())
-    {
-        size_t slash = path.find('/', start);
-        if (slash == std::string::npos)
-            slash = path.size();
-        partial = path.substr(0, slash);
-        if (!partial.empty() && vlc_mkdir(partial.c_str(), 0700) != 0 && errno != EEXIST)
-            return false;
-        start = slash + 1;
-    }
-    return true;
 }
 
 std::string DefaultDownloadDir()
@@ -662,13 +989,16 @@ void LoadDhtState(const Session *s, lt::session_params &params)
 Session *StartSession(vlc_object_t *obj, std::string &err)
 {
     auto s = std::make_unique<Session>();
-    s->download_dir = DownloadDir(obj);
+    /* Read session defaults from the libvlc instance so a per-item
+     * :bittorrent-dir or :bittorrent-keep-files never overrides them. */
+    vlc_object_t *libvlc = VLC_OBJECT(vlc_object_instance(obj));
+    s->download_dir = DownloadDir(libvlc);
     if (s->download_dir.empty())
     {
         err = "no folder to download into";
         return nullptr;
     }
-    s->keep_files = var_InheritBool(obj, "bittorrent-keep-files");
+    s->keep_files = var_InheritBool(libvlc, "bittorrent-keep-files");
     if (!s->keep_files && s->download_dir == DefaultDownloadDir())
         ClearLeftovers(s->download_dir);
 
@@ -679,7 +1009,7 @@ Session *StartSession(vlc_object_t *obj, std::string &err)
     pack.set_int(lt::settings_pack::alert_mask,
                  lt::alert_category::error | lt::alert_category::status
                | lt::alert_category::storage | lt::alert_category::piece_progress
-               | lt::alert_category::tracker);
+               | lt::alert_category::file_progress | lt::alert_category::tracker);
     const std::string listen = "0.0.0.0:" + std::to_string(port)
                              + ",[::]:" + std::to_string(port);
     pack.set_str(lt::settings_pack::listen_interfaces, listen);
@@ -804,7 +1134,7 @@ std::string DownloadDir(vlc_object_t *obj)
     std::string dir;
     char *custom = var_InheritString(obj, "bittorrent-dir");
     if (custom != nullptr && *custom != '\0')
-        dir = custom;
+        dir = StripTrailingSlashes(custom);
     free(custom);
     if (dir.empty())
         dir = DefaultDownloadDir();
@@ -860,6 +1190,20 @@ TorrentRef Acquire(vlc_object_t *obj, lt::add_torrent_params &&params,
                    std::string &err)
 {
     const std::string key = KeyFor(params.info_hashes);
+
+    /* Read per-item options on every add/join: the interface passes
+     * :bittorrent-dir=... and :bittorrent-keep-files for library items. */
+    std::string custom_dir;
+    if (char *dir = var_InheritString(obj, "bittorrent-dir"))
+    {
+        if (*dir != '\0')
+            custom_dir = StripTrailingSlashes(dir);
+        free(dir);
+    }
+    const bool keep = var_InheritBool(obj, "bittorrent-keep-files");
+    const std::string library_dir = (keep && !custom_dir.empty()) ? custom_dir : std::string();
+    const std::string staging_dir = !library_dir.empty() ? StagingDir(library_dir) : std::string();
+
     Session *s;
     std::string download_dir;
     {
@@ -897,7 +1241,10 @@ TorrentRef Acquire(vlc_object_t *obj, lt::add_torrent_params &&params,
             t->users++;
             t->idle_since = VLC_TICK_INVALID;
             t->last_user_at = vlc_tick_now();
+            const std::string move_to = UpgradeToKeeping(s, t, keep, library_dir);
             lock.unlock();
+            if (!move_to.empty())
+                MoveToStaging(s, t, move_to);
             /* A magnet link can bring trackers and peers the first
              * source did not have. */
             Try([&] {
@@ -906,17 +1253,33 @@ TorrentRef Acquire(vlc_object_t *obj, lt::add_torrent_params &&params,
                 for (const lt::tcp::endpoint &peer : params.peers)
                     t->handle.connect_peer(peer);
             });
+            FlushLog(obj);
             return t;
         }
-        download_dir = s->download_dir;
+        download_dir = !staging_dir.empty() ? staging_dir
+                     : !custom_dir.empty() ? custom_dir
+                     : s->download_dir;
         /* The session must not end between here and the insertion below. */
         s->adding++;
+    }
+
+    const bool dir_ok = !staging_dir.empty() ? PrepareStagingDir(staging_dir)
+                      : !custom_dir.empty() ? MakeDirs(custom_dir, 0755)
+                      : true;
+    if (!dir_ok)
+    {
+        err = "could not create download folder";
+        std::lock_guard<std::mutex> lock(g_mutex);
+        s->adding--;
+        return nullptr;
     }
 
     params.save_path = download_dir;
     const std::string name = !params.name.empty() ? params.name
                            : params.ti != nullptr ? params.ti->name() : std::string();
     AddDefaultTrackers(params);
+    /* Do not pass seed_mode or no_verify_files: existing partial files in
+     * .downloading must be hash-checked and resumed on re-add. */
     params.flags &= ~(lt::torrent_flags::auto_managed | lt::torrent_flags::paused
                     | lt::torrent_flags::duplicate_is_error);
     /* Only what is being played is downloaded: readers ask for pieces with
@@ -942,14 +1305,21 @@ TorrentRef Acquire(vlc_object_t *obj, lt::add_torrent_params &&params,
     }
 
     TorrentRef t;
+    std::string move_to;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         s->adding--;
         auto it = s->torrents.find(key);
         if (it != s->torrents.end())
+        {
             t = it->second; /* added by another stream meanwhile */
+            move_to = UpgradeToKeeping(s, t, keep, library_dir);
+        }
         else if ((t = FindByHandle(s, handle)) != nullptr)
-            ; /* libtorrent knew it under another key: one entry per handle */
+        {
+            /* libtorrent knew it under another key: one entry per handle */
+            move_to = UpgradeToKeeping(s, t, keep, library_dir);
+        }
         else
         {
             t = std::make_shared<Torrent>();
@@ -957,16 +1327,79 @@ TorrentRef Acquire(vlc_object_t *obj, lt::add_torrent_params &&params,
             t->key = key;
             t->name = name;
             t->save_path = download_dir;
+            t->keep = keep;
+            t->library_dir = library_dir;
+            t->staging_dir = staging_dir;
             t->added_at = vlc_tick_now();
             s->torrents.emplace(key, t);
+            if (!library_dir.empty())
+                QueueLog(s, "added keeping torrent " + key + " in " + staging_dir
+                         + " (destination " + library_dir + ")");
         }
         t->users++;
         t->idle_since = VLC_TICK_INVALID;
         t->last_user_at = vlc_tick_now();
     }
+    if (!move_to.empty())
+        MoveToStaging(s, t, move_to);
     PublishMetadata(t);
     FlushLog(obj);
     return t;
+}
+
+void KeepFile(const TorrentRef &torrent, int file_index)
+{
+    if (torrent == nullptr || file_index < 0)
+        return;
+
+    bool should_prioritize = false;
+    std::string move_to;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (!IsLibrary(*torrent))
+            return;
+        should_prioritize = torrent->kept_files.insert(file_index).second;
+        if (should_prioritize && g_session != nullptr)
+            QueueLog(g_session, "keeping file " + std::to_string(file_index)
+                     + " of " + torrent->key + " for " + torrent->library_dir);
+        /* If every kept file is already complete on disk (e.g. resumed after
+         * quitting before the move, or upgraded after finishing), move now. */
+        if (AllKeptFilesComplete(*torrent) && !torrent->moving_to_staging
+         && !torrent->moving_to_library && !torrent->moved_to_library
+         && !torrent->move_failed)
+        {
+            torrent->moving_to_library = true;
+            move_to = torrent->library_dir;
+            if (g_session != nullptr)
+                QueueLog(g_session, "moving completed torrent " + torrent->key
+                         + " to " + move_to);
+        }
+    }
+
+    if (should_prioritize)
+        Try([&] {
+            torrent->handle.file_priority(lt::file_index_t(file_index),
+                                          lt::default_priority);
+        });
+
+    if (!move_to.empty())
+    {
+        const bool ok = Try([&] {
+            torrent->handle.move_storage(move_to, lt::move_flags_t::dont_replace);
+        });
+        if (!ok)
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            if (torrent->moving_to_library)
+            {
+                torrent->moving_to_library = false;
+                torrent->move_failed = true;
+            }
+            if (g_session != nullptr)
+                QueueLog(g_session, "could not start storage move to " + move_to
+                         + " (" + torrent->key + ")");
+        }
+    }
 }
 
 void Release(TorrentRef &torrent)

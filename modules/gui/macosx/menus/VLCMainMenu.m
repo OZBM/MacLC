@@ -29,9 +29,6 @@
 #import "extensions/NSString+Helpers.h"
 
 #import "library/VLCLibraryController.h"
-#import "library/VLCLibraryWindow.h"
-#import "library/VLCLibraryWindowController.h"
-#import "library/VLCLibraryWindowSplitViewController.h"
 
 #import "main/VLCMain.h"
 
@@ -40,7 +37,6 @@
 #import "menus/MacLCMenuSymbols.h"
 #import "sound/MacLCSoundMode.h"
 #import "sound/MacLCSoundPanelViewController.h"
-#import "menus/MacLCLibraryMenus.h"
 
 #import "panels/VLCAudioEffectsWindowController.h"
 #import "panels/VLCTrackSynchronizationWindowController.h"
@@ -55,8 +51,7 @@
 #import "playqueue/VLCPlayQueueModel.h"
 #import "playqueue/VLCPlayerController.h"
 #import "playqueue/VLCPlayQueueSortingMenuController.h"
-#import "preferences/VLCSimplePrefsController.h"
-#import "settings/MacLCSettingsWindowController.h"
+#import "preferences/prefs.h"
 
 #import "windows/VLCAboutWindowController.h"
 #import "windows/VLCConnectToServerDialog.h"
@@ -64,7 +59,6 @@
 #import "windows/VLCOpenWindowController.h"
 #import "windows/VLCErrorWindowController.h"
 #import "windows/VLCHelpWindowController.h"
-#import "windows/controlsbar/VLCMainWindowControlsBar.h"
 #import "windows/extensions/VLCExtensionsManager.h"
 #import "webvideo/MacLCWebVideoPanelController.h"
 
@@ -75,8 +69,6 @@
 #import "windows/addons/VLCAddonsWindowController.h"
 #import "windows/video/VLCVoutView.h"
 #import "windows/video/VLCVideoOutputProvider.h"
-#import "library/VLCLibrarySegment.h"
-#import "medialib/shell/MacLCLibraryRouter.h"
 
 #import "MacLC-Swift.h"
 
@@ -212,6 +204,18 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
     supportItem.target = self;
     supportItem.image = [MacLCSupport sidebarSymbol];
     [_about.menu insertItem:supportItem atIndex:[_about.menu indexOfItem:_about] + 1];
+
+    if (_prefs != nil && _prefs.menu != nil) {
+        NSMenuItem * const advancedPrefsItem =
+            [[NSMenuItem alloc] initWithTitle:_NS("Advanced Preferences…")
+                                       action:@selector(showAdvancedPreferences:)
+                                keyEquivalent:@""];
+        advancedPrefsItem.target = self;
+        [_prefs.menu insertItem:advancedPrefsItem atIndex:[_prefs.menu indexOfItem:_prefs] + 1];
+    }
+
+    _findItem.target = self;
+    _findItem.action = @selector(focusSearch:);
 
     NSInteger netIndex = [_fileMenu indexOfItem:_open_net];
     if (netIndex != -1) {
@@ -434,12 +438,6 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
     [self updateVideoSubmenuEnablement];
     [self updateAudioSubmenuEnablement];
     [self updateRecentMenuEnablement];
-
-    NSMenu *mainMenu = _fileMenu.supermenu ?: [NSApp mainMenu];
-    NSMenu *view = [MacLCLibraryMenus installInMainMenu:mainMenu
-                                               fileMenu:_fileMenu
-                                               editMenu:_editMenu];
-    _viewMenu = view;
 
     [MacLCMenuSymbols keepMenuImagesVisible];
     [MacLCMenuSymbols applySymbolsToMenu:[NSApp mainMenu]];
@@ -1796,9 +1794,14 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (IBAction)intfOpenAddonSearch:(id)sender
 {
-    /* Watch's own search, in the library window: no window of its own. */
-    [MacLCLibraryRouter showSegmentType:VLCLibraryWatchHomeSegmentType];
-    [VLCMain.sharedInstance.libraryWindow highlightSearchField:sender];
+    /* Watch Home (MacLCSection.watchHome = 18), then focus search. */
+    [MacLCShellHost.shared showSection:18];
+    [MacLCShellHost.shared focusSearch];
+}
+
+- (IBAction)focusSearch:(id)sender
+{
+    [MacLCShellHost.shared focusSearch];
 }
 
 - (void)addonsDidChange:(NSNotification *)aNotification
@@ -1911,9 +1914,15 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (IBAction)showPreferences:(id)sender
 {
-    VLCMain *mainInstance = VLCMain.sharedInstance;
-    NSInteger i_level = [[mainInstance voutProvider] currentStatusWindowLevel];
-    [[mainInstance settingsWindowController] showSettingsWindowWithLevel:i_level];
+    /* Settings (MacLCSection.settings = 1001). */
+    [MacLCShellHost.shared showSection:1001];
+}
+
+- (IBAction)showAdvancedPreferences:(id)sender
+{
+    VLCMain * const mainInstance = VLCMain.sharedInstance;
+    const NSInteger level = mainInstance.voutProvider.currentStatusWindowLevel;
+    [mainInstance.preferences showPrefsWithLevel:level];
 }
 
 - (IBAction)openAddonManager:(id)sender
@@ -1936,13 +1945,13 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (IBAction)showMainWindow:(id)sender
 {
-    [VLCMain.sharedInstance.libraryWindow makeKeyAndOrderFront:sender];
+    [MacLCShellHost.shared showWindow];
 }
 
 - (IBAction)showPlayQueue:(id)sender
 {
-    [VLCMain.sharedInstance.libraryWindowController.window makeKeyAndOrderFront:sender];
-    [VLCMain.sharedInstance.libraryWindow.splitViewController toggleMultifunctionSidebar:self];
+    /* Play Queue (MacLCSection.queue = 1000). */
+    [MacLCShellHost.shared showSection:1000];
 }
 
 #pragma mark - Help and Docs
@@ -1957,7 +1966,7 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (IBAction)showSupport:(id)sender
 {
-    [MacLCSupport presentSheetIn:VLCMain.sharedInstance.libraryWindow completion:nil];
+    [MacLCSupport presentSheetIn:MacLCShellHost.shared.window completion:nil];
 }
 
 - (IBAction)showLicense:(id)sender

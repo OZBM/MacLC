@@ -60,7 +60,7 @@
  * episode, as a sheet on the library window, so a new version can be chosen;
  * the episode's MacLCAddonVideo is found in the title's meta
  * (MacLCAddonStore fetchMetaForItem:), nil for a movie. */
-#import <Foundation/Foundation.h>
+#import <Cocoa/Cocoa.h>
 
 @class MacLCAddonItem;
 @class MacLCAddonStream;
@@ -104,5 +104,15 @@ videoIdentifier:(nullable NSString *)videoIdentifier
 @property (readonly, copy, nullable) NSString *currentEpisodeText;
 
 @end
+
+/// "1 h 41 min" from what add-ons write ("1h 41m", "101 min", "2h"); any
+/// other text unchanged.
+NSString *MacLCFormatRuntime(NSString * _Nullable raw);
+
+/// Plays a title's trailer (the meta's YouTube id or address), resolved as
+/// the YouTube section does and named "<name> — Trailer"; when it cannot, an
+/// alert on window. done runs once it played or failed.
+void MacLCWatchPlayTrailer(NSString *trailer, NSString *name, NSWindow * _Nullable window,
+                           void (^ _Nullable done)(void));
 
 NS_ASSUME_NONNULL_END

@@ -45,30 +45,13 @@
 #include <vlc_variables.h>
 #include <vlc_preparser.h>
 
-#include <Metal/Metal.h>
-
 #import "extensions/NSString+Helpers.h"
 #import "extensions/NSScreen+VLCAdditions.h"
 #import "extensions/NSWindow+VLCAdditions.h"
 
 #import "library/VLCLibraryController.h"
-#import "library/VLCLibraryWindow.h"
 #import "webvideo/MacLCWebVideoPanelController.h"
 #import "addons/MacLCAddons.h"
-#import "addons/MacLCAddonSearchWindowController.h"
-#import "addons/watch/MacLCWatchSections.h"
-#import "youtube/MacLCYouTubeSections.h"
-#import "library/VLCLibraryWindowController.h"
-#import "library/VLCLibraryWindowNavigationSidebarViewController.h"
-#import "medialib/shell/MacLCLibrarySidebarViewController.h"
-#import "library/VLCLibraryWindowSplitViewController.h"
-
-#import "library/VLCLibrarySegment.h"
-
-#import "medialib/data/MacLCLibraryActions.h"
-#import "medialib/data/MacLCLibraryStore.h"
-#import "medialib/sections/MacLCLibrarySectionViewController.h"
-#import "medialib/shell/MacLCLibraryRouter.h"
 
 #import "main/CompatibilityFixes.h"
 #import "main/VLCMain+OldPrefs.h"
@@ -101,9 +84,6 @@
 #import "playqueue/VLCPlaybackContinuityController.h"
 
 #import "preferences/prefs.h"
-#import "preferences/VLCSimplePrefsController.h"
-#import "settings/MacLCSettingsWindowController.h"
-#import "settings/MacLCSettingsSelfTest.h"
 
 #import "views/VLCPlaybackEndViewController.h"
 
@@ -138,8 +118,6 @@ NSString * const kVLCPreferencesVersion = @"VLCPreferencesVersion";
 
     VLCMainMenu *_mainmenu;
     VLCPrefs *_prefs;
-    VLCSimplePrefsController *_sprefs;
-    MacLCSettingsWindowController *_settingsWindowController;
     VLCOpenWindowController *_open;
     VLCCoreDialogProvider *_coredialogs;
     VLCBookmarksWindowController *_bookmarks;
@@ -383,23 +361,6 @@ static VLCMain *sharedInstance = nil;
 
 - (void)applicationWillFinishLaunching:(NSNotification *)aNotification
 {
-    // Only Metal shader in use at the moment is for holiday theming, so only load during this time.
-    // Change this if you are going to add new shaders!
-    if (((VLCApplication *)NSApplication.sharedApplication).winterHolidaysTheming) {
-        _metalDevice = MTLCreateSystemDefaultDevice();
-        NSURL * const libraryURL =
-            [NSBundle.mainBundle URLForResource:@"Shaders" withExtension:@"metallib"];
-        if (libraryURL) {
-            NSError *error = nil;
-            _metalLibrary = [_metalDevice newLibraryWithURL:libraryURL error:&error];
-            if (!_metalLibrary) {
-                NSLog(@"Error creating Metal library: %@", error);
-            }
-        } else {
-            NSLog(@"Error: Could not find Shaders.metallib in the bundle.");
-        }
-    }
-
     _clickerManager = [[VLCClickerManager alloc] init];
 
 #ifdef HAVE_SPARKLE
@@ -423,11 +384,7 @@ static VLCMain *sharedInstance = nil;
 {
     _launched = YES;
 
-    if (_libraryWindowController == nil) {
-        _libraryWindowController = [[VLCLibraryWindowController alloc] initWithLibraryWindow];
-    }
-
-    [_libraryWindowController.window makeKeyAndOrderFront:nil];
+    [MacLCShellHost.shared showWindow];
 
     if (NSScreen.touchInterfaceEnabled) {
         [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidBecomeKeyNotification
@@ -436,7 +393,7 @@ static VLCMain *sharedInstance = nil;
                                                     usingBlock:^(NSNotification * const notification) {
             [(NSWindow *)notification.object installTouchContextMenuGesture];
         }];
-        [_libraryWindowController.window installTouchContextMenuGesture];
+        [MacLCShellHost.shared.window installTouchContextMenuGesture];
     }
 
     /* Play on TV (Chromecast discovery, AirPlay route) starts 2 s later, so
@@ -449,26 +406,8 @@ static VLCMain *sharedInstance = nil;
     });
     [MacLCSoundMode.sharedMode applyToAudioOutput];
 
-    /* Developer hook for headless UI checks: MACLC_DEBUG_OPEN_BROWSE=home opens
-     * the Browse section at launch, MACLC_DEBUG_OPEN_BROWSE=file:///dir/ opens
-     * that folder in it. Unset, it does nothing. */
-    const char * const debugOpenBrowse = getenv("MACLC_DEBUG_OPEN_BROWSE");
-    if (debugOpenBrowse != NULL) {
-        NSString * const target = [NSString stringWithUTF8String:debugOpenBrowse];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            VLCLibraryWindow * const window = (VLCLibraryWindow *)self->_libraryWindowController.window;
-            if ([target hasPrefix:@"file://"]) {
-                [window browseFolderByMrl:target];
-            } else {
-                [window goToBrowseSection:window];
-            }
-        });
-    }
-
-    /* Developer hooks for headless library checks: MACLC_DEBUG_ML_FOLDER=/dir
-     * adds that folder to the media library at launch, and
-     * MACLC_DEBUG_LIBRARY_SECTION=<segment type number> selects that section
-     * of the library window. Unset, they do nothing. */
+    /* Developer hook for headless library checks: MACLC_DEBUG_ML_FOLDER=/dir
+     * adds that folder to the media library at launch. Unset, it does nothing. */
     const char * const debugLibraryFolder = getenv("MACLC_DEBUG_ML_FOLDER");
     if (debugLibraryFolder != NULL && [NSString stringWithUTF8String:debugLibraryFolder] != nil) {
         NSURL * const folderURL =
@@ -477,106 +416,27 @@ static VLCMain *sharedInstance = nil;
             [self.libraryController addFolderWithFileURL:folderURL];
         });
     }
-    /* MACLC_DEBUG_ML_REMOVE_FOLDER=/dir takes a test folder back out of the
-     * library (its media and thumbnails with it). */
-    const char * const debugRemoveFolder = getenv("MACLC_DEBUG_ML_REMOVE_FOLDER");
-    if (debugRemoveFolder != NULL && [NSString stringWithUTF8String:debugRemoveFolder] != nil) {
-        NSURL * const folderURL =
-            [NSURL fileURLWithPath:[NSString stringWithUTF8String:debugRemoveFolder] isDirectory:YES];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [MacLCLibraryStore.sharedStore removeFolderAtURL:folderURL];
-        });
-    }
-    const char * const debugLibrarySection = getenv("MACLC_DEBUG_LIBRARY_SECTION");
-    if (debugLibrarySection != NULL) {
-        const NSInteger segmentType = atoi(debugLibrarySection);
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            VLCLibraryWindow * const window = (VLCLibraryWindow *)self->_libraryWindowController.window;
-            [window.splitViewController.navSidebarViewController selectSegment:segmentType];
-        });
-    }
-    /* MACLC_DEBUG_WATCH=home|movies|shows|favorites|history selects that Watch
-     * section; ":detail" then opens the first featured title's page, ":play"
-     * its page and stream picker (favorites and history: nothing after it). */
-    const char * const debugWatch = getenv("MACLC_DEBUG_WATCH");
-    if (debugWatch != NULL) {
-        NSArray<NSString *> * const parts = [@(debugWatch) componentsSeparatedByString:@":"];
-        NSInteger segmentType = VLCLibraryWatchHomeSegmentType;
-        if ([parts.firstObject isEqualToString:@"movies"])
-            segmentType = VLCLibraryWatchMoviesSegmentType;
-        else if ([parts.firstObject isEqualToString:@"shows"])
-            segmentType = VLCLibraryWatchShowsSegmentType;
-        else if ([parts.firstObject isEqualToString:@"favorites"])
-            segmentType = VLCLibraryWatchFavoritesSegmentType;
-        else if ([parts.firstObject isEqualToString:@"history"])
-            segmentType = VLCLibraryWatchHistorySegmentType;
-        NSString * const then = parts.count > 1 ? parts[1] : @"";
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            VLCLibraryWindow * const window = (VLCLibraryWindow *)self->_libraryWindowController.window;
-            [window.splitViewController.navSidebarViewController selectSegment:segmentType];
-            MacLCLibrarySectionViewController * const section =
-                [MacLCLibraryRouter routerForLibraryWindow:window].currentSection;
-            if (then.length > 0 && [section isKindOfClass:MacLCWatchSectionViewController.class])
-                [(MacLCWatchSectionViewController *)section
-                    debugOpenFirstFeaturedShowingStreams:[then isEqualToString:@"play"]];
-        });
-    }
-
-    /* MACLC_DEBUG_YOUTUBE=home|subscriptions|history|watchlater|liked|playlists[:<page>]
-     * selects that YouTube section; <page> (everything after the first ":")
-     * goes to its -debugOpen:, e.g. "search=swift" or "channel=https://...". */
-    const char * const debugYouTube = getenv("MACLC_DEBUG_YOUTUBE");
-    if (debugYouTube != NULL) {
-        NSString * const spec = @(debugYouTube);
-        const NSRange colon = [spec rangeOfString:@":"];
-        NSString * const name = colon.location == NSNotFound ? spec : [spec substringToIndex:colon.location];
-        NSString * const page = colon.location == NSNotFound ? @"" : [spec substringFromIndex:colon.location + 1];
-        NSInteger segmentType = VLCLibraryYouTubeHomeSegmentType;
-        if ([name isEqualToString:@"subscriptions"])
-            segmentType = VLCLibraryYouTubeSubscriptionsSegmentType;
-        else if ([name isEqualToString:@"history"])
-            segmentType = VLCLibraryYouTubeHistorySegmentType;
-        else if ([name isEqualToString:@"watchlater"])
-            segmentType = VLCLibraryYouTubeWatchLaterSegmentType;
-        else if ([name isEqualToString:@"liked"])
-            segmentType = VLCLibraryYouTubeLikedSegmentType;
-        else if ([name isEqualToString:@"playlists"])
-            segmentType = VLCLibraryYouTubePlaylistsSegmentType;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            VLCLibraryWindow * const window = (VLCLibraryWindow *)self->_libraryWindowController.window;
-            [window.splitViewController.navSidebarViewController selectSegment:segmentType];
-            MacLCLibrarySectionViewController * const section =
-                [MacLCLibraryRouter routerForLibraryWindow:window].currentSection;
-            if (page.length > 0 && [section isKindOfClass:MacLCYouTubeSectionViewController.class])
-                [(MacLCYouTubeSectionViewController *)section debugOpen:page];
-        });
-    }
 
     /* What a new version brings, once, after launch has settled
      * (MACLC_WHATS_NEW=1 shows it every time); never over a film opened
      * from the Finder: it waits for the next launch. */
     if (!_launchedToOpenFiles) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [MacLCWhatsNew presentIfNeededIn:self->_libraryWindowController.window];
+            [MacLCWhatsNew presentIfNeededIn:MacLCShellHost.shared.window];
         });
     }
-    /* The shared SwiftUI interface in its own window, opt-in while it is
-     * tested (MACLC_SWIFTUI_SHELL=1 or the MacLCSwiftUIShell default). */
-    if (MacLCShellHost.isEnabled)
-        [MacLCShellHost.shared showWindow];
     /* MACLC_DEBUG_SUPPORT=1 opens the Support MacLC sheet 2.5 s after launch
      * (headless captures). */
     if (getenv("MACLC_DEBUG_SUPPORT") != NULL) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [MacLCSupport presentSheetIn:self->_libraryWindowController.window completion:nil];
+            [MacLCSupport presentSheetIn:MacLCShellHost.shared.window completion:nil];
         });
     }
 
     /* Developer hooks for headless screenshots:
      * MACLC_DEBUG_APPEARANCE=dark|light forces the appearance,
-     * MACLC_DEBUG_WINDOW_SIZE=<width>x<height> resizes the library window and
-     * MACLC_DEBUG_UP_NEXT=1 opens the Up Next inspector. Unset, they do
-     * nothing. */
+     * MACLC_DEBUG_WINDOW_SIZE=<width>x<height> resizes the main window.
+     * Unset, they do nothing. */
     const char * const debugAppearance = getenv("MACLC_DEBUG_APPEARANCE");
     if (debugAppearance != NULL) {
         NSApp.appearance = [NSAppearance appearanceNamed:strcmp(debugAppearance, "dark") == 0
@@ -589,50 +449,23 @@ static VLCMain *sharedInstance = nil;
         if (sscanf(debugWindowSize, "%dx%d", &width, &height) == 2 && width > 0 && height > 0) {
             /* After the window has restored its own frame. */
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                NSWindow * const window = self->_libraryWindowController.window;
+                NSWindow * const window = MacLCShellHost.shared.window;
+                if (window == nil)
+                    return;
                 const NSRect visible = window.screen.visibleFrame;
                 NSRect frame = NSMakeRect(NSMinX(visible), NSMaxY(visible) - height, width, height);
                 [window setFrame:NSIntersectionRect(frame, visible) display:YES];
             });
         }
     }
-    /* MACLC_DEBUG_FRONT=1 floats the library window over the current Stage
+    /* MACLC_DEBUG_FRONT=1 floats the main window over the current Stage
      * Manager stage without activating MacLC (no keyboard focus is taken), so
      * a background launch can still be captured at full size. */
     if (getenv("MACLC_DEBUG_FRONT") != NULL) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            NSWindow * const window = self->_libraryWindowController.window;
+            NSWindow * const window = MacLCShellHost.shared.window;
             window.level = NSFloatingWindowLevel;
             [window orderFrontRegardless];
-        });
-    }
-    /* MACLC_DEBUG_DUMP_LAYOUT=1 logs, 5 s after launch, the library window's
-     * frame and size limits, its split view items and the menu bar as it is
-     * drawn (hidden items left out, a trailing * marks items with an image),
-     * prefixed with LAYOUTDUMP. */
-    if (getenv("MACLC_DEBUG_DUMP_LAYOUT") != NULL) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            VLCLibraryWindow * const window = (VLCLibraryWindow *)self->_libraryWindowController.window;
-            NSLog(@"LAYOUTDUMP frame %@ min %@ fitting %@", NSStringFromRect(window.frame),
-                  NSStringFromSize(window.minSize), NSStringFromSize(window.contentView.fittingSize));
-            for (NSSplitViewItem * const item in window.splitViewController.splitViewItems) {
-                NSLog(@"LAYOUTDUMP item %@ collapsed %d frame %@", item.viewController.className,
-                      item.isCollapsed, NSStringFromRect(item.viewController.view.frame));
-            }
-            for (NSMenuItem * const top in NSApp.mainMenu.itemArray) {
-                NSMutableArray * const titles = [NSMutableArray array];
-                for (NSMenuItem * const item in top.submenu.itemArray) {
-                    /* Never drawn. AppKit adds hidden copies of Start
-                     * Dictation… and Emoji & Symbols to the Edit menu only so
-                     * that their other shortcuts (fn-D, ⌃⌘Space, fn-E) work. */
-                    if (item.isHidden) {
-                        continue;
-                    }
-                    [titles addObject:item.isSeparatorItem ? @"|" : [NSString stringWithFormat:@"%@%@", item.title,
-                        item.image != nil ? @"*" : @""]];
-                }
-                NSLog(@"LAYOUTDUMP menu %@: %@", top.submenu.title, [titles componentsJoinedByString:@", "]);
-            }
         });
     }
     /* MACLC_DEBUG_STATS=1 opens Stats for Nerds 5 s after launch. */
@@ -659,9 +492,6 @@ static VLCMain *sharedInstance = nil;
                 NSBitmapImageRep *rep = nil;
                 NSView * const content = window.contentView;
                 if (getenv("MACLC_DEBUG_SNAPSHOT_LAYERS") != NULL && content.layer != nil) {
-                    /* Views that only set layer properties (the library window's)
-                     * come out blank through cacheDisplayInRect: render their
-                     * layer tree instead. Glass still comes out plain. */
                     const CGFloat scale = window.backingScaleFactor > 0.0 ? window.backingScaleFactor : 2.0;
                     rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
                                                                   pixelsWide:(NSInteger)(NSWidth(content.bounds) * scale)
@@ -691,18 +521,17 @@ static VLCMain *sharedInstance = nil;
             }
         });
     }
-    /* MACLC_DEBUG_SHOW_PANEL=sound|sound-panel|sdr2hdr|hdr|upscale|settings-<pane>[+advanced][:y] opens, after
-     * MACLC_DEBUG_SHOW_PANEL_DELAY seconds (6 by default), the SDR to HDR
-     * popover, the HDR popover or the HDR & Colour settings pane, anchored to
-     * the library window, so headless captures can see them. */
+    /* MACLC_DEBUG_SHOW_PANEL=sound|sound-panel|sdr2hdr|hdr|upscale opens, after
+     * MACLC_DEBUG_SHOW_PANEL_DELAY seconds (6 by default), the requested
+     * popover anchored to the main window, so headless captures can see them. */
     const char * const debugPanel = getenv("MACLC_DEBUG_SHOW_PANEL");
     if (debugPanel != NULL) {
         const char * const debugPanelDelay = getenv("MACLC_DEBUG_SHOW_PANEL_DELAY");
         const double delay = debugPanelDelay != NULL ? atof(debugPanelDelay) : 6.0;
         NSString * const panel = @(debugPanel);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            NSView * const anchor = self->_libraryWindowController.window.contentView;
-            if (anchor == nil && ![panel hasPrefix:@"settings-"])
+            NSView * const anchor = MacLCShellHost.shared.window.contentView;
+            if (anchor == nil)
                 return;
             if ([panel isEqualToString:@"sound"]) {
                 [MacLCSoundPanelViewController showRelativeToView:anchor preferredEdge:NSRectEdgeMinY];
@@ -714,104 +543,7 @@ static VLCMain *sharedInstance = nil;
                 [MacLCHDRPanelViewController showRelativeToView:anchor preferredEdge:NSRectEdgeMinY];
             } else if ([panel isEqualToString:@"upscale"]) {
                 [MacLCUpscalingPanelViewController showRelativeToView:anchor preferredEdge:NSRectEdgeMinY];
-            } else if ([panel hasPrefix:@"settings-"]) {
-                /* settings-<pane identifier>; settings-hdr is the HDR & Colour pane. */
-                NSString *pane = [[panel substringFromIndex:9] componentsSeparatedByCharactersInSet:
-                    [NSCharacterSet characterSetWithCharactersInString:@"+:"]].firstObject;
-                if ([pane isEqualToString:@"hdr"])
-                    pane = @"video-hdr";
-                [self.settingsWindowController showSettingsWindowWithLevel:NSNormalWindowLevel];
-                [self.settingsWindowController selectPaneWithIdentifier:pane];
-                /* settings-hdr+advanced also opens Advanced Options. */
-                if ([panel containsString:@"+advanced"]) {
-                    NSMutableArray<NSView *> * const views =
-                        [NSMutableArray arrayWithObject:self.settingsWindowController.window.contentView];
-                    while (views.count > 0) {
-                        NSView * const view = views.firstObject;
-                        [views removeObjectAtIndex:0];
-                        if ([view isKindOfClass:[NSButton class]]
-                            && [((NSButton *)view).title isEqualToString:_NS("Advanced Options")]) {
-                            [(NSButton *)view performClick:nil];
-                            break;
-                        }
-                        [views addObjectsFromArray:view.subviews];
-                    }
-                }
-                /* settings-hdr:<y> scrolls the pane down to <y> points. */
-                const NSRange colon = [panel rangeOfString:@":"];
-                if (colon.location != NSNotFound) {
-                    const CGFloat y = [[panel substringFromIndex:colon.location + 1] doubleValue];
-                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                        NSMutableArray<NSView *> * const queue =
-                            [NSMutableArray arrayWithObject:self.settingsWindowController.window.contentView];
-                        while (queue.count > 0) {
-                            NSView * const view = queue.firstObject;
-                            [queue removeObjectAtIndex:0];
-                            if ([view isKindOfClass:[NSScrollView class]]
-                                && NSHeight(((NSScrollView *)view).documentView.frame)
-                                   > NSHeight(((NSScrollView *)view).contentView.bounds) + 1.0) {
-                                NSScrollView * const scroll = (NSScrollView *)view;
-                                [scroll.documentView scrollPoint:NSMakePoint(0, scroll.documentView.isFlipped
-                                    ? y : NSHeight(scroll.documentView.frame) - y - NSHeight(scroll.contentView.bounds))];
-                                break;
-                            }
-                            [queue addObjectsFromArray:view.subviews];
-                        }
-                    });
-                }
             }
-        });
-    }
-    /* MACLC_DEBUG_SHOW_FIRST=1 opens the detail of the first item of the
-     * section chosen with MACLC_DEBUG_LIBRARY_SECTION (album, show, artist,
-     * genre or playlist). */
-    if (getenv("MACLC_DEBUG_SHOW_FIRST") != NULL) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            VLCLibraryWindow * const window = (VLCLibraryWindow *)self->_libraryWindowController.window;
-            MacLCLibrarySectionViewController * const section =
-                [MacLCLibraryRouter routerForLibraryWindow:window].currentSection;
-            MacLCLibraryCollection collection;
-            switch (window.librarySegmentType) {
-                case VLCLibraryShowsVideoSubSegmentType: collection = MacLCLibraryCollectionShows; break;
-                case VLCLibraryArtistsMusicSubSegmentType: collection = MacLCLibraryCollectionArtists; break;
-                case VLCLibraryAlbumsMusicSubSegmentType: collection = MacLCLibraryCollectionAlbums; break;
-                case VLCLibraryGenresMusicSubSegmentType: collection = MacLCLibraryCollectionGenres; break;
-                case VLCLibraryPlaylistsSegmentType: collection = MacLCLibraryCollectionPlaylists; break;
-                default: return;
-            }
-            id<VLCMediaLibraryItemProtocol> const item =
-                [MacLCLibraryStore.sharedStore itemsInCollection:collection].firstObject;
-            if (item != nil) {
-                [section showItem:item];
-            }
-        });
-    }
-    /* MACLC_DEBUG_PLAY=album|video plays the first album or video of the
-     * library through the library's own play action; MACLC_DEBUG_LEAVE_VIDEO=1
-     * then goes back from the embedded video to the library. */
-    const char * const debugPlay = getenv("MACLC_DEBUG_PLAY");
-    if (debugPlay != NULL) {
-        const BOOL video = strcmp(debugPlay, "video") == 0;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            id<VLCMediaLibraryItemProtocol> const item = [MacLCLibraryStore.sharedStore
-                itemsInCollection:video ? MacLCLibraryCollectionVideos : MacLCLibraryCollectionAlbums].firstObject;
-            if (item != nil) {
-                [MacLCLibraryActions playItems:@[item] startingAt:0];
-            }
-        });
-    }
-    if (getenv("MACLC_DEBUG_LEAVE_VIDEO") != NULL) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            VLCLibraryWindow * const window = (VLCLibraryWindow *)self->_libraryWindowController.window;
-            if (window.embeddedVideoPlaybackActive) {
-                [window disableVideoPlaybackAppearance];
-            }
-        });
-    }
-    if (getenv("MACLC_DEBUG_UP_NEXT") != NULL) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            VLCLibraryWindow * const window = (VLCLibraryWindow *)self->_libraryWindowController.window;
-            [window.splitViewController toggleMultifunctionSidebar:nil];
         });
     }
 
@@ -833,24 +565,17 @@ static VLCMain *sharedInstance = nil;
         });
     }
 
-    /* Developer hooks for headless checks: MACLC_DEBUG_ADDONS_INSTALL=<address>
-     * installs that add-on at launch (several: separated by spaces), then
-     * MACLC_DEBUG_ADDONS_SEARCH opens Search Add-ons on the query it holds
-     * (prefix "play-movie:" or "play-series:" picks and plays the first
-     * result, "select-movie:" or "select-series:" only picks it). Unset, they
-     * do nothing. */
+    /* Developer hook for headless checks: MACLC_DEBUG_ADDONS_INSTALL=<address>
+     * installs that add-on at launch (several: separated by spaces). Unset, it
+     * does nothing. */
     const char * const debugAddonsInstall = getenv("MACLC_DEBUG_ADDONS_INSTALL");
-    const char * const debugAddonsSearch = getenv("MACLC_DEBUG_ADDONS_SEARCH");
-    if (debugAddonsInstall != NULL || debugAddonsSearch != NULL) {
-        NSArray<NSString *> * const addresses = [@(debugAddonsInstall ?: "")
+    if (debugAddonsInstall != NULL) {
+        NSArray<NSString *> * const addresses = [@(debugAddonsInstall)
             componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-        NSString * const search = debugAddonsSearch != NULL ? @(debugAddonsSearch) : nil;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            dispatch_group_t const installs = dispatch_group_create();
             for (NSString * const address in addresses) {
                 if (address.length == 0)
                     continue;
-                dispatch_group_enter(installs);
                 [MacLCAddonStore.sharedStore installFromAddress:address
                                                      completion:^(MacLCAddon *addon, BOOL __unused replaced, NSError *error) {
                     if (addon != nil)
@@ -858,22 +583,8 @@ static VLCMain *sharedInstance = nil;
                     else
                         msg_Warn(getIntf(), "addons: debug hook could not install %s: %s",
                                  address.UTF8String, error.localizedDescription.UTF8String);
-                    dispatch_group_leave(installs);
                 }];
             }
-            dispatch_group_notify(installs, dispatch_get_main_queue(), ^{
-                if (search == nil)
-                    return;
-                NSString *query = search, *type = nil;
-                for (NSString * const prefix in @[@"play-movie", @"play-series", @"select-movie", @"select-series"]) {
-                    if ([query hasPrefix:[prefix stringByAppendingString:@":"]]) {
-                        type = [prefix hasPrefix:@"play-"] ? [prefix substringFromIndex:5] : prefix;
-                        query = [query substringFromIndex:prefix.length + 1];
-                        break;
-                    }
-                }
-                [MacLCAddonSearchWindowController.sharedController showWindowWithQuery:query autoplayType:type];
-            });
         });
     }
 
@@ -898,9 +609,6 @@ static VLCMain *sharedInstance = nil;
         if ([self processIsTranslated] > 0) {
             msg_Warn(getIntf(), "Process is translated!");
         }
-    }
-    if (getenv("MACLC_SELFTEST") != NULL) {
-        [MacLCSettingsSelfTest runWithIntf:getIntf()];
     }
 }
 
@@ -986,7 +694,7 @@ static VLCMain *sharedInstance = nil;
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)theApplication hasVisibleWindows:(BOOL)hasVisibleWindows
 {
     if (!hasVisibleWindows)
-        [[self libraryWindow] makeKeyAndOrderFront:self];
+        [MacLCShellHost.shared showWindow];
 
     return YES;
 }
@@ -1002,19 +710,6 @@ static VLCMain *sharedInstance = nil;
 - (VLCMainMenu *)mainMenu
 {
     return _mainmenu;
-}
-
-- (VLCLibraryWindow *)libraryWindow
-{
-    return (VLCLibraryWindow *)_libraryWindowController.window;
-}
-
-- (VLCLibraryWindow *)libraryWindowCreatingIfNeeded
-{
-    if (_libraryWindowController == nil && getIntf() != NULL) {
-        _libraryWindowController = [[VLCLibraryWindowController alloc] initWithLibraryWindow];
-    }
-    return (VLCLibraryWindow *)_libraryWindowController.window;
 }
 
 - (VLCLogWindowController *)debugMsgPanel
@@ -1069,22 +764,6 @@ static VLCMain *sharedInstance = nil;
         _convertAndSaveWindow = [[VLCConvertAndSaveWindowController alloc] init];
 
     return _convertAndSaveWindow;
-}
-
-- (VLCSimplePrefsController *)simplePreferences
-{
-    if (!_sprefs)
-        _sprefs = [[VLCSimplePrefsController alloc] init];
-
-    return _sprefs;
-}
-
-- (MacLCSettingsWindowController *)settingsWindowController
-{
-    if (!_settingsWindowController)
-        _settingsWindowController = [[MacLCSettingsWindowController alloc] initWithIntf:_p_intf];
-
-    return _settingsWindowController;
 }
 
 - (VLCPrefs *)preferences

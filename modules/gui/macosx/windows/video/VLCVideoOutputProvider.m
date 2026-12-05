@@ -27,10 +27,10 @@
 #import "extensions/NSScreen+VLCAdditions.h"
 
 #import "library/VLCLibraryDataTypes.h"
-#import "library/VLCLibraryWindow.h"
 
 #import "main/CompatibilityFixes.h"
 #import "main/VLCMain.h"
+#import "MacLC-Swift.h"
 
 #import "os-integration/VLCKeyboardBacklightControl.h"
 
@@ -271,8 +271,6 @@ static int WindowFloatOnTop(vlc_object_t *obj,
     NSUInteger _statusLevelWindowCounter;
     NSInteger _currentWindowLevel;
 
-    BOOL b_mainWindowHasVideo;
-
     VLCPlayerController *_playerController;
 }
 @end
@@ -334,16 +332,15 @@ static int WindowFloatOnTop(vlc_object_t *obj,
 
 - (VLCVideoWindowCommon *)borderlessVideoWindowAsVideoWallpaper:(BOOL)asVideoWallpaper withWindowDecorations:(BOOL)withWindowDecorations
 {
-    VLCMain *mainInstance = VLCMain.sharedInstance;
-
     // videoWallpaper is priorized over !windowDecorations
     msg_Dbg(getIntf(), "Creating background / blank window");
+    NSWindow * const shellWindow = MacLCShellHost.shared.window;
     NSScreen *screen = [NSScreen screenWithDisplayID:(CGDirectDisplayID)var_InheritInteger(getIntf(), "macosx-vdev")];
     if (!screen) {
-        screen = mainInstance.libraryWindow.screen;
+        screen = shellWindow.screen ?: NSScreen.mainScreen;
     }
 
-    NSRect window_rect = asVideoWallpaper ? screen.frame : mainInstance.libraryWindow.frame;
+    NSRect window_rect = asVideoWallpaper ? screen.frame : (shellWindow != nil ? shellWindow.frame : screen.visibleFrame);
     NSUInteger mask = withWindowDecorations ? NSWindowStyleMaskBorderless | NSWindowStyleMaskResizable : NSWindowStyleMaskBorderless;
 
     VLCVideoWindowCommon *newVideoWindow = [[VLCVideoWindowCommon alloc] initWithContentRect:window_rect styleMask:mask backing:NSBackingStoreBuffered defer:YES];
@@ -378,43 +375,6 @@ static int WindowFloatOnTop(vlc_object_t *obj,
     }
 
     return newVideoWindow;
-}
-
-- (VLCVideoWindowCommon *)setupMainLibraryVideoWindow
-{
-    /* One window plays everything. A video output can be requested before
-     * the application finished launching (a file opened from the Finder):
-     * the library window is created for it then. */
-    VLCLibraryWindow * const libraryWindow = [VLCMain.sharedInstance libraryWindowCreatingIfNeeded];
-    if (libraryWindow == nil) {
-        return nil;
-    }
-
-    /* Registrations a finished video left on the window (the audio
-     * decorative view and the end-of-playback screen keep theirs): the new
-     * video takes the window over, without cascading it as a second one. */
-    for (NSValue * const key in [_voutWindows allKeysForObject:libraryWindow]) {
-        [_voutWindows removeObjectForKey:key];
-    }
-
-    b_mainWindowHasVideo = YES;
-    return libraryWindow;
-}
-
-/* The library window is taken only while a video output still draws in it;
- * the registration of a video that ended does not count. */
-- (BOOL)libraryWindowShowsLiveVideo
-{
-    if (!b_mainWindowHasVideo) {
-        return NO;
-    }
-    vout_thread_t * const p_vout =
-        VLCMain.sharedInstance.libraryWindow.videoViewController.voutView.voutThread; /* held */
-    if (p_vout == NULL) {
-        return NO;
-    }
-    vout_Release(p_vout);
-    return YES;
 }
 
 - (VLCVideoWindowCommon *)setupDetachedVideoWindow
@@ -471,17 +431,6 @@ static int WindowFloatOnTop(vlc_object_t *obj,
         return [self borderlessVideoWindowAsVideoWallpaper:videoWallpaper withWindowDecorations:windowDecorations];
     }
 
-    BOOL isEmbedded = var_InheritBool(getIntf(), "embedded-video") && ![self libraryWindowShowsLiveVideo];
-    if (isEmbedded) {
-        VLCVideoWindowCommon * const libraryVideoWindow =
-            [self setupMainLibraryVideoWindow];
-        /* Fall through to a detached window if the library window is not
-         * available (yet). */
-        if (libraryVideoWindow != nil) {
-            return libraryVideoWindow;
-        }
-    }
-
     return [self setupDetachedVideoWindow];
 }
 
@@ -516,19 +465,14 @@ static int WindowFloatOnTop(vlc_object_t *obj,
 - (void)setupPositionAndSizeForVideoWindow:(VLCVideoWindowCommon *)videoWindow
                                 atPosition:(NSRect)videoViewPosition
 {
-    BOOL isEmbedded = [videoWindow isKindOfClass:[VLCLibraryWindow class]];
     BOOL multipleVoutWindows = _voutWindows.count > 0;
     NSSize videoViewSize = NSMakeSize(videoViewPosition.size.width, videoViewPosition.size.height);
 
     // set (only!) window origin if specified, before the window is fitted
     // to the video around its centre
-    if (!isEmbedded) {
-        [self setupWindowOriginForVideoWindow:videoWindow
-                                   atPosition:videoViewPosition];
-    }
+    [self setupWindowOriginForVideoWindow:videoWindow
+                               atPosition:videoViewPosition];
 
-    // the library window only records the size here: it fits itself when it
-    // enters video mode, right after
     if (videoViewSize.width > 0. && videoViewSize.height > 0.
         && [videoWindow isKindOfClass:[VLCFullVideoViewWindow class]]) {
         [(VLCFullVideoViewWindow *)videoWindow setNativeVideoSize:videoViewSize];
@@ -539,6 +483,7 @@ static int WindowFloatOnTop(vlc_object_t *obj,
         [self cascadeVoutWindowsForVideoWindow:videoWindow];
     }
 
+    [NSApp activate];
     [videoWindow makeKeyAndOrderFront: self];
 }
 
@@ -563,10 +508,7 @@ static int WindowFloatOnTop(vlc_object_t *obj,
     voutView.voutThread = p_vout;
     voutView.voutWindow = p_wnd;
     videoWindow.hasActiveVideo = YES;
-    if (videoWindow.class == VLCLibraryWindow.class)
-        [(VLCLibraryWindow *)videoWindow enableVideoPlaybackAppearance];
     _playerController.activeVideoPlayback = YES;
-    VLCMain.sharedInstance.libraryWindow.nonembedded = !b_mainWindowHasVideo;
 }
 
 - (void)setupFullscreenStartIfNeededForVout:(VLCVoutView *)voutView
@@ -669,9 +611,6 @@ static int WindowFloatOnTop(vlc_object_t *obj,
         videoWindow.videoViewController.endViewDismissHandler = ^{
             [self handleVideoCloseForDisplay:key];
         };
-        if (videoWindow.class == VLCLibraryWindow.class) {
-            b_mainWindowHasVideo = NO;
-        }
     } else if (!decorativeViewVisible) {
         [self handleVideoCloseForDisplay:key];
     }
@@ -693,28 +632,7 @@ static int WindowFloatOnTop(vlc_object_t *obj,
         if (!b_native && (videoWindow.fullscreen || videoWindow.inFullscreenTransition))
             [videoWindow leaveFullscreenWithAnimation:NO];
 
-        // native fullscreen window will not be closed if
-        // fullscreen was triggered without video
-        if (b_native
-            && videoWindow.class == VLCLibraryWindow.class
-            && videoWindow.fullscreen
-            && videoWindow.windowShouldExitFullscreenWhenFinished) {
-            [videoWindow toggleFullScreen:self];
-        }
-
-        if (videoWindow.class == VLCLibraryWindow.class) {
-            // If `embeddedVideoPlaybackActive` is already `NO`, the user navigated back
-            // while playback was ongoing - `disableVideoPlaybackAppearance` was already
-            // called at that point, so nothing more to do here.
-            // This block is run asynchronously, so the interface may be gone by
-            // now, together with the player the appearance update relies on.
-            if (getIntf() != NULL
-                && ((VLCLibraryWindow *)videoWindow).embeddedVideoPlaybackActive) {
-                [(VLCLibraryWindow *)videoWindow disableVideoPlaybackAppearance];
-            }
-        } else {
-            [videoWindow close];
-        }
+        [videoWindow close];
     } completionHandler:nil];
 
     // the window no longer shows this video: forget its size, so that
@@ -727,14 +645,6 @@ static int WindowFloatOnTop(vlc_object_t *obj,
     if (_voutWindows.count == 0) {
         _playerController.activeVideoPlayback = NO;
         _statusLevelWindowCounter = 0;
-    }
-
-    if ([videoWindow class] == [VLCLibraryWindow class]) {
-        b_mainWindowHasVideo = NO;
-
-        // video in main window might get stopped while another vout is open
-        if (_voutWindows.count > 0)
-            VLCMain.sharedInstance.libraryWindow.nonembedded = YES;
     }
 }
 
@@ -825,8 +735,6 @@ static int WindowFloatOnTop(vlc_object_t *obj,
     }
 
     if (b_nativeFullscreenMode) {
-        if(!o_current_window)
-            o_current_window = VLCMain.sharedInstance.libraryWindow ;
         if (o_current_window == nil)
             return;
 
@@ -876,9 +784,6 @@ static int WindowFloatOnTop(vlc_object_t *obj,
     } else {
         _currentStatusWindowLevel = i_level + 1;
     }
-
-    VLCMain *main = VLCMain.sharedInstance;
-    [[main libraryWindow] setWindowLevel:i_level];
 
     [NSNotificationCenter.defaultCenter postNotificationName:VLCWindowShouldUpdateLevel object:self userInfo:@{VLCWindowLevelKey : @(_currentWindowLevel)}];
 }

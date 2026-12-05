@@ -24,7 +24,7 @@
 #import "playqueue/VLCPlayQueueController.h"
 #import "playqueue/VLCPlayerController.h"
 #import "windows/video/VLCVideoOutputProvider.h"
-#import "settings/MacLCSettingsWindowController.h"
+#import "MacLC-Swift.h"
 #import "hdr/MacLCHDRController.h"
 #import "hdr/MacLCHDRPanelViewController.h"
 #import "hdr/MacLCExpansionCurveView.h"
@@ -721,11 +721,7 @@ static __weak NSView *gAnchor;
 - (void)openSettings:(id)sender
 {
     [MacLCSDRToHDRPanelViewController closePanel];
-
-    MacLCSettingsWindowController *swc = VLCMain.sharedInstance.settingsWindowController;
-    NSInteger i_level = VLCMain.sharedInstance.voutProvider.currentStatusWindowLevel;
-    [swc showSettingsWindowWithLevel:i_level];
-    [swc selectPaneWithIdentifier:@"video-hdr"];
+    [MacLCShellHost.shared showSection:1001];
 }
 
 @end

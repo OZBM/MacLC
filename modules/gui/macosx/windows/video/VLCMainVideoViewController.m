@@ -32,9 +32,6 @@
 
 #import "library/VLCInputItem.h"
 #import "library/VLCLibraryDataTypes.h"
-#import "library/VLCLibraryWindow.h"
-#import "library/VLCLibraryWindowSidebarRootViewController.h"
-#import "library/VLCLibraryWindowSplitViewController.h"
 
 #import "main/VLCMain.h"
 
@@ -802,11 +799,6 @@ static const CGFloat VLCMainVideoTopButtonGap = 14.0;
 
 - (void)updatePlayQueueToggleState
 {
-    VLCLibraryWindow * const libraryWindow = (VLCLibraryWindow*)self.view.window;
-    if (libraryWindow != nil && _displayLibraryControls) {
-        const BOOL sidebarCollapsed = libraryWindow.splitViewController.multifunctionSidebarItem.isCollapsed;
-        self.playQueueButton.state = sidebarCollapsed ? NSControlStateValueOff : NSControlStateValueOn;
-    }
 }
 
 - (NSRect)windowButtonsRect
@@ -1009,18 +1001,11 @@ static const CGFloat VLCMainVideoTopButtonGap = 14.0;
     dispatch_async(dispatch_get_main_queue(), ^{
         presentVcAsPip();
     });
-
-    if ([window isKindOfClass:VLCLibraryWindow.class]) {
-        [self returnToLibrary:self];
-    }
 }
 
 - (IBAction)togglePlayQueue:(id)sender
 {
-    VLCLibraryWindow * const libraryWindow = (VLCLibraryWindow*)self.view.window;
-    if (libraryWindow != nil) {
-        [libraryWindow.splitViewController toggleMultifunctionSidebar:self];
-    }
+    [MacLCShellHost.shared showSection:1000];
 }
 
 - (IBAction)returnToLibrary:(id)sender
@@ -1029,11 +1014,7 @@ static const CGFloat VLCMainVideoTopButtonGap = 14.0;
         [self.playbackEndViewController.countdownTimer invalidate];
         [self.playbackEndViewController.view removeFromSuperview];
     }
-    if (self.view.window.class == VLCLibraryWindow.class) {
-        [(VLCLibraryWindow *)self.view.window disableVideoPlaybackAppearance];
-    } else {
-        [self.view.window close];
-    }
+    [self.view.window close];
 }
 
 - (nullable NSView *)acquireVideoView
@@ -1130,9 +1111,6 @@ static const CGFloat VLCMainVideoTopButtonGap = 14.0;
     NSWindow * const window = self.retainedWindow;
     pip.replacementWindow = window;
     pip.replacementRect = self.view.frame;
-    if ([window isKindOfClass:VLCLibraryWindow.class]) {
-        [(VLCLibraryWindow *)window enableVideoPlaybackAppearance];
-    }
     [window makeKeyAndOrderFront:window];
     self.retainedWindow = nil;
 }

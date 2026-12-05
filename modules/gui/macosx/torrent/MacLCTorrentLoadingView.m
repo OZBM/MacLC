@@ -27,8 +27,8 @@
 #import "addons/watch/MacLCWatchComponents.h"
 #import "addons/watch/MacLCWatchPlayback.h"
 #import "extensions/NSString+Helpers.h"
-#import "library/VLCLibraryWindow.h"
 #import "main/VLCMain.h"
+#import "MacLC-Swift.h"
 #import "playqueue/VLCPlayQueueController.h"
 #import "playqueue/VLCPlayerController.h"
 #import "theme/MacLCDesign.h"
@@ -931,11 +931,9 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
         relative = _controlsView.superview == host ? _controlsView : nil;
         inHost = YES;
     } else {
-        for (NSWindow * const window in NSApp.windows) {
-            if ([window isKindOfClass:VLCLibraryWindow.class] && window.isVisible) {
-                target = ((VLCLibraryWindow *)window).libraryTargetView;
-                break;
-            }
+        NSWindow * const shellWindow = MacLCShellHost.shared.window;
+        if (shellWindow != nil && shellWindow.isVisible) {
+            target = shellWindow.contentView;
         }
     }
     if (target == nil || target.window == nil) {
@@ -986,10 +984,7 @@ static NSString *MLCCount(NSInteger n, NSString *one, NSString *many)
     NSAppearance * const previous = _appearanceBeforeOverlay;
     _darkenedWindow = nil;
     _appearanceBeforeOverlay = nil;
-    /* Once the video shows, it keeps the window dark and restores it itself. */
-    if (window == nil ||
-        ([window isKindOfClass:VLCLibraryWindow.class] &&
-         ((VLCLibraryWindow *)window).embeddedVideoPlaybackActive))
+    if (window == nil)
         return;
     window.appearance = previous;
 }

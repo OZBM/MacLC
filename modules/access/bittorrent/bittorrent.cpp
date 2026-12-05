@@ -130,16 +130,6 @@ vlc_module_end()
 namespace
 {
 
-/* files() became layout() in libtorrent 2.1. */
-const lt::file_storage &FilesOf(const lt::torrent_info &info)
-{
-#if LIBTORRENT_VERSION_NUM >= 20100
-    return info.layout();
-#else
-    return info.files();
-#endif
-}
-
 /* A torrent file is a bencoded dictionary with an "info" dictionary. The
  * first byte is cheap to check on every file VLC opens; the rest only when
  * it is a 'd'. */
@@ -400,7 +390,9 @@ std::string Rates(const TorrentRef &t)
 
 std::string MetadataPath(vlc_object_t *obj, const std::string &key)
 {
-    const std::string dir = DownloadDir(obj);
+    /* Keep the metadata cache in the session folder, never in a per-item
+     * library folder. */
+    const std::string dir = DownloadDir(VLC_OBJECT(vlc_object_instance(obj)));
     if (dir.empty())
         return std::string();
     const std::string metadata = dir + "/Metadata";
@@ -933,14 +925,21 @@ std::vector<int> Untime(Reader *r)
 
 /* Pieces a reader stops wanting. The first and the last piece of its file
  * can hold the end or the start of another file, which someone else may be
- * reading: those keep their priority. */
+ * reading: those keep their priority. For a keeping torrent, pieces step
+ * back down to default_priority instead of dont_download so the whole file
+ * still finishes in the background. */
 void Drop(Reader *r, const std::vector<int> &pieces)
 {
+    Lock();
+    const bool keeping = IsLibrary(*r->torrent);
+    Unlock();
+    const lt::download_priority_t priority =
+        keeping ? lt::default_priority : lt::dont_download;
     std::vector<int> dropped;
     for (int k : pieces)
         if (k != r->first_piece && k != r->last_piece)
             dropped.push_back(k);
-    Try([&] { SetPriority(r->torrent->handle, dropped, lt::dont_download); });
+    Try([&] { SetPriority(r->torrent->handle, dropped, priority); });
 }
 
 /* A read near the end of the file while the window is elsewhere: a demuxer
@@ -969,7 +968,9 @@ void Detour(Reader *r, int piece)
 
 /* The priority of a piece `distance` pieces ahead of the reader: 7 for the
  * one being waited for, then one step lower each time the distance doubles
- * (6 for the next 2, 5 for the next 4...), down to 1.
+ * (6 for the next 2, 5 for the next 4...), down to 1 (or 5 when keeping,
+ * so the playback window stays strictly above the rest of the file at
+ * default_priority = 4).
  *
  * libtorrent requests deadline pieces once a second only. In between, its
  * piece picker keeps the peers' queues full on its own, from the highest
@@ -979,10 +980,11 @@ void Detour(Reader *r, int piece)
  * sequential mode would fix that, but libtorrent 2.1.1 does not extend its
  * range when a piece goes from priority 0 to more (piece_picker.cpp,
  * set_piece_priority(), unlike 2.0), and every piece starts at 0 here. */
-lt::download_priority_t PriorityAt(int distance)
+lt::download_priority_t PriorityAt(int distance, bool keeping = false)
 {
+    const int floor = keeping ? static_cast<int>(static_cast<std::uint8_t>(lt::default_priority)) + 1 : 1;
     int level = 7;
-    for (int d = distance + 1; d > 1 && level > 1; d >>= 1)
+    for (int d = distance + 1; d > 1 && level > floor; d >>= 1)
         level--;
     return lt::download_priority_t(static_cast<std::uint8_t>(level));
 }
@@ -1043,6 +1045,7 @@ void Schedule(Reader *r, int piece)
     std::vector<std::pair<int, int>> deadlines;
     std::vector<std::pair<lt::piece_index_t, lt::download_priority_t>> priorities;
     Lock();
+    const bool keeping = IsLibrary(*r->torrent);
     const int from = jump ? piece : std::max(r->window_end, piece);
     if (!jump && !r->torrent->have[piece])
         deadlines.emplace_back(piece, 0); /* now the most urgent one */
@@ -1051,7 +1054,7 @@ void Schedule(Reader *r, int piece)
             deadlines.emplace_back(k, (k - piece) * step);
     for (int k = piece + 1; k < end; k++)
         if (!r->torrent->have[k])
-            priorities.emplace_back(lt::piece_index_t(k), PriorityAt(k - piece));
+            priorities.emplace_back(lt::piece_index_t(k), PriorityAt(k - piece, keeping));
     Unlock();
 
     r->head = piece;
@@ -1119,11 +1122,12 @@ void Extend(Reader *r)
     std::vector<std::pair<int, int>> deadlines;
     std::vector<std::pair<lt::piece_index_t, lt::download_priority_t>> priorities;
     Lock();
+    const bool keeping = IsLibrary(*r->torrent);
     for (int k = r->window_end; k < end; k++)
         if (!r->torrent->have[k])
         {
             deadlines.emplace_back(k, (k - r->head) * step);
-            priorities.emplace_back(lt::piece_index_t(k), PriorityAt(k - r->head));
+            priorities.emplace_back(lt::piece_index_t(k), PriorityAt(k - r->head, keeping));
         }
     Unlock();
     r->window_end = end;
@@ -1549,7 +1553,8 @@ static void Teardown(Reader *r)
         }
         Unlock();
 
-        /* Stop fetching what nobody plays any more. */
+        /* Stop fetching what nobody plays any more; for a keeping torrent,
+         * Drop() restores default_priority so the file still completes. */
         if (alone)
             Drop(r, Untime(r));
         if (nobody)
@@ -1666,12 +1671,15 @@ static int ExtractorOpen(vlc_object_t *obj)
         if (gated)
             r->window_bytes = std::max(kMinWindow, plan.need + kGateMargin);
 
-        /* The file stays at priority 0: only pieces with a deadline (the
-         * window ahead of the reader and the end of the file) are asked
-         * for, so peers serve them in deadline order. A file downloaded at
-         * normal priority fills the peers' request queues with pieces the
-         * player does not need yet, and the one it waits for comes last
-         * (set_piece_deadline raises its piece to the top priority). */
+        /* In library mode the whole opened file gets default_priority first so
+         * libtorrent completes it in the background, and the deadline window
+         * sits at higher priorities above it. Otherwise the file stays at
+         * priority 0: only pieces with a deadline (the window ahead of the
+         * reader and the end of the file) are asked for, so peers serve them
+         * in deadline order. A file downloaded at normal priority without a
+         * higher window fills peers' request queues with pieces the player
+         * does not need yet. */
+        KeepFile(t, index);
         Schedule(r.get(), r->first_piece);
         if (WantsTail(name))
             PrefetchTail(r.get());

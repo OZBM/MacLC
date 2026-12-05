@@ -23,8 +23,9 @@
 #import "VLCConnectToServerDialog.h"
 
 #import "extensions/NSString+Helpers.h"
-#import "library/VLCLibraryWindow.h"
 #import "main/VLCMain.h"
+#import "playqueue/VLCPlayQueueController.h"
+#import "windows/VLCOpenInputMetadata.h"
 
 #import <vlc_modules.h>
 
@@ -122,7 +123,9 @@ static const NSUInteger VLCConnectToServerMaxRecents = 8;
         return;
 
     [self rememberRecent:mrl];
-    [VLCMain.sharedInstance.libraryWindow browseFolderByMrl:mrl];
+    VLCOpenInputMetadata * const metadata = [[VLCOpenInputMetadata alloc] init];
+    metadata.MRLString = mrl;
+    [VLCMain.sharedInstance.playQueueController addPlayQueueItems:@[metadata]];
 }
 
 #pragma mark - combo box data source (recent servers)

@@ -22,19 +22,7 @@
 
 #import "VLCUIUnits.h"
 
-#import "extensions/NSWindow+VLCAdditions.h"
-
-#import "library/VLCLibraryCollectionViewFlowLayout.h"
-#import "library/VLCLibraryCollectionViewItem.h"
-#import "library/VLCLibraryWindow.h"
-
-#import "main/VLCMain.h"
-
 #import "theme/MacLCDesign.h"
-
-#import "views/VLCBottomBarView.h"
-
-#import "windows/controlsbar/VLCControlsBarCommon.h"
 
 NSString * const VLCLibraryCollectionViewItemAdjustmentKey = @"VLCLibraryCollectionViewItemAdjustmentKey";
 
@@ -177,72 +165,6 @@ NSString * const VLCLibraryCollectionViewItemAdjustmentKey = @"VLCLibraryCollect
     return NSEdgeInsetsMake(inset, inset, inset, inset);
 }
 
-+ (const NSSize)adjustedCollectionViewItemSizeForCollectionView:(NSCollectionView *)collectionView
-                                                     withLayout:(VLCLibraryCollectionViewFlowLayout *)collectionViewLayout
-                                           withItemsAspectRatio:(VLCLibraryCollectionViewItemAspectRatio)itemsAspectRatio
-{
-    return [self adjustedItemSizingForCollectionView:collectionView
-                                          withLayout:collectionViewLayout
-                                withItemsAspectRatio:itemsAspectRatio].itemSize;
-}
-
-+ (VLCCollectionViewItemSizing *)adjustedItemSizingForCollectionView:(NSCollectionView *)collectionView
-                                                          withLayout:(VLCLibraryCollectionViewFlowLayout *)collectionViewLayout
-                                                withItemsAspectRatio:(VLCLibraryCollectionViewItemAspectRatio)itemsAspectRatio
-{
-    const NSEdgeInsets sectionInsets = collectionViewLayout.sectionInset;
-    const CGFloat interItemSpacing = collectionViewLayout.minimumInteritemSpacing;
-    const CGFloat availableWidth =
-        collectionView.bounds.size.width - (sectionInsets.left + sectionInsets.right);
-    const float maxPossibleNumItemsInRow =
-        floor(availableWidth / (VLCUIUnits.dynamicCollectionViewItemMinimumWidth + interItemSpacing));
-    const float minPossibleNumItemsInRow =
-        MIN(ceil(availableWidth / (VLCUIUnits.dynamicCollectionViewItemMaximumWidth + interItemSpacing)), maxPossibleNumItemsInRow);
-
-    const NSInteger adjustment =
-        [NSUserDefaults.standardUserDefaults integerForKey:VLCLibraryCollectionViewItemAdjustmentKey];
-    const uint midPossibleNumItemsInRow =
-        round((minPossibleNumItemsInRow + maxPossibleNumItemsInRow) / 2.0);
-
-    const int unclampedNumItemsInRow = (int)midPossibleNumItemsInRow + (int)adjustment;
-    const uint numItemsInRow = MAX(unclampedNumItemsInRow, VLCUIUnits.collectionViewMinItemsInRow);
-    const NSSize itemSize = [self itemSizeForCollectionView:collectionView
-                                                 withLayout:collectionViewLayout
-                                       withItemsAspectRatio:itemsAspectRatio
-                                     withNumberOfItemsInRow:numItemsInRow];
-
-    VLCCollectionViewItemSizing * const itemSizing = [[VLCCollectionViewItemSizing alloc] init];
-    itemSizing.itemSize = itemSize;
-    itemSizing.rowItemCount = numItemsInRow;
-    itemSizing.unclampedRowItemCount = unclampedNumItemsInRow;
-    return itemSizing;
-}
-
-+ (const NSSize)itemSizeForCollectionView:(NSCollectionView *)collectionView
-                               withLayout:(VLCLibraryCollectionViewFlowLayout *)collectionViewLayout
-                     withItemsAspectRatio:(VLCLibraryCollectionViewItemAspectRatio)itemsAspectRatio
-                   withNumberOfItemsInRow:(uint)numItemsInRow
-{
-    NSParameterAssert(numItemsInRow > 0 && collectionView && collectionViewLayout);
-
-    const NSEdgeInsets sectionInsets = collectionViewLayout.sectionInset;
-    const CGFloat interItemSpacing = collectionViewLayout.minimumInteritemSpacing;
-
-    const CGFloat rowOfItemsWidth = collectionView.bounds.size.width -
-                                    (sectionInsets.left +
-                                     sectionInsets.right +
-                                     (interItemSpacing * (numItemsInRow - 1)) +
-                                     1);
-
-    const CGFloat itemWidth = MAX(rowOfItemsWidth / numItemsInRow, 1);
-    const CGFloat itemHeight = itemsAspectRatio == VLCLibraryCollectionViewItemAspectRatioDefaultItem 
-        ? itemWidth + VLCUIUnits.mediaItemCollectionViewItemFooterTextHeight
-        : (itemWidth * VLCUIUnits.videoItemCollectionViewImageViewAspectRatioMultiplier) 
-            + VLCUIUnits.mediaItemCollectionViewItemFooterTextHeight;
-
-    return NSMakeSize(itemWidth, itemHeight);
-}
-
 + (const CGFloat)carouselViewVideoItemViewWidth
 {
     return self.carouselViewItemViewHeight / 9 * 16;
@@ -255,15 +177,6 @@ NSString * const VLCLibraryCollectionViewItemAdjustmentKey = @"VLCLibraryCollect
 
 + (const CGFloat)libraryWindowContentSafeTopInset
 {
-    VLCLibraryWindow * const libraryWindow = VLCMain.sharedInstance.libraryWindow;
-    if (@available(macOS 11.0, *)) {
-        return libraryWindow.contentView.safeAreaInsets.top;
-    }
-
-    if (libraryWindow.styleMask & NSWindowStyleMaskFullSizeContentView) {
-        return libraryWindow.contentView.frame.size.height - libraryWindow.contentLayoutRect.size.height;
-    }
-
     return 0;
 }
 

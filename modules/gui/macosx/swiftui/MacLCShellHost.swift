@@ -18,11 +18,10 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
  *****************************************************************************/
 
-/* The MacLCUI interface (the one iPhone, iPad and Vision Pro use) in a window
- * of the Mac app, over the plugin's own engine: MacLCPluginPlayerBackend,
- * MacLCPluginLibraryBackend and MacLCPluginSettingsBackend. Video keeps
- * playing in the plugin's video window (hostsVideo = false). Opt-in while it
- * is tested: MACLC_SWIFTUI_SHELL=1, or the MacLCSwiftUIShell default. */
+/* The MacLCUI interface (the one iPhone, iPad and Vision Pro use) in the Mac
+ * app's main window, over the plugin's own engine: MacLCPluginPlayerBackend,
+ * MacLCPluginLibraryBackend and MacLCPluginSettingsBackend. Video plays in the
+ * plugin's detached video window (hostsVideo = false). */
 
 import AppKit
 import SwiftUI
@@ -31,12 +30,7 @@ import SwiftUI
 final class MacLCShellHost: NSObject {
     @objc static let shared = MacLCShellHost()
 
-    @objc static var isEnabled: Bool {
-        ProcessInfo.processInfo.environment["MACLC_SWIFTUI_SHELL"] == "1"
-            || UserDefaults.standard.bool(forKey: "MacLCSwiftUIShell")
-    }
-
-    private var window: NSWindow?
+    @objc private(set) var window: NSWindow?
 
     private lazy var app: MacLCAppModel = {
         let engine = MacLCPluginPlayerBackend()
@@ -54,6 +48,13 @@ final class MacLCShellHost: NSObject {
             guard let videoWindow = NSClassFromString("VLCVideoWindowCommon") else { return }
             NSApp.windows.first { $0.isKind(of: videoWindow) && $0.isVisible }?.makeKeyAndOrderFront(nil)
         }
+        // A new movie or episode brings an already open video window back in
+        // front of the shell; a new window comes forward on its own.
+        NotificationCenter.default.addObserver(
+            forName: NSNotification.Name("VLCPlayerCurrentMediaItemChanged"), object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { model.openPlayer() }
+        }
         return model
     }()
 
@@ -67,5 +68,33 @@ final class MacLCShellHost: NSObject {
             self.window = window
         }
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc func showSection(_ rawValue: Int) {
+        if let section = MacLCSection(rawValue: rawValue) {
+            app.section = section
+        }
+        showWindow()
+    }
+
+    @objc func focusSearch() {
+        showWindow()
+        guard let window else { return }
+        if let searchItem = window.toolbar?.items.compactMap({ $0 as? NSSearchToolbarItem }).first {
+            searchItem.beginSearchInteraction()
+            return
+        }
+        if let field = Self.firstSearchField(in: window.contentView) {
+            window.makeFirstResponder(field)
+        }
+    }
+
+    private static func firstSearchField(in view: NSView?) -> NSSearchField? {
+        guard let view else { return nil }
+        if let field = view as? NSSearchField { return field }
+        for subview in view.subviews {
+            if let found = firstSearchField(in: subview) { return found }
+        }
+        return nil
     }
 }
