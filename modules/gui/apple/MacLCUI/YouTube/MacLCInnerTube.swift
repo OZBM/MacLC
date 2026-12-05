@@ -47,7 +47,10 @@ public enum MacLCInnerTube {
     }
 
     public struct PlayerStream: Hashable, Sendable {
-        public var streamURL: URL
+        /// The HLS master playlist; nil when YouTube sent only separate files.
+        public var streamURL: URL?
+        /// A DASH manifest over those separate files, for libvlc to play from a file.
+        public var dashManifest: String? = nil
         public var title: String?
         public var channelName: String?
         public var channelID: String?
@@ -343,9 +346,10 @@ public enum MacLCInnerTube {
             throw YouTubeError(kind: .failed, title: "Can't play this video", detail: reason)
         }
 
-        guard let streamingData = root["streamingData"] as? [String: Any],
-              let hlsString = streamingData["hlsManifestUrl"] as? String,
-              let hlsURL = URL(string: hlsString) else {
+        let streamingData = root["streamingData"] as? [String: Any] ?? [:]
+        let hlsURL = (streamingData["hlsManifestUrl"] as? String).flatMap(URL.init(string:))
+        let dash = hlsURL == nil ? dashManifest(for: streamingData) : nil
+        guard hlsURL != nil || dash != nil else {
             throw YouTubeError(
                 kind: .failed,
                 title: "Can't play this video",
@@ -360,11 +364,66 @@ public enum MacLCInnerTube {
 
         return PlayerStream(
             streamURL: hlsURL,
+            dashManifest: dash,
             title: details?["title"] as? String,
             channelName: details?["author"] as? String,
             channelID: details?["channelId"] as? String,
             duration: max(0, duration)
         )
+    }
+
+
+    /// Some videos (label music) come without HLS, only as separate video and
+    /// audio files. googlevideo refuses open-ended requests for those files, so
+    /// they are described as DASH on-demand: libvlc then asks for bounded byte
+    /// ranges and plays video and audio on one clock. H.264 and AAC only, which
+    /// every Apple device decodes in hardware.
+    static func dashManifest(for streamingData: [String: Any]) -> String? {
+        let formats = streamingData["adaptiveFormats"] as? [[String: Any]] ?? []
+        func range(_ value: Any?) -> String? {
+            guard let range = value as? [String: Any],
+                  let start = range["start"] as? String, let end = range["end"] as? String else { return nil }
+            return "\(start)-\(end)"
+        }
+        func escaped(_ text: String) -> String {
+            text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "\"", with: "&quot;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+        }
+        var durationMs = 0
+        func representations(_ prefix: String, codec: String) -> [String] {
+            formats.compactMap { format in
+                guard let mime = format["mimeType"] as? String, mime.hasPrefix(prefix), mime.contains(codec),
+                      let url = format["url"] as? String,
+                      let initRange = range(format["initRange"]), let indexRange = range(format["indexRange"]),
+                      let codecs = mime.split(separator: "\"").dropFirst().first else { return nil }
+                durationMs = max(durationMs, Int(format["approxDurationMs"] as? String ?? "") ?? 0)
+                var attributes = "id=\"\(format["itag"] as? Int ?? 0)\" codecs=\"\(codecs)\" bandwidth=\"\(format["bitrate"] as? Int ?? 0)\""
+                if let width = format["width"] as? Int, let height = format["height"] as? Int {
+                    attributes += " width=\"\(width)\" height=\"\(height)\""
+                }
+                if let rate = format["audioSampleRate"] as? String { attributes += " audioSamplingRate=\"\(rate)\"" }
+                return """
+                <Representation \(attributes)><BaseURL>\(escaped(url))</BaseURL>\
+                <SegmentBase indexRange="\(indexRange)"><Initialization range="\(initRange)"/></SegmentBase></Representation>
+                """
+            }
+        }
+        let video = representations("video/mp4", codec: "avc1")
+        let audio = representations("audio/mp4", codec: "mp4a")
+        guard !video.isEmpty, !audio.isEmpty, durationMs > 0 else { return nil }
+        let duration = String(format: "PT%.3fS", Double(durationMs) / 1000)
+        return """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011" \
+        type="static" mediaPresentationDuration="\(duration)" minBufferTime="PT2S"><Period>
+        <AdaptationSet mimeType="video/mp4" subsegmentAlignment="true">
+        \(video.joined(separator: "\n"))
+        </AdaptationSet>
+        <AdaptationSet mimeType="audio/mp4" subsegmentAlignment="true">
+        \(audio.joined(separator: "\n"))
+        </AdaptationSet>
+        </Period></MPD>
+        """
     }
 
     // MARK: - Resolve URL & Account Menu Parsing
@@ -461,7 +520,7 @@ public enum MacLCInnerTube {
         guard let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             return -1
         }
-        let pattern = #"(\d+(?:[.,]\d+)?)\s*([KMBkmb])?"#
+        let pattern = #"(\d+(?:[.,]\d{3})*(?:[.,]\d+)?)\s*([KMBkmb])?"#
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
               let numRange = Range(match.range(at: 1), in: raw) else {
@@ -488,7 +547,8 @@ public enum MacLCInnerTube {
                 numStr = numStr.replacingOccurrences(of: ",", with: "")
             }
         } else {
-            numStr = numStr.replacingOccurrences(of: ",", with: "")
+            // A full count: every separator groups thousands ("1,812,345,678", "1.234").
+            numStr = numStr.filter(\.isNumber)
         }
 
         guard let base = Double(numStr), base.isFinite, base >= 0 else { return -1 }

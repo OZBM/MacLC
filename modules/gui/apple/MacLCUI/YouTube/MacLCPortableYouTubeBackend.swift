@@ -537,11 +537,20 @@ public final class MacLCPortableYouTubeBackend: YouTubeBackend, MacLCAppModelCli
             id: "youtube:\(video.id)",
             title: video.title.isEmpty ? (stream.title ?? video.id) : video.title,
             subtitle: video.channelName ?? stream.channelName,
-            url: stream.streamURL,
+            url: try playableURL(for: stream, videoID: video.id),
             kind: .video,
             duration: duration > 0 ? .seconds(duration) : nil,
             artworkURL: video.thumbnailURL
         )
+    }
+
+    /// The HLS address, or the DASH manifest written where libvlc can open it.
+    private func playableURL(for stream: MacLCInnerTube.PlayerStream, videoID: String) throws -> URL? {
+        if let url = stream.streamURL { return url }
+        guard let manifest = stream.dashManifest else { return nil }
+        let file = FileManager.default.temporaryDirectory.appending(path: "youtube-\(videoID).mpd")
+        try Data(manifest.utf8).write(to: file, options: .atomic)
+        return file
     }
 
     private func scheduleSeek(itemID: String, toSeconds seconds: Double, in app: MacLCAppModel) {

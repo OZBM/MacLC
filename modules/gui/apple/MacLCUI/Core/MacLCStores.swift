@@ -257,6 +257,8 @@ public final class MacLCAppModel {
     public let watch: WatchStore
     public let youtube: YouTubeStore
     public var section: MacLCSection = .home
+    /// iPhone: which section of the Watch and YouTube groups their single tab shows.
+    public var compactScope: [MacLCSection.Group: MacLCSection] = [:]
     /// The full-screen player is up (iPhone, iPad, visionOS; on the Mac the
     /// video window plays this role).
     public var isPlayerPresented = false
@@ -322,6 +324,8 @@ public final class MacLCAppModel {
     /// Plays items from any screen and brings the player up for video.
     public func play(_ items: [MediaItem], startAt index: Int = 0) {
         guard items.indices.contains(index) else { return }
+        // A typed youtube.com or youtu.be address opens the video page, which plays it.
+        if items.count == 1, let url = items[0].url, !url.isFileURL, openYouTubeLink(url) { return }
         queue.play(items, startAt: index)
         if items[index].kind == .video || items[index].kind == .stream { openPlayer() }
     }

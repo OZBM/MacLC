@@ -503,6 +503,7 @@ import Testing
         #expect(MacLCInnerTube.parseViewCount("12K watching") == 12_000)
         #expect(MacLCInnerTube.parseViewCount("3.4B views") == 3_400_000_000)
         #expect(MacLCInnerTube.parseViewCount("1,234 views") == 1_234)
+        #expect(MacLCInnerTube.parseViewCount("1,812,345,678 views") == 1_812_345_678)
         #expect(MacLCInnerTube.parseViewCount(nil) == -1)
 
         let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -643,8 +644,34 @@ import Testing
         """
 
         let stream = try MacLCInnerTube.parsePlayer(from: Data(okJSON.utf8))
-        #expect(stream.streamURL.absoluteString == "https://manifest.googlevideo.com/api/manifest/hls_variant/example.m3u8")
+        #expect(stream.streamURL?.absoluteString == "https://manifest.googlevideo.com/api/manifest/hls_variant/example.m3u8")
         #expect(stream.duration == 635)
+        #expect(stream.dashManifest == nil)
+
+        // No HLS: H.264 and AAC files described as DASH with their byte ranges.
+        let adaptiveJSON = """
+        {
+          "playabilityStatus": { "status": "OK" },
+          "streamingData": { "adaptiveFormats": [
+            { "itag": 137, "url": "https://v.example/137?a=1&b=2", "mimeType": "video/mp4; codecs=\\"avc1.640028\\"",
+              "bitrate": 4342201, "width": 1920, "height": 1080, "approxDurationMs": "157124",
+              "initRange": { "start": "0", "end": "741" }, "indexRange": { "start": "742", "end": "1145" } },
+            { "itag": 248, "url": "https://v.example/vp9", "mimeType": "video/webm; codecs=\\"vp09.00.40.08\\"",
+              "initRange": { "start": "0", "end": "10" }, "indexRange": { "start": "11", "end": "20" } },
+            { "itag": 140, "url": "https://a.example/140", "mimeType": "audio/mp4; codecs=\\"mp4a.40.2\\"",
+              "bitrate": 130640, "audioSampleRate": "44100", "approxDurationMs": "157175",
+              "initRange": { "start": "0", "end": "722" }, "indexRange": { "start": "723", "end": "946" } }
+          ] }
+        }
+        """
+        let adaptive = try MacLCInnerTube.parsePlayer(from: Data(adaptiveJSON.utf8))
+        let manifest = try #require(adaptive.dashManifest)
+        #expect(adaptive.streamURL == nil)
+        #expect(manifest.contains("mediaPresentationDuration=\"PT157.175S\""))
+        #expect(manifest.contains("<BaseURL>https://v.example/137?a=1&amp;b=2</BaseURL>"))
+        #expect(manifest.contains("codecs=\"avc1.640028\" bandwidth=\"4342201\" width=\"1920\" height=\"1080\""))
+        #expect(manifest.contains("<SegmentBase indexRange=\"723-946\"><Initialization range=\"0-722\"/>"))
+        #expect(!manifest.contains("vp9"))
 
         let loginJSON = """
         {
