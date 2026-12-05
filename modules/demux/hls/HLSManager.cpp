@@ -76,7 +76,11 @@ bool HLSManager::isHTTPLiveStreaming(stream_t *s)
             "ENDLIST",
             "STREAM-INF",
             "DISCONTINUITY",
-            "VERSION"
+            "VERSION",
+            /* YouTube master playlists open with these, and their long
+             * EXT-X-MEDIA lines push the first STREAM-INF past the peek. */
+            "INDEPENDENT-SEGMENTS",
+            "MEDIA:",
         };
 
         if (*peek++ != '#')
