@@ -757,7 +757,8 @@ public struct MacLCWatchTitleView: View {
     private var scenesSection: some View {
         let scenes = visibleSceneURLs
         let cardWidth: CGFloat = isCompact ? 240 : 300
-        let cardHeight: CGFloat = cardWidth * 9 / 16
+        // Wider than the 16:9 stills: filling it crops the letterbox bars of scope trailers.
+        let cardHeight: CGFloat = cardWidth / 2.2
 
         return VStack(alignment: .leading, spacing: 12) {
             Text("Scenes")
