@@ -4,6 +4,18 @@ import Testing
 @testable import MacLCUI
 
 @MainActor @Suite struct MacLCStoreTests {
+    @Test func youTubeLinks() {
+        let id = { (s: String) in MacLCAppModel.youTubeVideoID(in: URL(string: s)!) }
+        #expect(id("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42") == "dQw4w9WgXcQ")
+        #expect(id("https://youtu.be/dQw4w9WgXcQ") == "dQw4w9WgXcQ")
+        #expect(id("https://m.youtube.com/shorts/dQw4w9WgXcQ") == "dQw4w9WgXcQ")
+        #expect(id("https://www.youtube.com/@channel") == nil)
+        #expect(id("https://example.com/watch?v=dQw4w9WgXcQ") == nil)
+        let app = MacLCDemoBackend.makeApp()
+        #expect(app.openYouTubeLink(URL(string: "https://youtu.be/dQw4w9WgXcQ")!))
+        #expect(app.section == .youtubeHome && app.youtube.pendingVideo?.id == "dQw4w9WgXcQ")
+    }
+
     @Test func playQueueAdvancesAndRepeats() {
         let app = MacLCDemoBackend.makeApp()
         app.play(Array(MacLCDemoBackend.songs.prefix(3)), startAt: 2)

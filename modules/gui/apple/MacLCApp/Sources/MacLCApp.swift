@@ -55,6 +55,7 @@ struct MacLCMultiplatformApp: App {
     private func open(_ url: URL) {
         // Add-on sites link their install address as stremio://.../manifest.json.
         if url.scheme?.lowercased() == "stremio" { app.installAddon(from: url.absoluteString); return }
+        if !url.isFileURL, app.openYouTubeLink(url) { return }
         let kind = MacLCFileLibraryBackend.kind(of: url) ?? (url.isFileURL ? .unknown : .stream)
         app.play([MediaItem(id: url.absoluteString, title: url.deletingPathExtension().lastPathComponent,
                             url: url, kind: kind)])

@@ -292,6 +292,33 @@ public final class MacLCAppModel {
         addons.pendingAddress = address
     }
 
+    /// Opens the YouTube video page for a youtube.com or youtu.be link;
+    /// false when the link is not a YouTube video.
+    public func openYouTubeLink(_ url: URL) -> Bool {
+        guard let id = Self.youTubeVideoID(in: url) else { return false }
+        section = .youtubeHome
+        youtube.pendingVideo = YouTubeVideo(id: id, title: "")
+        return true
+    }
+
+    nonisolated static func youTubeVideoID(in url: URL) -> String? {
+        guard let host = url.host()?.lowercased() else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        var id: String?
+        if host == "youtu.be" {
+            id = parts.first
+        } else if host == "youtube.com" || host.hasSuffix(".youtube.com") {
+            if parts.first == "watch" {
+                id = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first { $0.name == "v" }?.value
+            } else if ["shorts", "live", "embed"].contains(parts.first ?? ""), parts.count > 1 {
+                id = parts[1]
+            }
+        }
+        guard let id, id.count == 11 else { return nil }
+        return id
+    }
+
     /// Plays items from any screen and brings the player up for video.
     public func play(_ items: [MediaItem], startAt index: Int = 0) {
         guard items.indices.contains(index) else { return }
