@@ -401,6 +401,10 @@ struct MacLCWatchBrowseView: View {
             }
         }
         .navigationTitle(section.title)
+        #if os(iOS)
+        // A large title would sit on the carousel's picture.
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top } action: {
             availableHeight = $0
         }

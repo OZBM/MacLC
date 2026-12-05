@@ -57,6 +57,14 @@ public struct MacLCRootView: View {
             .sheet(isPresented: Bindable(MacLCYouTubeSignInController.shared).isPresented) {
                 MacLCYouTubeSignInSheet()
             }
+            // On iPhone a Watch or YouTube section has no tab of its own:
+            // show it in its group's tab (an add-on link opens Add-ons).
+            .onChange(of: app.section, initial: true) { _, section in
+                guard isCompact, Self.isCompactSubsection(section),
+                      let head = Self.compactGroupHeads.first(where: { $0.group == section.group }) else { return }
+                app.compactScope[section.group] = section
+                app.section = head
+            }
             .maclcEnvironment(app)
     }
 
@@ -106,8 +114,17 @@ public struct MacLCRootView: View {
     private func tab(_ section: MacLCSection) -> some TabContent<MacLCSection> {
         Tab(section.title, systemImage: section.symbol, value: section) {
             NavigationStack {
-                MacLCSectionView(section: section)
-                    .navigationTitle(section.title)
+                let shown = shownSection(for: section)
+                MacLCSectionView(section: shown)
+                    .id(shown)
+                    .navigationTitle(shown.title)
+                    #if os(iOS)
+                    .toolbar {
+                        if isCompact, Self.compactGroupHeads.contains(section) {
+                            ToolbarItem(placement: .topBarLeading) { scopeMenu(for: section.group) }
+                        }
+                    }
+                    #endif
             }
             #if os(macOS)
             // Per tab, not on the TabView: the Mac's sidebar TabView does not
@@ -129,13 +146,46 @@ public struct MacLCRootView: View {
         #endif
     }
 
-    /// The main sections first, so they get the tab bar; the rest follow under More.
+    /// The main sections first, so they get the tab bar; the rest follow under
+    /// More. Watch and YouTube get one tab each, with a scope menu.
     private var compactOrder: [MacLCSection] {
-        let main = Self.tabBarSections.filter(sections.contains)
-        return main + sections.filter { !main.contains($0) }
+        let shown = sections.filter { !Self.isCompactSubsection($0) }
+        let main = Self.tabBarSections.filter(shown.contains)
+        return main + shown.filter { !main.contains($0) }
     }
 
-    static let tabBarSections: [MacLCSection] = [.home, .videos, .music, .browse, .queue, .watchHome, .youtubeHome]
+    static let tabBarSections: [MacLCSection] = [.home, .watchHome, .youtubeHome, .videos, .music, .browse, .queue]
+    static let compactGroupHeads: [MacLCSection] = [.watchHome, .youtubeHome]
+
+    static func isCompactSubsection(_ section: MacLCSection) -> Bool {
+        guard let head = compactGroupHeads.first(where: { $0.group == section.group }) else { return false }
+        return section != head
+    }
+
+    /// What a tab shows: on iPhone, a group head shows the scope picked in its menu.
+    private func shownSection(for section: MacLCSection) -> MacLCSection {
+        guard isCompact, Self.compactGroupHeads.contains(section) else { return section }
+        return app.compactScope[section.group] ?? section
+    }
+
+    #if os(iOS)
+    private func scopeMenu(for group: MacLCSection.Group) -> some View {
+        let head = Self.compactGroupHeads.first { $0.group == group } ?? .watchHome
+        let current = app.compactScope[group] ?? head
+        return Menu {
+            Picker(group.rawValue, selection: Binding(
+                get: { app.compactScope[group] ?? head },
+                set: { app.compactScope[group] = $0 })) {
+                ForEach(sections.filter { $0.group == group }) { section in
+                    Label(section.title, systemImage: section.symbol).tag(section)
+                }
+            }
+        } label: {
+            Label(current.title, systemImage: "line.3.horizontal.decrease")
+        }
+        .accessibilityLabel("Show \(group.rawValue) section")
+    }
+    #endif
 }
 
 /// The screen of one section.

@@ -320,6 +320,8 @@ public struct MacLCWatchStreamPicker: View {
                     } else {
                         if let best = bestMatch {
                             bestMatchSection(best)
+                        } else if !allStreams.isEmpty, !allStreams.contains(where: \.isPlayable) {
+                            torrentNotice
                         }
 
                         ForEach(filteredGroups, id: \.group.id) { entry in
@@ -383,6 +385,23 @@ public struct MacLCWatchStreamPicker: View {
             }
         }
         .accessibilityHidden(true)
+    }
+
+    /// Every stream is a torrent this device cannot open yet.
+    private var torrentNotice: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Torrents play in MacLC for Mac").font(.headline)
+                Text("On this device MacLC plays direct links only. Set up a debrid service in Torrentio's settings to get direct links for these titles.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: "info.circle.fill").foregroundStyle(.tint)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .maclcGlass(in: RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous))
     }
 
     // MARK: - Best Match

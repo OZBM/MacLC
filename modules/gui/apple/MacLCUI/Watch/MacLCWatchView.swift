@@ -25,7 +25,8 @@ public struct MacLCWatchView: View {
     @Environment(MacLCAppModel.self) private var app
 
     var section: MacLCSection
-    @State private var path: [MacLCWatchRoute] = []
+    /// A page pushed from code (the carousel's Play, a title handed in).
+    @State private var pushed: MacLCWatchRoute?
 
     public init(section: MacLCSection) {
         self.section = section
@@ -39,22 +40,13 @@ public struct MacLCWatchView: View {
         }
     }
 
+    // The root view's tab already holds the NavigationStack.
     public var body: some View {
-        NavigationStack(path: $path) {
-            MacLCWatchBrowseView(section: section, mediaType: mediaType) { route in
-                path.append(route)
-            }
-            .navigationDestination(for: MacLCWatchRoute.self) { route in
-                switch route {
-                case .title(let title, let playNow):
-                    MacLCWatchTitleView(title: title, playNow: playNow)
-                case .catalog(let catalog, let genre, let heading):
-                    MacLCWatchCatalogPage(catalog: catalog, genre: genre, heading: heading)
-                case .collection(let collection):
-                    MacLCWatchCollectionPage(collection: collection)
-                }
-            }
+        MacLCWatchBrowseView(section: section, mediaType: mediaType) { route in
+            pushed = route
         }
+        .maclcWatchDestinations()
+        .navigationDestination(item: $pushed) { MacLCWatchRouteDestination(route: $0) }
         .onChange(of: watch.pendingTitle, initial: true) { _, title in
             openPendingTitleIfNeeded(title)
         }
@@ -65,25 +57,48 @@ public struct MacLCWatchView: View {
         let isTarget = app.section == section
             || (section == .watchHome && app.section != .watchMovies && app.section != .watchShows)
         guard isTarget else { return }
-        path.append(.title(title, playNow: false))
+        pushed = .title(title, playNow: false)
         watch.pendingTitle = nil
+    }
+}
+
+/// The page for a Watch route, in any Watch section's NavigationStack.
+public struct MacLCWatchRouteDestination: View {
+    var route: MacLCWatchRoute
+    public init(route: MacLCWatchRoute) { self.route = route }
+    public var body: some View {
+        switch route {
+        case .title(let title, let playNow):
+            MacLCWatchTitleView(title: title, playNow: playNow)
+        case .catalog(let catalog, let genre, let heading):
+            MacLCWatchCatalogPage(catalog: catalog, genre: genre, heading: heading)
+        case .collection(let collection):
+            MacLCWatchCollectionPage(collection: collection)
+        }
+    }
+}
+
+extension View {
+    /// Resolves NavigationLink(value: MacLCWatchRoute) in this stack.
+    public func maclcWatchDestinations() -> some View {
+        navigationDestination(for: MacLCWatchRoute.self) { MacLCWatchRouteDestination(route: $0) }
     }
 }
 
 #Preview("Watch Home") {
     let app = MacLCDemoBackend.makeApp()
-    MacLCWatchView(section: .watchHome)
+    NavigationStack { MacLCWatchView(section: .watchHome) }
         .maclcEnvironment(app)
 }
 
 #Preview("Watch Movies") {
     let app = MacLCDemoBackend.makeApp()
-    MacLCWatchView(section: .watchMovies)
+    NavigationStack { MacLCWatchView(section: .watchMovies) }
         .maclcEnvironment(app)
 }
 
 #Preview("Watch TV Shows") {
     let app = MacLCDemoBackend.makeApp()
-    MacLCWatchView(section: .watchShows)
+    NavigationStack { MacLCWatchView(section: .watchShows) }
         .maclcEnvironment(app)
 }

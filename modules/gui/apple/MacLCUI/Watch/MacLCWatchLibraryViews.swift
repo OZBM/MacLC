@@ -20,35 +20,14 @@
 
 /* Watch Favorites (adaptive poster grid with sort menu) and Watch History
  * (day-grouped list with progress, swipe/context removal and Clear History).
- * Each screen owns a NavigationStack resolving MacLCWatchRoute destinations. */
+ * The root view's tab holds the NavigationStack; each screen resolves
+ * MacLCWatchRoute destinations in it. */
 
 import Foundation
 import SwiftUI
 
 // MARK: - Route Destination
 
-private struct MacLCWatchLibraryRouteDestination: View {
-    var route: MacLCWatchRoute
-
-    var body: some View {
-        switch route {
-        case .title(let title, let playNow):
-            MacLCWatchTitleView(title: title, playNow: playNow)
-        case .catalog(_, _, let heading):
-            ContentUnavailableView(
-                heading,
-                systemImage: "film.stack",
-                description: Text("Browse this catalog from Watch.")
-            )
-        case .collection(let collection):
-            ContentUnavailableView(
-                collection.title,
-                systemImage: collection.symbolName,
-                description: Text(collection.subtitle)
-            )
-        }
-    }
-}
 
 // MARK: - Favorites
 
@@ -121,7 +100,7 @@ public struct MacLCWatchFavoritesView: View {
     }
 
     public var body: some View {
-        NavigationStack {
+        Group {
             Group {
                 if store.favorites.isEmpty {
                     ContentUnavailableView(
@@ -150,9 +129,7 @@ public struct MacLCWatchFavoritesView: View {
                 }
             }
             .navigationTitle("Favorites")
-            .navigationDestination(for: MacLCWatchRoute.self) { route in
-                MacLCWatchLibraryRouteDestination(route: route)
-            }
+            .maclcWatchDestinations()
             .toolbar {
                 if !store.favorites.isEmpty {
                     ToolbarItem(placement: .automatic) {
@@ -257,7 +234,7 @@ public struct MacLCWatchHistoryView: View {
     }
 
     public var body: some View {
-        NavigationStack {
+        Group {
             Group {
                 if store.history.isEmpty {
                     ContentUnavailableView(
@@ -307,9 +284,7 @@ public struct MacLCWatchHistoryView: View {
                 }
             }
             .navigationTitle("History")
-            .navigationDestination(for: MacLCWatchRoute.self) { route in
-                MacLCWatchLibraryRouteDestination(route: route)
-            }
+            .maclcWatchDestinations()
             .toolbar {
                 if !store.history.isEmpty {
                     ToolbarItem(placement: .automatic) {

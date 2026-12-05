@@ -281,21 +281,26 @@ public struct MacLCWatchTitleView: View {
 
     private var compactHeader: some View {
         VStack(alignment: .leading, spacing: 16) {
-            headerArtwork(height: 260)
+            // The title sits on the picture: add-on logos are mostly white.
+            headerArtwork(height: 380)
                 .overlay(alignment: .bottom) {
                     LinearGradient(
                         stops: [
-                            .init(color: .clear, location: 0.4),
-                            .init(color: .black.opacity(0.55), location: 1.0),
+                            .init(color: .clear, location: 0.35),
+                            .init(color: .black.opacity(0.8), location: 1.0),
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                     .allowsHitTesting(false)
                 }
+                .overlay(alignment: .bottomLeading) {
+                    titleHeading(onDark: true)
+                        .padding(.horizontal, sideInset)
+                        .padding(.bottom, 16)
+                }
 
             VStack(alignment: .leading, spacing: 12) {
-                titleHeading(onDark: false)
 
                 if !factsLine.isEmpty {
                     Text(factsLine)
@@ -489,7 +494,7 @@ public struct MacLCWatchTitleView: View {
             } label: {
                 Image(systemName: isFavorite ? "heart.fill" : "heart")
                     .foregroundStyle(isFavorite ? AnyShapeStyle(.pink) : AnyShapeStyle(.primary))
-                    .maclcHitTarget()
+                    .frame(width: 22, height: 22)
             }
             .maclcGlassButton()
             .buttonBorderShape(.circle)
@@ -523,8 +528,9 @@ public struct MacLCWatchTitleView: View {
                     }
                 }
             } label: {
+                // Same box as the heart, so both circles match.
                 Image(systemName: "ellipsis")
-                    .maclcHitTarget()
+                    .frame(width: 22, height: 22)
             }
             .menuIndicator(.hidden)
             .maclcGlassButton()

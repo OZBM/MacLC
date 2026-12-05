@@ -49,7 +49,8 @@ struct MacLCWatchHeroView: View {
 
     private var heroHeight: CGFloat {
         if isCompact {
-            return max(240, (width * 0.6).rounded())
+            // Tall like a poster wall: the picture also runs under the bars.
+            return max(420, (width * 1.15).rounded())
         }
         return max(360, min(620, (availableHeight * 0.62).rounded()))
     }
