@@ -68,12 +68,15 @@ public struct MacLCAddonsView: View {
         .sheet(item: $request) { request in
             MacLCAddonInstallSheet(request: request)
         }
-        .confirmationDialog(removing.map { "Remove “\($0.name)”?" } ?? "",
-                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible, presenting: removing) { addon in
+        // An alert, not a confirmation dialog: on iPhone and iPad the dialog is
+        // a popover anchored to the whole screen, pointing at the first row.
+        .alert(removing.map { "Remove “\($0.name)”?" } ?? "",
+               isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+               presenting: removing) { addon in
             Button("Remove", role: .destructive) {
                 withAnimation(.snappy) { store.remove(addon) }
             }
+            Button("Cancel", role: .cancel) {}
         } message: { addon in
             Text(addon.providesStreams
                  ? "Movies and shows will no longer list streams from \(addon.name). You can install it again from Discover."
@@ -226,15 +229,26 @@ struct MacLCAddonLogo: View {
 struct MacLCAddonChips: View {
     var addon: AddonInfo
     var body: some View {
+        // Narrow rows (iPhone) truncated the labels: fall back to icons.
+        ViewThatFits(in: .horizontal) {
+            chips(.titleAndIcon)
+            chips(.iconOnly)
+        }
+    }
+
+    private func chips<S: LabelStyle>(_ style: S) -> some View {
         HStack(spacing: 6) {
             ForEach(addon.capabilities.prefix(3), id: \.label) { capability in
                 Label(capability.label, systemImage: capability.symbol)
                     .font(.caption)
-                    .labelStyle(.titleAndIcon)
+                    .labelStyle(style)
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(.quaternary.opacity(0.6), in: Capsule())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .fixedSize()
+                    .help(capability.label)
+                    .accessibilityLabel(capability.label)
             }
         }
     }
@@ -250,8 +264,8 @@ struct MacLCInstalledAddonRow: View {
             MacLCAddonLogo(addon: addon)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(addon.name).font(.headline).lineLimit(1)
-                    Text(addon.version).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text(addon.name).font(.headline).lineLimit(2).layoutPriority(1)
+                    Text(addon.version).font(.caption).foregroundStyle(.secondary).monospacedDigit().fixedSize()
                     if !addon.isRemovable {
                         Text("Built in")
                             .font(.caption2.weight(.semibold))
@@ -437,8 +451,9 @@ struct MacLCAddonInstallSheet: View {
     }
 
     private func read() {
-        let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        if !text.contains("://") { text = "https://" + text }  // "torrentio.strem.fun" typed by hand
         step = .reading
         Task {
             do { step = .review(try await store.fetchAddon(at: text)) }
@@ -470,13 +485,14 @@ struct MacLCAddonInstallSheet: View {
                 if case .reconfigure(let addon) = request {
                     Text("Finish on \(addon.name)'s page").font(.title3.bold())
                     Text("Pick your options there, then copy the install link it gives you and paste it here. \(addon.name) keeps its place in your list.")
+                        .foregroundStyle(.secondary)
                 } else {
                     Text("Paste the add-on's link").font(.title3.bold())
                     Text("Add-on sites give an install link that ends in manifest.json or starts with stremio://. You'll see what it adds before anything is installed.")
+                        .foregroundStyle(.secondary)
                 }
             }
             .multilineTextAlignment(.center)
-            .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 8) {

@@ -32,9 +32,9 @@ public struct MacLCRootView: View {
     /// Sections this platform's backends can serve (Watch and YouTube need
     /// the add-on runtime, Mac only for now).
     var sections: [MacLCSection]
-    /// Tab-bar and sidebar edits people make; defaultVisibility only applies
-    /// to a TabView that has one, so the iPhone tab bar showed every tab.
-    @AppStorage("MacLCTabCustomization") private var customization = TabViewCustomization()
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
 
     public init(app: MacLCAppModel, sections: [MacLCSection] = MacLCRootView.portableSections) {
         self.app = app
@@ -54,18 +54,22 @@ public struct MacLCRootView: View {
 
     private var shell: some View {
         TabView(selection: $app.section) {
-            ForEach(MacLCSection.Group.allCases, id: \.self) { group in
-                let members = sections.filter { $0.group == group }
-                if !members.isEmpty {
-                    TabSection(group.rawValue) {
-                        ForEach(members) { section in tab(section) }
+            if isCompact {
+                // The iPhone tab bar shows the first four tabs and lists the
+                // rest under More, in this order (it ignores defaultVisibility).
+                ForEach(compactOrder) { section in tab(section) }
+            } else {
+                ForEach(MacLCSection.Group.allCases, id: \.self) { group in
+                    let members = sections.filter { $0.group == group }
+                    if !members.isEmpty {
+                        TabSection(group.rawValue) {
+                            ForEach(members) { section in tab(section) }
+                        }
                     }
-                    .customizationID("group.\(group.rawValue)")
                 }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .tabViewCustomization($customization)
         .searchable(text: $app.searchText, prompt: app.section.searchPrompt)
         .modifier(MacLCPromptHost(app: app))
         #if os(iOS)
@@ -107,13 +111,23 @@ public struct MacLCRootView: View {
             }
             #endif
         }
-        // The iPhone tab bar keeps the main sections; the rest stay in the
-        // sidebar (iPad, Mac, visionOS) and in the tab bar's sidebar button.
-        .customizationID("section.\(section.rawValue)")
-        .defaultVisibility(Self.tabBarSections.contains(section) ? .automatic : .hidden, for: .tabBar)
     }
 
-    static let tabBarSections: Set<MacLCSection> = [.home, .videos, .music, .browse, .queue, .watchHome, .youtubeHome]
+    private var isCompact: Bool {
+        #if os(iOS)
+        sizeClass == .compact
+        #else
+        false
+        #endif
+    }
+
+    /// The main sections first, so they get the tab bar; the rest follow under More.
+    private var compactOrder: [MacLCSection] {
+        let main = Self.tabBarSections.filter(sections.contains)
+        return main + sections.filter { !main.contains($0) }
+    }
+
+    static let tabBarSections: [MacLCSection] = [.home, .videos, .music, .browse, .queue, .watchHome, .youtubeHome]
 }
 
 /// The screen of one section.
