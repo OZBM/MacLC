@@ -74,6 +74,8 @@ public struct MacLCWatchRouteDestination: View {
             MacLCWatchCatalogPage(catalog: catalog, genre: genre, heading: heading)
         case .collection(let collection):
             MacLCWatchCollectionPage(collection: collection)
+        case .person(let name, let role):
+            MacLCWatchPersonPage(name: name, role: role)
         }
     }
 }

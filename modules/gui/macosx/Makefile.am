@@ -142,6 +142,8 @@ libmacosx_plugin_la_SWIFT_srcs = \
 	gui/macosx/support/MacLCSupportNudge.swift \
 	gui/macosx/support/MacLCWhatsNew.swift \
 	gui/macosx/swiftui/MacLCPluginAddonsBackend.swift \
+	gui/macosx/swiftui/MacLCPluginExtrasLibrary.swift \
+	gui/macosx/swiftui/MacLCPluginExtrasTools.swift \
 	gui/macosx/swiftui/MacLCPluginLibraryBackend.swift \
 	gui/macosx/swiftui/MacLCPluginPlayerBackend.swift \
 	gui/macosx/swiftui/MacLCPluginSettingsBackend.swift \

@@ -430,3 +430,10 @@ struct MacLCWatchCollectionHeader: View {
     }
     .maclcEnvironment(app)
 }
+
+/// Titles with an actor, director or writer. shortcut: placeholder until the person page lands.
+struct MacLCWatchPersonPage: View {
+    var name: String
+    var role: MacLCWatchPersonRole
+    var body: some View { Text(name).navigationTitle(name) }
+}

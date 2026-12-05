@@ -44,6 +44,7 @@ final class MacLCShellHost: NSObject {
         let model = MacLCAppModel(backend: MacLCBackend(
             player: engine, queue: engine, library: MacLCPluginLibraryBackend(), browse: files,
             settings: MacLCPluginSettingsBackend(sections: MacLCSettingsCatalog.sections),
+            extras: MacLCPluginExtrasBackend(),
             addons: MacLCPluginAddonsBackend(), watch: MacLCPluginWatchBackend(),
             youtube: MacLCPluginYouTubeBackend()))
         model.hostsVideo = false

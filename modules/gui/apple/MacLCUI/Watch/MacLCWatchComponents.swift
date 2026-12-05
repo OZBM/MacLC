@@ -28,6 +28,12 @@ public enum MacLCWatchRoute: Hashable {
     case catalog(WatchCatalog, genre: String?, heading: String)
     /// A collection of The Edit.
     case collection(WatchCollection)
+    /// Titles with this person: an actor, director or writer from a title page.
+    case person(name: String, role: MacLCWatchPersonRole)
+}
+
+public enum MacLCWatchPersonRole: String, Hashable, Sendable {
+    case actor, director, writer
 }
 
 /// "Movies", "TV Shows" for a type.

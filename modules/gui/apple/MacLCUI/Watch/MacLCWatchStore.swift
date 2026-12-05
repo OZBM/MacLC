@@ -132,11 +132,31 @@ public struct WatchMeta: Hashable, Sendable {
     public var episodes: [WatchEpisode]
     public var cast: [String]
     public var directors: [String]
+    public var writers: [String]
+    /// The first trailer; `trailerYouTubeIDs` lists them all (scenes are taken from their frames).
     public var trailerYouTubeID: String?
+    public var trailerYouTubeIDs: [String]
+    /// "United States", "France, Belgium".
+    public var country: String?
+    /// "Won 1 Oscar. 44 wins & 148 nominations total".
+    public var awards: String?
+    public var released: Date?
     public init(title: WatchTitle, episodes: [WatchEpisode] = [], cast: [String] = [], directors: [String] = [],
-                trailerYouTubeID: String? = nil) {
+                writers: [String] = [], trailerYouTubeID: String? = nil, trailerYouTubeIDs: [String] = [],
+                country: String? = nil, awards: String? = nil, released: Date? = nil) {
         self.title = title; self.episodes = episodes; self.cast = cast; self.directors = directors
-        self.trailerYouTubeID = trailerYouTubeID
+        self.writers = writers
+        self.trailerYouTubeID = trailerYouTubeID ?? trailerYouTubeIDs.first
+        self.trailerYouTubeIDs = trailerYouTubeIDs.isEmpty ? (trailerYouTubeID.map { [$0] } ?? []) : trailerYouTubeIDs
+        self.country = country; self.awards = awards; self.released = released
+    }
+
+    /// Stills from the trailers: YouTube's frames at a quarter, half and three quarters
+    /// of each (1280×720), for the title page's Scenes row.
+    public var sceneURLs: [URL] {
+        trailerYouTubeIDs.prefix(3).flatMap { id in
+            (1...3).compactMap { URL(string: "https://i.ytimg.com/vi/\(id)/maxres\($0).jpg") }
+        }
     }
     /// Season numbers, specials (0) last.
     public var seasons: [Int] {
