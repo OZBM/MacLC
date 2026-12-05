@@ -896,12 +896,20 @@ public final class MacLCPortableWatchBackend: WatchBackend, MacLCAppModelClient 
             if let runtime = parsedTitle.runtime { mergedTitle.runtime = runtime }
         }
 
+        let trailerIDs = parseTrailers(metaDict)
+        let released = nonEmptyString(metaDict["released"]).flatMap { parseDate($0) }
+
         return WatchMeta(
             title: mergedTitle,
             episodes: episodes,
             cast: parseCast(metaDict),
             directors: parseDirectors(metaDict),
-            trailerYouTubeID: parseTrailer(metaDict)
+            writers: parseWriters(metaDict),
+            trailerYouTubeID: trailerIDs.first,
+            trailerYouTubeIDs: trailerIDs,
+            country: parseCountry(metaDict),
+            awards: nonEmptyTrimmedString(metaDict["awards"]),
+            released: released
         )
     }
 
@@ -1585,64 +1593,131 @@ public final class MacLCPortableWatchBackend: WatchBackend, MacLCAppModelClient 
         return nil
     }
 
+    private static func nonEmptyTrimmedString(_ value: Any?) -> String? {
+        guard let str = value as? String else { return nil }
+        let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     private static func parseCast(_ dict: [String: Any]) -> [String] {
         var result: [String] = []
+        var seen: Set<String> = []
+        func add(_ name: String) {
+            if !name.isEmpty && seen.insert(name).inserted {
+                result.append(name)
+            }
+        }
         if let arr = dict["cast"] as? [Any] {
-            result.append(contentsOf: arr.compactMap { $0 as? String }.filter { !$0.isEmpty })
-        } else if let str = dict["cast"] as? String, !str.isEmpty {
-            result.append(str)
+            for item in arr {
+                if let name = item as? String { add(name) }
+            }
+        } else if let str = dict["cast"] as? String {
+            add(str)
         }
         if result.isEmpty, let links = dict["links"] as? [Any] {
             for item in links {
                 guard let link = item as? [String: Any],
                       (link["category"] as? String) == "Cast",
-                      let name = link["name"] as? String, !name.isEmpty else {
+                      let name = link["name"] as? String else {
                     continue
                 }
-                result.append(name)
+                add(name)
             }
         }
-        return Array(result.prefix(6))
+        return Array(result.prefix(15))
     }
 
     private static func parseDirectors(_ dict: [String: Any]) -> [String] {
         var result: [String] = []
+        var seen: Set<String> = []
+        func add(_ name: String) {
+            if !name.isEmpty && seen.insert(name).inserted {
+                result.append(name)
+            }
+        }
         let dirObj = dict["director"] ?? dict["directors"]
         if let arr = dirObj as? [Any] {
-            result.append(contentsOf: arr.compactMap { $0 as? String }.filter { !$0.isEmpty })
-        } else if let str = dirObj as? String, !str.isEmpty {
-            result.append(str)
+            for item in arr {
+                if let name = item as? String { add(name) }
+            }
+        } else if let str = dirObj as? String {
+            add(str)
         }
         if result.isEmpty, let links = dict["links"] as? [Any] {
             for item in links {
                 guard let link = item as? [String: Any],
                       let cat = link["category"] as? String,
                       cat == "Directors" || cat == "Director",
-                      let name = link["name"] as? String, !name.isEmpty else {
+                      let name = link["name"] as? String else {
                     continue
                 }
-                result.append(name)
+                add(name)
             }
         }
         return result
     }
 
-    private static func parseTrailer(_ dict: [String: Any]) -> String? {
+    private static func parseWriters(_ dict: [String: Any]) -> [String] {
+        var result: [String] = []
+        var seen: Set<String> = []
+        func add(_ name: String) {
+            if !name.isEmpty && seen.insert(name).inserted {
+                result.append(name)
+            }
+        }
+        let writerObj = dict["writer"] ?? dict["writers"]
+        if let arr = writerObj as? [Any] {
+            for item in arr {
+                if let name = item as? String { add(name) }
+            }
+        } else if let str = writerObj as? String {
+            add(str)
+        }
+        if result.isEmpty, let links = dict["links"] as? [Any] {
+            for item in links {
+                guard let link = item as? [String: Any],
+                      let cat = link["category"] as? String,
+                      cat == "Writers" || cat == "Writer",
+                      let name = link["name"] as? String else {
+                    continue
+                }
+                add(name)
+            }
+        }
+        return result
+    }
+
+    private static func parseTrailers(_ dict: [String: Any]) -> [String] {
+        var result: [String] = []
+        var seen: Set<String> = []
         if let streams = dict["trailerStreams"] as? [Any] {
             for item in streams {
                 if let s = item as? [String: Any],
-                   let ytID = s["ytId"] as? String, !ytID.isEmpty {
-                    return ytID
+                   let ytID = s["ytId"] as? String, !ytID.isEmpty,
+                   seen.insert(ytID).inserted {
+                    result.append(ytID)
                 }
             }
         }
-        if let trailers = dict["trailers"] as? [Any] {
+        if result.isEmpty, let trailers = dict["trailers"] as? [Any] {
             for item in trailers {
                 if let t = item as? [String: Any],
-                   let source = t["source"] as? String, !source.isEmpty {
-                    return source
+                   let source = t["source"] as? String, !source.isEmpty,
+                   seen.insert(source).inserted {
+                    result.append(source)
                 }
             }
+        }
+        return result
+    }
+
+    private static func parseCountry(_ dict: [String: Any]) -> String? {
+        if let str = nonEmptyTrimmedString(dict["country"]) {
+            return str
+        }
+        if let arr = dict["country"] as? [Any] {
+            let parts = arr.compactMap { nonEmptyTrimmedString($0) }
+            return parts.isEmpty ? nil : parts.joined(separator: ", ")
         }
         return nil
     }

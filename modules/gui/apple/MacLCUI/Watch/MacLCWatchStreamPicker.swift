@@ -21,8 +21,8 @@
 /* Presented as a sheet from the title page (or an episode card). Streams
  * arrive incrementally from installed stream add-ons as an AsyncStream of
  * WatchStreamGroup. Ranks playable streams to surface Best Match first,
- * groups all results by add-on, and remembers resolution and quality filters
- * in UserDefaults. */
+ * groups all results by add-on, and remembers resolution, quality and
+ * spoken language filters in UserDefaults. */
 
 import Foundation
 import SwiftUI
@@ -69,13 +69,18 @@ public struct MacLCWatchStreamPicker: View {
     private var resolutionFilterRaw: String = MacLCStreamResolutionFilter.all.rawValue
     @AppStorage("MacLCWatchStreamHidePoor")
     private var hidePoorQuality = true
+    @AppStorage("MacLCWatchStreamLanguage")
+    private var spokenLanguageFilter = ""
 
+    @State private var subtitleLanguageFilter = ""
     @State private var groups: [WatchStreamGroup] = []
     @State private var isLoading = true
     @State private var selectedStreamID: String?
     @State private var userDidSelect = false
     @State private var reloadToken = 0
     @State private var showingBestMatchInfo = false
+
+    private static let notStatedLanguageTag = "__not_stated__"
 
     public init(title: WatchTitle, episode: WatchEpisode? = nil, resumeAt: Double? = nil) {
         self.title = title
@@ -114,6 +119,52 @@ public struct MacLCWatchStreamPicker: View {
 
     private var allStreams: [WatchStream] {
         groups.flatMap(\.streams)
+    }
+
+    private var availableSpokenLanguages: [String] {
+        Self.sortedLanguages(from: allStreams, keyPath: \.languages)
+    }
+
+    private var hasUnstatedLanguage: Bool {
+        allStreams.contains { $0.facts.languages.isEmpty }
+    }
+
+    private var availableSubtitleLanguages: [String] {
+        Self.sortedLanguages(from: allStreams, keyPath: \.subtitleLanguages)
+    }
+
+    private var isSpokenLanguageFallbackActive: Bool {
+        !isLoading
+            && !allStreams.isEmpty
+            && !spokenLanguageFilter.isEmpty
+            && !allStreams.contains(where: matchesSpokenLanguage)
+    }
+
+    private var spokenChoiceLabel: String {
+        if spokenLanguageFilter.isEmpty { return "Any" }
+        if spokenLanguageFilter == Self.notStatedLanguageTag { return "Not Stated" }
+        return spokenLanguageFilter
+    }
+
+    private var languageMenuTitle: String {
+        if subtitleLanguageFilter.isEmpty {
+            return "Language: \(spokenChoiceLabel)"
+        }
+        return "Language: \(spokenChoiceLabel) · Subtitles: \(subtitleLanguageFilter)"
+    }
+
+    private var languageAccessibilityValue: String {
+        if subtitleLanguageFilter.isEmpty {
+            return spokenChoiceLabel
+        }
+        return "\(spokenChoiceLabel), Subtitles: \(subtitleLanguageFilter)"
+    }
+
+    private var fallbackNoteText: String {
+        if spokenLanguageFilter == Self.notStatedLanguageTag {
+            return "No streams without a stated language. Showing all languages."
+        }
+        return "No streams in \(spokenLanguageFilter). Showing all languages."
     }
 
     private var filteredGroups: [(group: WatchStreamGroup, streams: [WatchStream])] {
@@ -214,6 +265,12 @@ public struct MacLCWatchStreamPicker: View {
         .onChange(of: hidePoorQuality) {
             reconcileSelection()
         }
+        .onChange(of: spokenLanguageFilter) {
+            reconcileSelection()
+        }
+        .onChange(of: subtitleLanguageFilter) {
+            reconcileSelection()
+        }
     }
 
     // MARK: - Header & Filters
@@ -257,24 +314,24 @@ public struct MacLCWatchStreamPicker: View {
     private var filterBar: some View {
         Group {
             if isCompact {
-                HStack(spacing: 12) {
-                    Picker("Resolution", selection: resolutionFilter) {
-                        ForEach(MacLCStreamResolutionFilter.allCases) { option in
-                            Text(option.rawValue).tag(option)
-                        }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        compactResolutionPicker.fixedSize()
+                        languageMenu.fixedSize()
+                        Spacer(minLength: 4)
+                        compactQualityToggle
                     }
-                    .pickerStyle(.menu)
-                    .accessibilityLabel("Filter by resolution")
-
-                    Spacer(minLength: 4)
-
-                    Toggle("Hide Poor Quality", isOn: $hidePoorQuality)
-                        .toggleStyle(.switch)
-                        .font(.subheadline)
-                        .fixedSize()
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 10) {
+                            compactResolutionPicker.fixedSize()
+                            languageMenu
+                            Spacer(minLength: 0)
+                        }
+                        compactQualityToggle
+                    }
                 }
             } else {
-                HStack(spacing: 16) {
+                HStack(spacing: 12) {
                     Picker("Resolution", selection: resolutionFilter) {
                         ForEach(MacLCStreamResolutionFilter.allCases) { option in
                             Text(option.rawValue).tag(option)
@@ -282,8 +339,10 @@ public struct MacLCWatchStreamPicker: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(maxWidth: 260)
+                    .frame(maxWidth: 220)
                     .accessibilityLabel("Filter by resolution")
+
+                    languageMenu
 
                     Spacer(minLength: 8)
 
@@ -298,6 +357,55 @@ public struct MacLCWatchStreamPicker: View {
         }
         .padding(.horizontal, sideInset)
         .padding(.vertical, 10)
+    }
+
+    private var compactResolutionPicker: some View {
+        Picker("Resolution", selection: resolutionFilter) {
+            ForEach(MacLCStreamResolutionFilter.allCases) { option in
+                Text(option.rawValue).tag(option)
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityLabel("Filter by resolution")
+    }
+
+    private var compactQualityToggle: some View {
+        Toggle("Hide Poor Quality", isOn: $hidePoorQuality)
+            .toggleStyle(.switch)
+            .font(.subheadline)
+            .fixedSize()
+    }
+
+    private var languageMenu: some View {
+        Menu {
+            Picker("Language", selection: $spokenLanguageFilter) {
+                Text("Any Language").tag("")
+                ForEach(availableSpokenLanguages, id: \.self) { language in
+                    Text(language).tag(language)
+                }
+                if hasUnstatedLanguage {
+                    Text("Not Stated").tag(Self.notStatedLanguageTag)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+
+            Section("Subtitles") {
+                Picker("Subtitles", selection: $subtitleLanguageFilter) {
+                    Text("Any").tag("")
+                    ForEach(availableSubtitleLanguages, id: \.self) { language in
+                        Text(language).tag(language)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+        } label: {
+            Text(languageMenuTitle)
+                .lineLimit(1)
+        }
+        .accessibilityLabel("Filter by language")
+        .accessibilityValue(languageAccessibilityValue)
     }
 
     // MARK: - Main Content
@@ -318,6 +426,10 @@ public struct MacLCWatchStreamPicker: View {
                     if isLoading && allStreams.isEmpty {
                         placeholderRows
                     } else {
+                        if isSpokenLanguageFallbackActive {
+                            languageFallbackNote
+                        }
+
                         if let best = bestMatch {
                             bestMatchSection(best)
                         } else if !allStreams.isEmpty, !allStreams.contains(where: \.isPlayable) {
@@ -385,6 +497,19 @@ public struct MacLCWatchStreamPicker: View {
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private var languageFallbackNote: some View {
+        Label(fallbackNoteText, systemImage: "globe")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .truncationMode(.tail)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     /// Every stream is a torrent this device cannot open yet.
@@ -540,12 +665,10 @@ public struct MacLCWatchStreamPicker: View {
         } actions: {
             Button("Clear Filters") {
                 if reduceMotion {
-                    resolutionFilterRaw = MacLCStreamResolutionFilter.all.rawValue
-                    hidePoorQuality = false
+                    clearAllFilters()
                 } else {
                     withAnimation(.snappy) {
-                        resolutionFilterRaw = MacLCStreamResolutionFilter.all.rawValue
-                        hidePoorQuality = false
+                        clearAllFilters()
                     }
                 }
             }
@@ -602,11 +725,57 @@ public struct MacLCWatchStreamPicker: View {
         }
     }
 
+    private func clearAllFilters() {
+        resolutionFilterRaw = MacLCStreamResolutionFilter.all.rawValue
+        hidePoorQuality = false
+        spokenLanguageFilter = ""
+        subtitleLanguageFilter = ""
+    }
+
     private func passesFilters(_ stream: WatchStream) -> Bool {
         if hidePoorQuality && stream.facts.verdict == .poor {
             return false
         }
-        return currentResolutionFilter.matches(stream.facts.resolution)
+        if !currentResolutionFilter.matches(stream.facts.resolution) {
+            return false
+        }
+        if !spokenLanguageFilter.isEmpty && !isSpokenLanguageFallbackActive && !matchesSpokenLanguage(stream) {
+            return false
+        }
+        if !subtitleLanguageFilter.isEmpty && !stream.facts.subtitleLanguages.contains(subtitleLanguageFilter) {
+            return false
+        }
+        return true
+    }
+
+    private func matchesSpokenLanguage(_ stream: WatchStream) -> Bool {
+        if spokenLanguageFilter.isEmpty {
+            return true
+        }
+        if spokenLanguageFilter == Self.notStatedLanguageTag {
+            return stream.facts.languages.isEmpty
+        }
+        return stream.facts.languages.contains(spokenLanguageFilter)
+    }
+
+    private static func sortedLanguages(
+        from streams: [WatchStream],
+        keyPath: KeyPath<WatchStreamFacts, [String]>
+    ) -> [String] {
+        var counts: [String: Int] = [:]
+        for stream in streams {
+            for language in Set(stream.facts[keyPath: keyPath]) where !language.isEmpty {
+                counts[language, default: 0] += 1
+            }
+        }
+        return counts.keys.sorted { lhs, rhs in
+            let lhsCount = counts[lhs, default: 0]
+            let rhsCount = counts[rhs, default: 0]
+            if lhsCount != rhsCount {
+                return lhsCount > rhsCount
+            }
+            return lhs.localizedStandardCompare(rhs) == .orderedAscending
+        }
     }
 
     private func reconcileSelection() {

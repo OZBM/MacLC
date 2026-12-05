@@ -269,17 +269,20 @@ static NSArray<NSString *> *ParseGenres(NSDictionary *dict)
     return @[];
 }
 
-static NSArray<NSString *> *ParseCast(NSDictionary *dict)
+static NSArray<NSString *> *ParseCastWithLimit(NSDictionary *dict, NSUInteger limit)
 {
     NSMutableArray<NSString *> *result = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
     id castObj = dict[@"cast"];
     if ([castObj isKindOfClass:[NSArray class]]) {
         for (id c in (NSArray *)castObj) {
-            if ([c isKindOfClass:[NSString class]] && [(NSString *)c length] > 0) {
+            if ([c isKindOfClass:[NSString class]] && [(NSString *)c length] > 0 && ![seen containsObject:c]) {
+                [seen addObject:(NSString *)c];
                 [result addObject:(NSString *)c];
             }
         }
     } else if ([castObj isKindOfClass:[NSString class]] && [(NSString *)castObj length] > 0) {
+        [seen addObject:(NSString *)castObj];
         [result addObject:(NSString *)castObj];
     }
     if (result.count == 0) {
@@ -291,7 +294,8 @@ static NSArray<NSString *> *ParseCast(NSDictionary *dict)
                     id cat = link[@"category"];
                     if ([cat isKindOfClass:[NSString class]] && [cat isEqualToString:@"Cast"]) {
                         id name = link[@"name"];
-                        if ([name isKindOfClass:[NSString class]] && [(NSString *)name length] > 0) {
+                        if ([name isKindOfClass:[NSString class]] && [(NSString *)name length] > 0 && ![seen containsObject:name]) {
+                            [seen addObject:(NSString *)name];
                             [result addObject:(NSString *)name];
                         }
                     }
@@ -299,26 +303,39 @@ static NSArray<NSString *> *ParseCast(NSDictionary *dict)
             }
         }
     }
-    if (result.count > 6) {
-        return [result subarrayWithRange:NSMakeRange(0, 6)];
+    if (result.count > limit) {
+        return [result subarrayWithRange:NSMakeRange(0, limit)];
     }
     return [result copy];
+}
+
+static NSArray<NSString *> *ParseCast(NSDictionary *dict)
+{
+    return ParseCastWithLimit(dict, 6);
+}
+
+static NSArray<NSString *> *ParseFullCast(NSDictionary *dict)
+{
+    return ParseCastWithLimit(dict, 15);
 }
 
 static NSArray<NSString *> *ParseDirectors(NSDictionary *dict)
 {
     NSMutableArray<NSString *> *result = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
     id dirObj = dict[@"director"];
     if (!dirObj) {
         dirObj = dict[@"directors"];
     }
     if ([dirObj isKindOfClass:[NSArray class]]) {
         for (id d in (NSArray *)dirObj) {
-            if ([d isKindOfClass:[NSString class]] && [(NSString *)d length] > 0) {
+            if ([d isKindOfClass:[NSString class]] && [(NSString *)d length] > 0 && ![seen containsObject:d]) {
+                [seen addObject:(NSString *)d];
                 [result addObject:(NSString *)d];
             }
         }
     } else if ([dirObj isKindOfClass:[NSString class]] && [(NSString *)dirObj length] > 0) {
+        [seen addObject:(NSString *)dirObj];
         [result addObject:(NSString *)dirObj];
     }
 
@@ -332,7 +349,8 @@ static NSArray<NSString *> *ParseDirectors(NSDictionary *dict)
                     if ([cat isKindOfClass:[NSString class]] &&
                         ([cat isEqualToString:@"Directors"] || [cat isEqualToString:@"Director"])) {
                         id name = link[@"name"];
-                        if ([name isKindOfClass:[NSString class]] && [(NSString *)name length] > 0) {
+                        if ([name isKindOfClass:[NSString class]] && [(NSString *)name length] > 0 && ![seen containsObject:name]) {
+                            [seen addObject:(NSString *)name];
                             [result addObject:(NSString *)name];
                         }
                     }
@@ -343,32 +361,102 @@ static NSArray<NSString *> *ParseDirectors(NSDictionary *dict)
     return [result copy];
 }
 
-static NSString * _Nullable ParseTrailer(NSDictionary *dict)
+static NSArray<NSString *> *ParseWriters(NSDictionary *dict)
 {
+    NSMutableArray<NSString *> *result = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    id writerObj = dict[@"writer"];
+    if (!writerObj) {
+        writerObj = dict[@"writers"];
+    }
+    if ([writerObj isKindOfClass:[NSArray class]]) {
+        for (id w in (NSArray *)writerObj) {
+            if ([w isKindOfClass:[NSString class]] && [(NSString *)w length] > 0 && ![seen containsObject:w]) {
+                [seen addObject:(NSString *)w];
+                [result addObject:(NSString *)w];
+            }
+        }
+    } else if ([writerObj isKindOfClass:[NSString class]] && [(NSString *)writerObj length] > 0) {
+        [seen addObject:(NSString *)writerObj];
+        [result addObject:(NSString *)writerObj];
+    }
+
+    if (result.count == 0) {
+        id linksObj = dict[@"links"];
+        if ([linksObj isKindOfClass:[NSArray class]]) {
+            for (id item in (NSArray *)linksObj) {
+                if ([item isKindOfClass:[NSDictionary class]]) {
+                    NSDictionary *link = (NSDictionary *)item;
+                    id cat = link[@"category"];
+                    if ([cat isKindOfClass:[NSString class]] &&
+                        ([cat isEqualToString:@"Writers"] || [cat isEqualToString:@"Writer"])) {
+                        id name = link[@"name"];
+                        if ([name isKindOfClass:[NSString class]] && [(NSString *)name length] > 0 && ![seen containsObject:name]) {
+                            [seen addObject:(NSString *)name];
+                            [result addObject:(NSString *)name];
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return [result copy];
+}
+
+static NSArray<NSString *> *ParseTrailers(NSDictionary *dict)
+{
+    NSMutableArray<NSString *> *result = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
     id streamsObj = dict[@"trailerStreams"];
     if ([streamsObj isKindOfClass:[NSArray class]]) {
         for (id s in (NSArray *)streamsObj) {
             if ([s isKindOfClass:[NSDictionary class]]) {
                 id ytId = ((NSDictionary *)s)[@"ytId"];
-                if ([ytId isKindOfClass:[NSString class]] && [(NSString *)ytId length] > 0) {
-                    return (NSString *)ytId;
+                if ([ytId isKindOfClass:[NSString class]] && [(NSString *)ytId length] > 0 && ![seen containsObject:ytId]) {
+                    [seen addObject:(NSString *)ytId];
+                    [result addObject:(NSString *)ytId];
                 }
             }
         }
     }
 
-    id trailersObj = dict[@"trailers"];
-    if ([trailersObj isKindOfClass:[NSArray class]]) {
-        for (id t in (NSArray *)trailersObj) {
-            if ([t isKindOfClass:[NSDictionary class]]) {
-                id source = ((NSDictionary *)t)[@"source"];
-                if ([source isKindOfClass:[NSString class]] && [(NSString *)source length] > 0) {
-                    return (NSString *)source;
+    if (result.count == 0) {
+        id trailersObj = dict[@"trailers"];
+        if ([trailersObj isKindOfClass:[NSArray class]]) {
+            for (id t in (NSArray *)trailersObj) {
+                if ([t isKindOfClass:[NSDictionary class]]) {
+                    id source = ((NSDictionary *)t)[@"source"];
+                    if ([source isKindOfClass:[NSString class]] && [(NSString *)source length] > 0 && ![seen containsObject:source]) {
+                        [seen addObject:(NSString *)source];
+                        [result addObject:(NSString *)source];
+                    }
                 }
             }
         }
     }
 
+    return [result copy];
+}
+
+static NSString * _Nullable ParseCountry(NSDictionary *dict)
+{
+    id countryObj = dict[@"country"];
+    if ([countryObj isKindOfClass:[NSString class]]) {
+        NSString *trimmed = [(NSString *)countryObj stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        return trimmed.length > 0 ? trimmed : nil;
+    }
+    if ([countryObj isKindOfClass:[NSArray class]]) {
+        NSMutableArray<NSString *> *parts = [NSMutableArray array];
+        for (id item in (NSArray *)countryObj) {
+            if ([item isKindOfClass:[NSString class]]) {
+                NSString *trimmed = [(NSString *)item stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                if (trimmed.length > 0) {
+                    [parts addObject:trimmed];
+                }
+            }
+        }
+        return parts.count > 0 ? [parts componentsJoinedByString:@", "] : nil;
+    }
     return nil;
 }
 
@@ -467,8 +555,14 @@ static NSString * _Nullable ParseTrailer(NSDictionary *dict)
 @property (copy, nullable) NSString *imdbRating;
 @property (copy, nullable) NSString *runtime;
 @property (copy) NSArray<NSString *> *cast;
+@property (copy) NSArray<NSString *> *fullCast;
 @property (copy) NSArray<NSString *> *directors;
+@property (copy) NSArray<NSString *> *writers;
 @property (copy, nullable) NSString *trailerYouTubeIdentifier;
+@property (copy) NSArray<NSString *> *trailerYouTubeIdentifiers;
+@property (copy, nullable) NSString *country;
+@property (copy, nullable) NSString *awards;
+@property (nullable) NSDate *released;
 - (instancetype)initWithVideos:(NSArray<MacLCAddonVideo *> *)videos
         defaultVideoIdentifier:(NSString *)defaultVideoIdentifier
                           name:(nullable NSString *)name
@@ -481,8 +575,14 @@ static NSString * _Nullable ParseTrailer(NSDictionary *dict)
                     imdbRating:(nullable NSString *)imdbRating
                        runtime:(nullable NSString *)runtime
                           cast:(nullable NSArray<NSString *> *)cast
+                      fullCast:(nullable NSArray<NSString *> *)fullCast
                      directors:(nullable NSArray<NSString *> *)directors
-      trailerYouTubeIdentifier:(nullable NSString *)trailerYouTubeIdentifier;
+                       writers:(nullable NSArray<NSString *> *)writers
+      trailerYouTubeIdentifier:(nullable NSString *)trailerYouTubeIdentifier
+     trailerYouTubeIdentifiers:(nullable NSArray<NSString *> *)trailerYouTubeIdentifiers
+                       country:(nullable NSString *)country
+                        awards:(nullable NSString *)awards
+                      released:(nullable NSDate *)released;
 - (instancetype)initWithVideos:(NSArray<MacLCAddonVideo *> *)videos
         defaultVideoIdentifier:(NSString *)defaultVideoIdentifier;
 @end
@@ -1152,8 +1252,14 @@ static NSString * _Nullable ParseTrailer(NSDictionary *dict)
                     imdbRating:(nullable NSString *)imdbRating
                        runtime:(nullable NSString *)runtime
                           cast:(nullable NSArray<NSString *> *)cast
+                      fullCast:(nullable NSArray<NSString *> *)fullCast
                      directors:(nullable NSArray<NSString *> *)directors
+                       writers:(nullable NSArray<NSString *> *)writers
       trailerYouTubeIdentifier:(nullable NSString *)trailerYouTubeIdentifier
+     trailerYouTubeIdentifiers:(nullable NSArray<NSString *> *)trailerYouTubeIdentifiers
+                       country:(nullable NSString *)country
+                        awards:(nullable NSString *)awards
+                      released:(nullable NSDate *)released
 {
     self = [super init];
     if (self) {
@@ -1169,8 +1275,14 @@ static NSString * _Nullable ParseTrailer(NSDictionary *dict)
         _imdbRating = [imdbRating copy];
         _runtime = [runtime copy];
         _cast = [cast copy] ?: @[];
+        _fullCast = [fullCast copy] ?: @[];
         _directors = [directors copy] ?: @[];
+        _writers = [writers copy] ?: @[];
         _trailerYouTubeIdentifier = [trailerYouTubeIdentifier copy];
+        _trailerYouTubeIdentifiers = [trailerYouTubeIdentifiers copy] ?: @[];
+        _country = [country copy];
+        _awards = [awards copy];
+        _released = released;
     }
     return self;
 }
@@ -1190,8 +1302,14 @@ static NSString * _Nullable ParseTrailer(NSDictionary *dict)
                      imdbRating:nil
                         runtime:nil
                            cast:@[]
+                       fullCast:@[]
                       directors:@[]
-       trailerYouTubeIdentifier:nil];
+                        writers:@[]
+       trailerYouTubeIdentifier:nil
+      trailerYouTubeIdentifiers:@[]
+                        country:nil
+                         awards:nil
+                       released:nil];
 }
 
 @end
@@ -2359,8 +2477,22 @@ static MacLCAddon * _Nullable MacLCTorrentioAddon(void)
         runtime = [(NSNumber *)metaDict[@"runtime"] stringValue];
     }
     NSArray<NSString *> *cast = ParseCast(metaDict);
+    NSArray<NSString *> *fullCast = ParseFullCast(metaDict);
     NSArray<NSString *> *directors = ParseDirectors(metaDict);
-    NSString *trailerYT = ParseTrailer(metaDict);
+    NSArray<NSString *> *writers = ParseWriters(metaDict);
+    NSArray<NSString *> *trailerIDs = ParseTrailers(metaDict);
+    NSString *trailerYT = trailerIDs.firstObject;
+    NSString *country = ParseCountry(metaDict);
+    NSString *rawAwards = ParseString(metaDict[@"awards"]);
+    NSString *awards = [rawAwards stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (awards.length == 0) {
+        awards = nil;
+    }
+    NSDate *released = nil;
+    id releasedObj = metaDict[@"released"];
+    if ([releasedObj isKindOfClass:[NSString class]] && [(NSString *)releasedObj length] > 0) {
+        released = ParseDate((NSString *)releasedObj);
+    }
 
     MacLCAddonMeta *result = [[MacLCAddonMeta alloc] initWithVideos:videos
                                              defaultVideoIdentifier:defaultVideoId
@@ -2374,8 +2506,14 @@ static MacLCAddon * _Nullable MacLCTorrentioAddon(void)
                                                          imdbRating:imdbRating
                                                             runtime:runtime
                                                                cast:cast
+                                                           fullCast:fullCast
                                                           directors:directors
-                                           trailerYouTubeIdentifier:trailerYT];
+                                                            writers:writers
+                                           trailerYouTubeIdentifier:trailerYT
+                                          trailerYouTubeIdentifiers:trailerIDs
+                                                            country:country
+                                                             awards:awards
+                                                           released:released];
     return result;
 }
 

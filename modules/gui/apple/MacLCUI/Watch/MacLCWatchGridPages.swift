@@ -77,20 +77,26 @@ private final class CatalogPageModel {
 
     @ObservationIgnored private var seenIDs = Set<String>()
     @ObservationIgnored private var activeTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
 
     func cancel() {
+        generation += 1
         activeTask?.cancel()
         activeTask = nil
+        isLoadingPage = false
     }
 
     func reload(catalog: WatchCatalog, genre: String?, using watch: WatchStore) async {
+        generation += 1
+        let expected = generation
         activeTask?.cancel()
         activeTask = nil
+        isLoadingPage = false
         titles = nil
         error = nil
         reachedEnd = false
         seenIDs.removeAll()
-        await fetchNextPage(catalog: catalog, genre: genre, using: watch)
+        await fetchNextPage(catalog: catalog, genre: genre, using: watch, expectedGeneration: expected)
     }
 
     func loadMoreIfNeeded(at index: Int, catalog: WatchCatalog, genre: String?, using watch: WatchStore) {
@@ -99,25 +105,35 @@ private final class CatalogPageModel {
             reachedEnd = true
             return
         }
+        let expected = generation
         activeTask?.cancel()
         activeTask = Task {
-            await fetchNextPage(catalog: catalog, genre: genre, using: watch)
+            await fetchNextPage(catalog: catalog, genre: genre, using: watch, expectedGeneration: expected)
         }
     }
 
-    private func fetchNextPage(catalog: WatchCatalog, genre: String?, using watch: WatchStore) async {
-        guard !isLoadingPage, !reachedEnd else { return }
+    private func fetchNextPage(
+        catalog: WatchCatalog,
+        genre: String?,
+        using watch: WatchStore,
+        expectedGeneration: Int
+    ) async {
+        guard !isLoadingPage, !reachedEnd, generation == expectedGeneration else { return }
         let skip = titles?.count ?? 0
         if skip > 0 && !catalog.supportsSkip {
             reachedEnd = true
             return
         }
         isLoadingPage = true
-        defer { isLoadingPage = false }
+        defer {
+            if generation == expectedGeneration {
+                isLoadingPage = false
+            }
+        }
 
         do {
             let page = try await watch.titles(in: catalog, genre: genre, skip: skip)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == expectedGeneration else { return }
             let fresh = page.filter { seenIDs.insert($0.id).inserted }
             if fresh.isEmpty {
                 reachedEnd = true
@@ -129,10 +145,10 @@ private final class CatalogPageModel {
         } catch is CancellationError {
             return
         } catch let watchError as WatchError {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == expectedGeneration else { return }
             handleFailure(watchError)
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == expectedGeneration else { return }
             handleFailure(WatchError(title: "Can't Load Catalog", detail: error.localizedDescription))
         }
     }
@@ -431,9 +447,237 @@ struct MacLCWatchCollectionHeader: View {
     .maclcEnvironment(app)
 }
 
-/// Titles with an actor, director or writer. shortcut: placeholder until the person page lands.
+// MARK: - Person Helpers & Page
+
+extension MacLCWatchPersonRole {
+    var displayTitle: String {
+        switch self {
+        case .actor: "Actor"
+        case .director: "Director"
+        case .writer: "Writer"
+        }
+    }
+}
+
+func maclcWatchInitials(for name: String) -> String {
+    let words = name.split(whereSeparator: { $0.isWhitespace })
+    if words.isEmpty { return "?" }
+    if words.count == 1 {
+        return String(words[0].prefix(2)).uppercased()
+    }
+    let first = words.first?.first.map(String.init) ?? ""
+    let last = words.last?.first.map(String.init) ?? ""
+    return (first + last).uppercased()
+}
+
+struct MacLCWatchInitialsCircle: View {
+    var name: String
+    var size: CGFloat
+    var font: Font
+
+    var body: some View {
+        Text(maclcWatchInitials(for: name))
+            .font(font)
+            .foregroundStyle(.secondary)
+            .minimumScaleFactor(0.6)
+            .lineLimit(1)
+            .frame(width: size, height: size)
+            .background(.quaternary, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+private struct MacLCWatchPersonSection: Identifiable {
+    var id: String { type }
+    var type: WatchMediaType
+    var heading: String
+    var titles: [WatchTitle]
+}
+
 struct MacLCWatchPersonPage: View {
+    @Environment(WatchStore.self) private var watch
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     var name: String
     var role: MacLCWatchPersonRole
-    var body: some View { Text(name).navigationTitle(name) }
+
+    @State private var sections: [MacLCWatchPersonSection]?
+    @State private var searchUnavailable = false
+    @State private var reloadToken = 0
+
+    private var isCompact: Bool {
+        #if os(iOS)
+        horizontalSizeClass == .compact
+        #else
+        false
+        #endif
+    }
+
+    private var sideInset: CGFloat { isCompact ? 16 : MacLCMetrics.sideInset }
+
+    private var totalTitleCount: Int {
+        (sections ?? []).reduce(0) { $0 + $1.titles.count }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                header
+
+                if searchUnavailable {
+                    ContentUnavailableView {
+                        Label("Can't Search Catalogs", systemImage: "wifi.exclamationmark")
+                    } description: {
+                        Text("Check your connection or installed add-ons, then try again.")
+                    } actions: {
+                        Button("Try Again") {
+                            reloadToken += 1
+                        }
+                        .maclcGlassButton()
+                    }
+                    .padding(.vertical, 32)
+                } else if let sections {
+                    if sections.isEmpty {
+                        ContentUnavailableView {
+                            Label("No Titles Found", systemImage: "person.crop.circle")
+                        } description: {
+                            Text("No movies or TV shows were found for \(name).")
+                        } actions: {
+                            Button("Try Again") {
+                                reloadToken += 1
+                            }
+                            .maclcGlassButton()
+                        }
+                        .padding(.vertical, 32)
+                    } else {
+                        ForEach(sections) { section in
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text(section.heading)
+                                    .font(.title3.bold())
+                                    .padding(.horizontal, sideInset)
+                                    .accessibilityAddTraits(.isHeader)
+
+                                MacLCWatchPosterGrid(titles: section.titles)
+                            }
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 14) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(.quaternary)
+                            .frame(width: 110, height: 20)
+                            .padding(.horizontal, sideInset)
+                            .accessibilityHidden(true)
+
+                        MacLCWatchPosterGrid(titles: nil, placeholderCount: 8)
+                    }
+                }
+            }
+            .padding(.top, 12)
+            .padding(.bottom, 40)
+        }
+        .navigationTitle(name)
+        #if !os(macOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .task(id: "\(name)#\(reloadToken)") {
+            await loadTitles()
+        }
+        .refreshable {
+            await loadTitles()
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: isCompact ? 14 : 20) {
+            MacLCWatchInitialsCircle(
+                name: name,
+                size: isCompact ? 64 : 76,
+                font: isCompact ? .title2.weight(.semibold) : .title.weight(.semibold)
+            )
+            .maclcGlass(in: Circle())
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name)
+                    .font((isCompact ? Font.title : Font.largeTitle).bold())
+                    .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+
+                if let sections, !sections.isEmpty {
+                    let countText = totalTitleCount == 1 ? "1 title" : "\(totalTitleCount) titles"
+                    Text("\(role.displayTitle) · \(countText)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(role.displayTitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, sideInset)
+    }
+
+    private func loadTitles() async {
+        sections = nil
+        searchUnavailable = false
+
+        let rawSections = await watch.search(name)
+        guard !Task.isCancelled else { return }
+
+        let grouped = Self.mergeSections(rawSections)
+        if grouped.isEmpty && watch.catalogs.isEmpty {
+            searchUnavailable = true
+            sections = []
+        } else {
+            sections = grouped
+        }
+    }
+
+    private static func mergeSections(_ raw: [WatchSearchSection]) -> [MacLCWatchPersonSection] {
+        var order: [WatchMediaType] = []
+        var byType: [WatchMediaType: [WatchTitle]] = [:]
+        var seenIDsByType: [WatchMediaType: Set<String>] = [:]
+
+        for section in raw where !section.titles.isEmpty {
+            let type = section.type
+            if byType[type] == nil {
+                order.append(type)
+                byType[type] = []
+                seenIDsByType[type] = []
+            }
+            for title in section.titles {
+                if seenIDsByType[type]?.insert(title.id).inserted == true {
+                    byType[type]?.append(title)
+                }
+            }
+        }
+
+        let priority: [WatchMediaType: Int] = ["movie": 0, "series": 1]
+        let sortedTypes = order.enumerated().sorted { lhs, rhs in
+            let p1 = priority[lhs.element] ?? 2
+            let p2 = priority[rhs.element] ?? 2
+            if p1 != p2 { return p1 < p2 }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+
+        return sortedTypes.compactMap { type in
+            guard let titles = byType[type], !titles.isEmpty else { return nil }
+            return MacLCWatchPersonSection(
+                type: type,
+                heading: maclcWatchPlural(type),
+                titles: titles
+            )
+        }
+    }
+}
+
+#Preview("Person Page") {
+    let app = MacLCDemoBackend.makeApp()
+    NavigationStack {
+        MacLCWatchPersonPage(name: "Christopher Nolan", role: .director)
+    }
+    .maclcEnvironment(app)
 }

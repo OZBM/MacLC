@@ -167,10 +167,22 @@ NSString * _Nullable MacLCAddonsUnresolvedHost(NSError * _Nullable error);
 @property (readonly, copy, nullable) NSString *runtime;
 /// "cast", else the "links" of category "Cast"; at most 6.
 @property (readonly, copy) NSArray<NSString *> *cast;
+/// "cast", else the "links" of category "Cast"; at most 15.
+@property (readonly, copy) NSArray<NSString *> *fullCast;
 /// "director", else the "links" of category "Directors".
 @property (readonly, copy) NSArray<NSString *> *directors;
+/// "writer", else the "links" of category "Writers".
+@property (readonly, copy) NSArray<NSString *> *writers;
 /// First "trailerStreams" ytId, else first "trailers" source; nil when none.
 @property (readonly, copy, nullable) NSString *trailerYouTubeIdentifier;
+/// Every "trailerStreams" ytId in order, else "trailers" sources, de-duplicated.
+@property (readonly, copy) NSArray<NSString *> *trailerYouTubeIdentifiers;
+/// "country" ("United States, United Kingdom"); nil when absent.
+@property (readonly, copy, nullable) NSString *country;
+/// "awards" ("Won 1 Oscar. ..."); nil when absent.
+@property (readonly, copy, nullable) NSString *awards;
+/// "released" parsed as an ISO 8601 or yyyy-MM-dd date; nil when absent.
+@property (readonly, nullable) NSDate *released;
 @end
 
 /// A catalog of titles of an installed add-on (manifest.catalogs) that MacLC

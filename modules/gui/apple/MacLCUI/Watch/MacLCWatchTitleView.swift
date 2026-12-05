@@ -20,8 +20,8 @@
 
 /* Movie and TV show detail page for macOS, iPadOS, iPhone and visionOS.
  * Reads WatchStore from the environment, loads full WatchMeta and related
- * titles asynchronously, manages season selection and episode playback, and
- * presents MacLCWatchStreamPicker as a sheet. */
+ * titles asynchronously, presents wide two-column details (or stacked on
+ * compact widths), scenes viewer, trailers, episodes and stream picker. */
 
 import Foundation
 import SwiftUI
@@ -31,6 +31,12 @@ private struct MacLCStreamPickerRequest: Identifiable {
     var title: WatchTitle
     var episode: WatchEpisode?
     var resumeAt: Double?
+}
+
+private struct MacLCSceneViewerRequest: Identifiable {
+    let id = UUID()
+    var urls: [URL]
+    var initialIndex: Int
 }
 
 public struct MacLCWatchTitleView: View {
@@ -52,6 +58,10 @@ public struct MacLCWatchTitleView: View {
     @State private var isSummaryExpanded = false
     @State private var summaryShownHeight: CGFloat = 0
     @State private var summaryFullHeight: CGFloat = 0
+    @State private var containerWidth: CGFloat = 0
+    @State private var loadedSceneURLs: Set<URL> = []
+    @State private var failedSceneURLs: Set<URL> = []
+    @State private var sceneViewerRequest: MacLCSceneViewerRequest?
     @State private var streamPickerRequest: MacLCStreamPickerRequest?
     @State private var handledPlayNow = false
     @State private var reloadToken = 0
@@ -67,6 +77,10 @@ public struct MacLCWatchTitleView: View {
         #else
         false
         #endif
+    }
+
+    private var isWideLayout: Bool {
+        !isCompact && (containerWidth == 0 || containerWidth >= 760)
     }
 
     private var sideInset: CGFloat { isCompact ? 16 : MacLCMetrics.sideInset }
@@ -104,6 +118,22 @@ public struct MacLCWatchTitleView: View {
         return id
     }
 
+    private var trailerIDs: [String] {
+        meta?.trailerYouTubeIDs ?? []
+    }
+
+    private var allSceneURLs: [URL] {
+        meta?.sceneURLs ?? []
+    }
+
+    private var visibleSceneURLs: [URL] {
+        allSceneURLs.filter { loadedSceneURLs.contains($0) && !failedSceneURLs.contains($0) }
+    }
+
+    private var pendingSceneURLs: [URL] {
+        allSceneURLs.filter { !loadedSceneURLs.contains($0) && !failedSceneURLs.contains($0) }
+    }
+
     private var seasons: [Int] {
         meta?.seasons ?? []
     }
@@ -130,6 +160,33 @@ public struct MacLCWatchTitleView: View {
             parts.append(runtime)
         }
         return parts.joined(separator: " · ")
+    }
+
+    private var formattedReleasedDate: String? {
+        if let released = meta?.released {
+            return released.formatted(date: .long, time: .omitted)
+        }
+        if let info = effectiveTitle.releaseInfo, !info.isEmpty {
+            return info
+        }
+        return nil
+    }
+
+    private var formattedRating: String? {
+        guard let rating = effectiveTitle.imdbRating, !rating.isEmpty else { return nil }
+        return rating.contains("★") ? "\(rating) IMDb" : "★ \(rating) IMDb"
+    }
+
+    private var hasDetailsContent: Bool {
+        formattedReleasedDate != nil
+            || !(effectiveTitle.runtime?.isEmpty ?? true)
+            || formattedRating != nil
+            || !(meta?.country?.isEmpty ?? true)
+            || !(meta?.awards?.isEmpty ?? true)
+            || !effectiveTitle.genres.isEmpty
+            || !(meta?.directors.isEmpty ?? true)
+            || !(meta?.writers.isEmpty ?? true)
+            || !(meta?.cast.isEmpty ?? true)
     }
 
     private var playDescriptor: (label: String, symbol: String, remaining: String?, fraction: Double?, canStartOver: Bool) {
@@ -173,16 +230,22 @@ public struct MacLCWatchTitleView: View {
     public var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: isCompact ? 24 : 32) {
-                if isCompact {
-                    compactHeader
-                } else {
-                    regularHeader
-                }
+                heroBanner
+
+                overviewAndDetailsSection
 
                 if let metaError {
                     errorSection(metaError)
                 } else if isSeries {
                     episodesSection
+                }
+
+                if !visibleSceneURLs.isEmpty {
+                    scenesSection
+                }
+
+                if trailerIDs.count > 1 {
+                    trailersSection
                 }
 
                 if !related.isEmpty {
@@ -195,7 +258,15 @@ public struct MacLCWatchTitleView: View {
                     }
                 }
             }
-            .padding(.bottom, 40)
+            .padding(.bottom, 48)
+        }
+        .background {
+            sceneProbeView
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
+            if abs(newWidth - containerWidth) > 1 {
+                containerWidth = newWidth
+            }
         }
         #if !os(visionOS)
         .scrollEdgeEffectStyle(.soft, for: .top)
@@ -214,110 +285,54 @@ public struct MacLCWatchTitleView: View {
         .sheet(item: $streamPickerRequest) { request in
             MacLCWatchStreamPicker(title: request.title, episode: request.episode, resumeAt: request.resumeAt)
         }
-    }
-
-    // MARK: - Regular Header (macOS, iPadOS, visionOS)
-
-    private var regularHeader: some View {
-        ZStack(alignment: .bottomLeading) {
-            headerArtwork(height: 520)
-                .overlay { regularScrims }
-
-            HStack(alignment: .bottom, spacing: 28) {
-                VStack(alignment: .leading, spacing: 12) {
-                    titleHeading(onDark: true)
-
-                    if !factsLine.isEmpty {
-                        Text(factsLine)
-                            .font(.callout)
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-
-                    resumeStatusView(onDark: true)
-
-                    summaryView(onDark: true)
-
-                    actionButtons(stacked: false)
-                        .padding(.top, 4)
-                }
-                .frame(maxWidth: 560, alignment: .leading)
-
-                Spacer(minLength: 16)
-
-                creditsView(onDark: true)
-                    .frame(maxWidth: 300, alignment: .trailing)
-            }
-            .padding(.horizontal, sideInset)
-            .padding(.bottom, 32)
-            .padding(.top, 96)
+        .sheet(item: $sceneViewerRequest) { request in
+            MacLCWatchSceneViewer(
+                title: effectiveTitle.name,
+                urls: request.urls,
+                initialIndex: request.initialIndex
+            )
+            #if !os(macOS)
+            .presentationSizing(.page)
+            #endif
         }
-        .frame(maxWidth: .infinity, minHeight: 460)
     }
 
-    private var regularScrims: some View {
+    // MARK: - Hero Banner
+
+    private var heroBanner: some View {
+        ZStack(alignment: .bottomLeading) {
+            headerArtwork(height: isCompact ? 340 : 440)
+                .overlay { heroScrim }
+
+            titleHeading(onDark: true)
+                .padding(.horizontal, sideInset)
+                .padding(.bottom, isCompact ? 18 : 28)
+                .padding(.top, 96)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var heroScrim: some View {
         ZStack {
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0.0),
-                    .init(color: .black.opacity(0.35), location: 0.45),
-                    .init(color: .black.opacity(0.85), location: 1.0),
+                    .init(color: .black.opacity(0.28), location: 0.5),
+                    .init(color: .black.opacity(0.82), location: 1.0),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
             LinearGradient(
                 stops: [
-                    .init(color: .black.opacity(0.55), location: 0.0),
-                    .init(color: .clear, location: 0.58),
+                    .init(color: .black.opacity(0.45), location: 0.0),
+                    .init(color: .clear, location: 0.55),
                 ],
                 startPoint: .leading,
                 endPoint: .trailing
             )
         }
         .allowsHitTesting(false)
-    }
-
-    // MARK: - Compact Header (iPhone)
-
-    private var compactHeader: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // The title sits on the picture: add-on logos are mostly white.
-            headerArtwork(height: 380)
-                .overlay(alignment: .bottom) {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.35),
-                            .init(color: .black.opacity(0.8), location: 1.0),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .allowsHitTesting(false)
-                }
-                .overlay(alignment: .bottomLeading) {
-                    titleHeading(onDark: true)
-                        .padding(.horizontal, sideInset)
-                        .padding(.bottom, 16)
-                }
-
-            VStack(alignment: .leading, spacing: 12) {
-
-                if !factsLine.isEmpty {
-                    Text(factsLine)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                resumeStatusView(onDark: false)
-
-                actionButtons(stacked: true)
-
-                summaryView(onDark: false)
-
-                creditsView(onDark: false)
-            }
-            .padding(.horizontal, sideInset)
-        }
     }
 
     private func headerArtwork(height: CGFloat) -> some View {
@@ -351,7 +366,7 @@ public struct MacLCWatchTitleView: View {
                     image
                         .resizable()
                         .scaledToFit()
-                        .frame(maxWidth: isCompact ? 260 : 360, maxHeight: isCompact ? 80 : 110, alignment: .leading)
+                        .frame(maxWidth: isCompact ? 260 : 380, maxHeight: isCompact ? 80 : 112, alignment: .leading)
                         .accessibilityLabel(effectiveTitle.name)
                 } else {
                     plainTitleText(onDark: onDark)
@@ -371,34 +386,79 @@ public struct MacLCWatchTitleView: View {
             .lineLimit(2)
     }
 
+    // MARK: - Overview & Details Columns
+
     @ViewBuilder
-    private func resumeStatusView(onDark: Bool) -> some View {
+    private var overviewAndDetailsSection: some View {
+        if isWideLayout {
+            let detailsWidth = containerWidth > 0 ? min(max(containerWidth * 0.36, 320), 420) : 360
+            HStack(alignment: .top, spacing: 32) {
+                overviewColumn(stackedActions: false)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                if hasDetailsContent || isLoadingMeta {
+                    detailsPanel
+                        .frame(width: detailsWidth, alignment: .topLeading)
+                }
+            }
+            .padding(.horizontal, sideInset)
+        } else {
+            VStack(alignment: .leading, spacing: 24) {
+                overviewColumn(stackedActions: isCompact)
+
+                if hasDetailsContent || isLoadingMeta {
+                    detailsPanel
+                }
+            }
+            .padding(.horizontal, sideInset)
+        }
+    }
+
+    private func overviewColumn(stackedActions: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if !factsLine.isEmpty {
+                Text(factsLine)
+                    .font(isCompact ? .subheadline : .callout)
+                    .foregroundStyle(.secondary)
+            }
+
+            resumeStatusView
+
+            actionButtons(stacked: stackedActions)
+
+            summaryView
+        }
+    }
+
+    @ViewBuilder
+    private var resumeStatusView: some View {
         let state = playDescriptor
         if state.remaining != nil || (state.fraction ?? 0) > 0.01 {
             VStack(alignment: .leading, spacing: 6) {
                 if let remaining = state.remaining {
                     Text(remaining)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(onDark ? AnyShapeStyle(.white.opacity(0.88)) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(.secondary)
                 }
                 if let fraction = state.fraction, fraction > 0.01 {
                     ProgressView(value: min(max(fraction, 0), 1))
                         .progressViewStyle(.linear)
-                        .tint(onDark ? .white : .accentColor)
-                        .frame(maxWidth: isCompact ? .infinity : 220)
+                        .tint(.accentColor)
+                        .frame(maxWidth: isCompact ? .infinity : 260)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func summaryView(onDark: Bool) -> some View {
+    private var summaryView: some View {
         if !summaryText.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(summaryText)
                     .font(.body)
-                    .foregroundStyle(onDark ? AnyShapeStyle(.white.opacity(0.9)) : AnyShapeStyle(.primary))
-                    .lineLimit(isSummaryExpanded ? nil : 3)
+                    .lineSpacing(4)
+                    .foregroundStyle(.primary)
+                    .lineLimit(isSummaryExpanded ? nil : (isWideLayout ? 6 : 4))
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                         if !isSummaryExpanded { summaryShownHeight = $0 }
@@ -406,6 +466,7 @@ public struct MacLCWatchTitleView: View {
                     .background(alignment: .topLeading) {
                         Text(summaryText)
                             .font(.body)
+                            .lineSpacing(4)
                             .fixedSize(horizontal: false, vertical: true)
                             .hidden()
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
@@ -423,45 +484,11 @@ public struct MacLCWatchTitleView: View {
                     }
                     .buttonStyle(.plain)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(onDark ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.tint))
+                    .foregroundStyle(.tint)
                     .accessibilityLabel(isSummaryExpanded ? "Show less description" : "Show full description")
                 }
             }
         }
-    }
-
-    @ViewBuilder
-    private func creditsView(onDark: Bool) -> some View {
-        let cast = Array((meta?.cast ?? []).prefix(4))
-        let directors = meta?.directors ?? []
-        if !cast.isEmpty || !directors.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                if !cast.isEmpty {
-                    creditLine(
-                        label: "Starring ",
-                        value: cast.joined(separator: ", "),
-                        onDark: onDark
-                    )
-                }
-                if !directors.isEmpty {
-                    creditLine(
-                        label: directors.count > 1 ? "Directors " : "Director ",
-                        value: directors.joined(separator: ", "),
-                        onDark: onDark
-                    )
-                }
-            }
-        }
-    }
-
-    private func creditLine(label: String, value: String, onDark: Bool) -> some View {
-        var prefix = AttributedString(label)
-        prefix.foregroundColor = onDark ? .white.opacity(0.72) : .secondary
-        var names = AttributedString(value)
-        names.foregroundColor = onDark ? .white : .primary
-        return Text(prefix + names)
-            .font(.subheadline)
-            .lineLimit(3)
     }
 
     @ViewBuilder
@@ -554,6 +581,292 @@ public struct MacLCWatchTitleView: View {
         }
     }
 
+    // MARK: - Details Glass Panel
+
+    private var detailsPanel: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Details")
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
+
+            if isLoadingMeta && !hasDetailsContent {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(0..<4, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(.quaternary)
+                            .frame(maxWidth: index.isMultiple(of: 2) ? 200 : 260)
+                            .frame(height: 14)
+                    }
+                }
+                .accessibilityHidden(true)
+            } else {
+                detailsFactsList
+
+                if !effectiveTitle.genres.isEmpty {
+                    genresGroup
+                }
+
+                if let directors = meta?.directors, !directors.isEmpty {
+                    peopleGroup(label: "Directed by", names: directors, role: .director)
+                }
+
+                if let writers = meta?.writers, !writers.isEmpty {
+                    peopleGroup(label: "Written by", names: writers, role: .writer)
+                }
+
+                if let cast = meta?.cast, !cast.isEmpty {
+                    peopleGroup(label: "Starring", names: cast, role: .actor)
+                }
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .maclcGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var detailsFactsList: some View {
+        let items: [(label: String, value: String)] = [
+            formattedReleasedDate.map { ("Released", $0) },
+            effectiveTitle.runtime.flatMap { $0.isEmpty ? nil : ("Runtime", $0) },
+            formattedRating.map { ("Rating", $0) },
+            meta?.country.flatMap { $0.isEmpty ? nil : ("Country", $0) },
+            meta?.awards.flatMap { $0.isEmpty ? nil : ("Awards", $0) },
+        ].compactMap { $0 }
+
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(items, id: \.label) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.label)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(item.value)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private var genresGroup: some View {
+        let topCatalog = store.topCatalog(for: effectiveTitle.type)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Genres")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            MacLCWatchFlowLayout(spacing: 8) {
+                ForEach(effectiveTitle.genres, id: \.self) { genre in
+                    if let topCatalog,
+                       let matchedGenre = topCatalog.genres.first(where: {
+                           $0.caseInsensitiveCompare(genre) == .orderedSame
+                       }) {
+                        NavigationLink(
+                            value: MacLCWatchRoute.catalog(topCatalog, genre: matchedGenre, heading: genre)
+                        ) {
+                            Text(genre)
+                                .font(.subheadline)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .maclcGlassCapsule(interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                        .maclcHover()
+                        .accessibilityLabel("\(genre), browse \(maclcWatchPlural(effectiveTitle.type))")
+                    } else {
+                        Text(genre)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                    }
+                }
+            }
+        }
+    }
+
+    private func peopleGroup(label: String, names: [String], role: MacLCWatchPersonRole) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            MacLCWatchFlowLayout(spacing: 8) {
+                ForEach(names, id: \.self) { name in
+                    NavigationLink(value: MacLCWatchRoute.person(name: name, role: role)) {
+                        HStack(spacing: 6) {
+                            MacLCWatchInitialsCircle(
+                                name: name,
+                                size: 22,
+                                font: .caption2.weight(.semibold)
+                            )
+                            Text(name)
+                                .font(.subheadline)
+                                .lineLimit(1)
+                        }
+                        .padding(.leading, 4)
+                        .padding(.trailing, 10)
+                        .padding(.vertical, 4)
+                        .maclcGlassCapsule(interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                    .maclcHover()
+                    .accessibilityLabel("\(name), \(role.displayTitle)")
+                }
+            }
+        }
+    }
+
+    // MARK: - Scenes
+
+    @ViewBuilder
+    private var sceneProbeView: some View {
+        if !pendingSceneURLs.isEmpty {
+            HStack(spacing: 0) {
+                ForEach(pendingSceneURLs, id: \.self) { url in
+                    AsyncImage(url: url) { phase in
+                        switch phase {
+                        case .success:
+                            Color.clear
+                                .frame(width: 1, height: 1)
+                                .onAppear { loadedSceneURLs.insert(url) }
+                        case .failure:
+                            Color.clear
+                                .frame(width: 1, height: 1)
+                                .onAppear { failedSceneURLs.insert(url) }
+                        case .empty:
+                            Color.clear
+                                .frame(width: 1, height: 1)
+                        @unknown default:
+                            Color.clear
+                                .frame(width: 1, height: 1)
+                        }
+                    }
+                }
+            }
+            .opacity(0.001)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var scenesSection: some View {
+        let scenes = visibleSceneURLs
+        let cardWidth: CGFloat = isCompact ? 240 : 300
+        let cardHeight: CGFloat = cardWidth * 9 / 16
+
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Scenes")
+                .font(.title3.bold())
+                .padding(.horizontal, sideInset)
+                .accessibilityAddTraits(.isHeader)
+
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 16) {
+                    ForEach(Array(scenes.enumerated()), id: \.element) { index, url in
+                        Button {
+                            sceneViewerRequest = MacLCSceneViewerRequest(urls: scenes, initialIndex: index)
+                        } label: {
+                            AsyncImage(url: url) { phase in
+                                switch phase {
+                                case .success(let image):
+                                    image
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: cardWidth, height: cardHeight)
+                                        .clipped()
+                                        .clipShape(RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous))
+                                case .failure:
+                                    Color.clear
+                                        .frame(width: 0, height: 0)
+                                        .onAppear { failedSceneURLs.insert(url) }
+                                case .empty:
+                                    RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous)
+                                        .fill(.quaternary)
+                                        .frame(width: cardWidth, height: cardHeight)
+                                @unknown default:
+                                    EmptyView()
+                                }
+                            }
+                            .shadow(color: .black.opacity(0.14), radius: 6, y: 3)
+                        }
+                        .buttonStyle(.plain)
+                        .maclcHover()
+                        .accessibilityLabel("Scene \(index + 1) of \(scenes.count)")
+                        .accessibilityHint("Opens full-size viewer")
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.horizontal, sideInset)
+                .padding(.vertical, 4)
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollClipDisabled()
+        }
+    }
+
+    // MARK: - Trailers
+
+    private var trailersSection: some View {
+        let cardWidth: CGFloat = isCompact ? 220 : 260
+        let cardHeight: CGFloat = cardWidth * 9 / 16
+
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Trailers")
+                .font(.title3.bold())
+                .padding(.horizontal, sideInset)
+                .accessibilityAddTraits(.isHeader)
+
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 16) {
+                    ForEach(Array(trailerIDs.enumerated()), id: \.element) { index, ytID in
+                        Button {
+                            store.playTrailer(youTubeID: ytID, title: effectiveTitle)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                MacLCArtwork(
+                                    url: URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg"),
+                                    symbol: "film",
+                                    cornerRadius: MacLCMetrics.corner
+                                )
+                                .frame(width: cardWidth, height: cardHeight)
+                                .clipped()
+                                .overlay {
+                                    Image(systemName: "play.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(.white)
+                                        .padding(12)
+                                        .maclcGlass(in: Circle())
+                                }
+                                .shadow(color: .black.opacity(0.16), radius: 6, y: 3)
+
+                                Text("Trailer \(index + 1)")
+                                    .font(.subheadline.weight(.medium))
+                                    .lineLimit(1)
+                            }
+                            .frame(width: cardWidth, alignment: .leading)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .maclcHover()
+                        .accessibilityLabel("Play Trailer \(index + 1)")
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.horizontal, sideInset)
+                .padding(.vertical, 4)
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollClipDisabled()
+        }
+    }
+
     // MARK: - Error State
 
     private func errorSection(_ error: WatchError) -> some View {
@@ -575,7 +888,11 @@ public struct MacLCWatchTitleView: View {
 
     private var episodesSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("Episodes")
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
+
                 if !seasons.isEmpty {
                     Picker("Season", selection: $selectedSeason) {
                         ForEach(seasons, id: \.self) { season in
@@ -586,10 +903,6 @@ public struct MacLCWatchTitleView: View {
                     .labelsHidden()
                     .fixedSize()
                     .accessibilityLabel("Season")
-                } else {
-                    Text("Episodes")
-                        .font(.title2.bold())
-                        .accessibilityAddTraits(.isHeader)
                 }
 
                 Spacer(minLength: 0)
@@ -610,88 +923,59 @@ public struct MacLCWatchTitleView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, sideInset)
-            } else if isCompact {
-                LazyVStack(alignment: .leading, spacing: 18) {
-                    ForEach(currentSeasonEpisodes) { episode in
-                        MacLCWatchEpisodeCard(
+            } else {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(currentSeasonEpisodes.enumerated()), id: \.element.id) { index, episode in
+                        MacLCWatchEpisodeRow(
                             episode: episode,
                             progress: entry?.progress(for: episode.id),
-                            isCompact: true,
+                            isCompact: isCompact,
                             onActivate: { openEpisode(episode) },
                             onToggleWatched: { watched in
                                 store.markWatched(effectiveTitle, episodes: [episode], watched)
                             }
                         )
+                        .padding(.vertical, 12)
+
+                        if index < currentSeasonEpisodes.count - 1 {
+                            Divider()
+                        }
                     }
                 }
                 .padding(.horizontal, sideInset)
-            } else {
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 16) {
-                        ForEach(currentSeasonEpisodes) { episode in
-                            MacLCWatchEpisodeCard(
-                                episode: episode,
-                                progress: entry?.progress(for: episode.id),
-                                isCompact: false,
-                                onActivate: { openEpisode(episode) },
-                                onToggleWatched: { watched in
-                                    store.markWatched(effectiveTitle, episodes: [episode], watched)
-                                }
-                            )
-                            .frame(width: 288)
-                        }
-                    }
-                    .scrollTargetLayout()
-                    .padding(.horizontal, sideInset)
-                    .padding(.vertical, 4)
-                }
-                .scrollIndicators(.hidden)
-                .scrollTargetBehavior(.viewAligned)
-                .scrollClipDisabled()
                 .id("season-\(selectedSeason)")
             }
         }
     }
 
-    @ViewBuilder
     private var episodePlaceholders: some View {
-        if isCompact {
-            VStack(spacing: 16) {
-                ForEach(0..<4, id: \.self) { _ in
-                    episodePlaceholderCard(width: nil)
-                }
-            }
-            .padding(.horizontal, sideInset)
-            .accessibilityHidden(true)
-        } else {
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 16) {
-                    ForEach(0..<4, id: \.self) { _ in
-                        episodePlaceholderCard(width: 288)
-                    }
-                }
-                .padding(.horizontal, sideInset)
-            }
-            .scrollIndicators(.hidden)
-            .accessibilityHidden(true)
-        }
-    }
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(0..<4, id: \.self) { _ in
+                HStack(alignment: .top, spacing: 14) {
+                    RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous)
+                        .fill(.quaternary)
+                        .frame(width: isCompact ? 132 : 216, height: isCompact ? 74 : 122)
 
-    private func episodePlaceholderCard(width: CGFloat?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous)
-                .fill(.quaternary)
-                .aspectRatio(16 / 9, contentMode: .fit)
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(.quaternary)
-                .frame(maxWidth: 180)
-                .frame(height: 14)
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(.quaternary.opacity(0.7))
-                .frame(maxWidth: 240)
-                .frame(height: 11)
+                    VStack(alignment: .leading, spacing: 8) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(.quaternary)
+                            .frame(maxWidth: 200)
+                            .frame(height: 15)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(.quaternary.opacity(0.7))
+                            .frame(maxWidth: 320)
+                            .frame(height: 12)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(.quaternary.opacity(0.5))
+                            .frame(maxWidth: 240)
+                            .frame(height: 12)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
         }
-        .frame(width: width)
+        .padding(.horizontal, sideInset)
+        .accessibilityHidden(true)
     }
 
     // MARK: - Loading & Actions
@@ -699,6 +983,8 @@ public struct MacLCWatchTitleView: View {
     private func loadTitleData() async {
         isLoadingMeta = true
         metaError = nil
+        loadedSceneURLs = []
+        failedSceneURLs = []
 
         do {
             let loaded = try await store.meta(for: title)
@@ -836,9 +1122,266 @@ public struct MacLCWatchTitleView: View {
     }
 }
 
-// MARK: - Episode Card
+// MARK: - Wrapping Flow Layout
 
-private struct MacLCWatchEpisodeCard: View {
+private struct MacLCWatchFlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        let itemProposal = maxWidth.isFinite ? ProposedViewSize(width: maxWidth, height: nil) : .unspecified
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var maxLineWidth: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(itemProposal)
+            if x > 0 && x + size.width > maxWidth {
+                maxLineWidth = max(maxLineWidth, x - spacing)
+                x = 0
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+
+        if x > 0 {
+            maxLineWidth = max(maxLineWidth, x - spacing)
+        }
+        return CGSize(width: maxWidth.isFinite ? maxWidth : maxLineWidth, height: y + lineHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let itemProposal = ProposedViewSize(width: bounds.width, height: nil)
+        var x = bounds.minX
+        var y = bounds.minY
+        var lineHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(itemProposal)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            subview.place(
+                at: CGPoint(x: x, y: y),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height)
+            )
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+    }
+}
+
+// MARK: - Scene Viewer
+
+private struct MacLCWatchSceneViewer: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var title: String
+    var urls: [URL]
+    @State private var currentIndex: Int
+
+    init(title: String, urls: [URL], initialIndex: Int) {
+        self.title = title
+        self.urls = urls
+        let clamped = urls.isEmpty ? 0 : min(max(initialIndex, 0), urls.count - 1)
+        _currentIndex = State(initialValue: clamped)
+    }
+
+    private var canGoPrevious: Bool { currentIndex > 0 }
+    private var canGoNext: Bool { currentIndex < urls.count - 1 }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            #if os(macOS)
+            if urls.indices.contains(currentIndex) {
+                sceneImage(url: urls[currentIndex], index: currentIndex)
+                    .id(urls[currentIndex])
+                    .padding(.horizontal, 64)
+                    .padding(.vertical, 56)
+            }
+            #else
+            TabView(selection: $currentIndex) {
+                ForEach(Array(urls.enumerated()), id: \.offset) { index, url in
+                    sceneImage(url: url, index: index)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 56)
+                        .tag(index)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .automatic))
+            #endif
+
+            VStack {
+                topBar
+                Spacer()
+                #if os(macOS)
+                if urls.count > 1 {
+                    pageIndicator
+                }
+                #endif
+            }
+            .padding(20)
+
+            #if os(macOS)
+            if urls.count > 1 {
+                HStack {
+                    navigationButton(
+                        symbol: "chevron.left",
+                        label: "Previous Scene",
+                        enabled: canGoPrevious,
+                        shortcut: .leftArrow,
+                        action: goPrevious
+                    )
+                    Spacer()
+                    navigationButton(
+                        symbol: "chevron.right",
+                        label: "Next Scene",
+                        enabled: canGoNext,
+                        shortcut: .rightArrow,
+                        action: goNext
+                    )
+                }
+                .padding(.horizontal, 20)
+            }
+            #endif
+        }
+        #if os(macOS)
+        .frame(minWidth: 820, idealWidth: 1040, minHeight: 520, idealHeight: 640)
+        #endif
+    }
+
+    private var topBar: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                if urls.count > 1 {
+                    Text("Scene \(currentIndex + 1) of \(urls.count)")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .monospacedDigit()
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .maclcGlassCapsule()
+
+            Spacer()
+
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 22, height: 22)
+            }
+            .maclcGlassButton()
+            .buttonBorderShape(.circle)
+            .controlSize(.large)
+            .keyboardShortcut(.cancelAction)
+            .accessibilityLabel("Close")
+        }
+    }
+
+    #if os(macOS)
+    private var pageIndicator: some View {
+        HStack(spacing: 8) {
+            ForEach(urls.indices, id: \.self) { index in
+                Button {
+                    select(index)
+                } label: {
+                    Circle()
+                        .fill(index == currentIndex ? Color.white : Color.white.opacity(0.35))
+                        .frame(width: 8, height: 8)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Scene \(index + 1)")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .maclcGlassCapsule()
+    }
+
+    private func navigationButton(
+        symbol: String,
+        label: String,
+        enabled: Bool,
+        shortcut: KeyEquivalent,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.title3.weight(.semibold))
+                .frame(width: 24, height: 24)
+        }
+        .maclcGlassButton()
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .keyboardShortcut(shortcut, modifiers: [])
+        .accessibilityLabel(label)
+    }
+
+    private func goPrevious() {
+        guard canGoPrevious else { return }
+        select(currentIndex - 1)
+    }
+
+    private func goNext() {
+        guard canGoNext else { return }
+        select(currentIndex + 1)
+    }
+
+    private func select(_ index: Int) {
+        if reduceMotion {
+            currentIndex = index
+        } else {
+            withAnimation(.snappy) {
+                currentIndex = index
+            }
+        }
+    }
+    #endif
+
+    private func sceneImage(url: URL, index: Int) -> some View {
+        AsyncImage(url: url) { phase in
+            switch phase {
+            case .success(let image):
+                image
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous))
+                    .accessibilityLabel("Scene \(index + 1) of \(urls.count)")
+            case .failure:
+                ContentUnavailableView("Couldn't Load Scene", systemImage: "photo")
+                    .foregroundStyle(.white.opacity(0.8))
+            case .empty:
+                ProgressView()
+                    .tint(.white)
+            @unknown default:
+                EmptyView()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - Episode Row
+
+private struct MacLCWatchEpisodeRow: View {
     var episode: WatchEpisode
     var progress: WatchProgress?
     var isCompact: Bool
@@ -874,51 +1417,51 @@ private struct MacLCWatchEpisodeCard: View {
         return released.formatted(date: .abbreviated, time: .omitted)
     }
 
+    private var overviewText: String? {
+        guard let overview = episode.overview?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !overview.isEmpty else {
+            return nil
+        }
+        return overview
+    }
+
     var body: some View {
         Button(action: onActivate) {
-            VStack(alignment: .leading, spacing: 8) {
-                MacLCArtwork(url: episode.thumbnailURL, symbol: "tv", cornerRadius: MacLCMetrics.corner)
-                    .aspectRatio(16 / 9, contentMode: .fill)
-                    .opacity(isWatched ? 0.65 : 1)
-                    .overlay(alignment: .topTrailing) {
-                        if isWatched {
-                            Image(systemName: "checkmark.circle.fill")
-                                .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, .tint)
-                                .font(.title3)
-                                .padding(8)
-                        }
+            if isCompact {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center, spacing: 12) {
+                        thumbnail(width: 132, height: 74)
+                        headerMetadata
+                        Spacer(minLength: 0)
                     }
-                    .overlay(alignment: .bottom) {
-                        if fraction > 0 {
-                            ProgressView(value: fraction)
-                                .progressViewStyle(.linear)
-                                .tint(.white)
-                                .padding(8)
-                        }
-                    }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(headingText)
-                        .font(.headline)
-                        .lineLimit(1)
-
-                    if let airDateText {
-                        Text(airDateText)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    if let overview = episode.overview, !overview.isEmpty {
-                        Text(overview)
+                    if let overviewText {
+                        Text(overviewText)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
                             .multilineTextAlignment(.leading)
                     }
                 }
+                .contentShape(.rect)
+            } else {
+                HStack(alignment: .top, spacing: 16) {
+                    thumbnail(width: 216, height: 122)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        headerMetadata
+                        if let overviewText {
+                            Text(overviewText)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
             }
-            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .maclcHover()
@@ -939,10 +1482,49 @@ private struct MacLCWatchEpisodeCard: View {
         .accessibilityValue(accessibilityValueText)
     }
 
+    private func thumbnail(width: CGFloat, height: CGFloat) -> some View {
+        MacLCArtwork(url: episode.thumbnailURL, symbol: "tv", cornerRadius: MacLCMetrics.corner)
+            .frame(width: width, height: height)
+            .clipped()
+            .opacity(isWatched ? 0.65 : 1)
+            .overlay(alignment: .topTrailing) {
+                if isWatched {
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .tint)
+                        .font(.title3)
+                        .padding(6)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if fraction > 0 {
+                    ProgressView(value: fraction)
+                        .progressViewStyle(.linear)
+                        .tint(.white)
+                        .padding(8)
+                }
+            }
+    }
+
+    private var headerMetadata: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(headingText)
+                .font(.headline)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+
+            if let airDateText {
+                Text(airDateText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var accessibilityLabelText: String {
         var parts = [episode.shortLabel, headingText]
         if let airDateText { parts.append(airDateText) }
-        if let overview = episode.overview, !overview.isEmpty { parts.append(overview) }
+        if let overviewText { parts.append(overviewText) }
         return parts.joined(separator: ", ")
     }
 
@@ -980,11 +1562,7 @@ func maclcWatchFormatRemaining(_ seconds: Double) -> String {
     )
     NavigationStack {
         MacLCWatchTitleView(title: sample)
-            .navigationDestination(for: MacLCWatchRoute.self) { route in
-                if case .title(let title, let playNow) = route {
-                    MacLCWatchTitleView(title: title, playNow: playNow)
-                }
-            }
+            .maclcWatchDestinations()
     }
     .maclcEnvironment(app)
 }

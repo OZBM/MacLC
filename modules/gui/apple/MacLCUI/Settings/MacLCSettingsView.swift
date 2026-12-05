@@ -30,6 +30,9 @@ import Foundation
 import Observation
 import SwiftUI
 import UniformTypeIdentifiers
+#if os(macOS)
+import AppKit
+#endif
 
 // MARK: - Live HDR Telemetry Store (wire into MacLCAppModel)
 
@@ -292,7 +295,8 @@ public struct MacLCSettingsView: View {
                     section: section,
                     hasHiddenAdvanced: !showAdvanced && sectionHasAdvanced(original),
                     showAdvanced: $showAdvanced,
-                    hdrTelemetry: hdrTelemetry
+                    hdrTelemetry: hdrTelemetry,
+                    searchQuery: trimmedQuery
                 )
             } else {
                 ContentUnavailableView("No matching settings", systemImage: "magnifyingglass")
@@ -381,7 +385,10 @@ public struct MacLCSettingsView: View {
             }
             return matched.isEmpty ? nil : SettingSection.Group(title: group.title, settings: matched)
         }
-        guard !filteredGroups.isEmpty else { return nil }
+        let matchesLibraryLocation = section.id == "general"
+            && !query.isEmpty
+            && "Library Location".localizedCaseInsensitiveContains(query)
+        guard !filteredGroups.isEmpty || matchesLibraryLocation else { return nil }
         return SettingSection(id: section.id, title: section.title, symbol: section.symbol, groups: filteredGroups)
     }
 }
@@ -393,6 +400,7 @@ private struct MacLCSettingsSectionView: View {
     let hasHiddenAdvanced: Bool
     @Binding var showAdvanced: Bool
     let hdrTelemetry: HDRTelemetryStore?
+    var searchQuery: String = ""
 
     /// Sections whose settings are exclusively keyboard shortcuts render directly
     /// with MacLCHotkeysView so actions and shortcuts are immediately accessible.
@@ -407,6 +415,13 @@ private struct MacLCSettingsSectionView: View {
                 MacLCHotkeysView(groups: section.groups, title: section.title, embedded: true)
             } else {
                 Form {
+                    if section.id == "general",
+                       searchQuery.isEmpty
+                           || section.title.localizedCaseInsensitiveContains(searchQuery)
+                           || "Library Location".localizedCaseInsensitiveContains(searchQuery) {
+                        MacLCLibraryLocationSettingsSection()
+                    }
+
                     if section.id == "video-hdr", let snapshot = hdrTelemetry?.snapshot {
                         hdrStatusSection(snapshot)
                     }
@@ -463,6 +478,84 @@ private struct MacLCSettingsSectionView: View {
             }
             LabeledContent("Active video engine", value: snapshot.activeEngine)
             LabeledContent("Playback stream", value: snapshot.playbackStatus)
+        }
+    }
+}
+
+private struct MacLCLibraryLocationSettingsSection: View {
+    @Environment(LibraryStore.self) private var library: LibraryStore?
+    private var location = MacLCLibraryLocation.shared
+
+    @State private var isChoosingFolder = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        Section {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Library Location")
+                    if let url = location.url {
+                        let folderName = url.lastPathComponent.isEmpty
+                            ? url.path(percentEncoded: false)
+                            : url.lastPathComponent
+                        Text(folderName)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Text(url.path(percentEncoded: false))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    } else {
+                        Text("Not set")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                #if os(macOS)
+                Button("Show in Finder") {
+                    if let url = location.url {
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    }
+                }
+                .disabled(location.url == nil)
+                #endif
+
+                Button("Change…") {
+                    isChoosingFolder = true
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
+            switch result {
+            case .success(let url):
+                do {
+                    try MacLCLibraryLocation.shared.choose(url)
+                    library?.addFolder(url)
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+            case .failure(let error):
+                errorMessage = error.localizedDescription
+            }
+        }
+        .alert(
+            "Couldn’t Set Library Folder",
+            isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if let errorMessage {
+                Text(errorMessage)
+            }
         }
     }
 }

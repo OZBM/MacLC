@@ -65,6 +65,8 @@ public struct MacLCRootView: View {
                 app.compactScope[section.group] = section
                 app.section = head
             }
+            // First launch: ask where the library folder goes.
+            .maclcLibrarySetup()
             .maclcEnvironment(app)
     }
 

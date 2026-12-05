@@ -184,6 +184,7 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Browse/MacLCOpenMediaView.swift \
 	gui/apple/MacLCUI/Core/MacLCBackend.swift \
 	gui/apple/MacLCUI/Core/MacLCExtras.swift \
+	gui/apple/MacLCUI/Core/MacLCLibraryLocation.swift \
 	gui/apple/MacLCUI/Core/MacLCModels.swift \
 	gui/apple/MacLCUI/Core/MacLCPortableBackends.swift \
 	gui/apple/MacLCUI/Core/MacLCStores.swift \
@@ -219,7 +220,8 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Settings/MacLCSettingsCatalog.swift \
 	gui/apple/MacLCUI/Settings/MacLCSettingsView.swift \
 	gui/apple/MacLCUI/Shell/MacLCRootView.swift \
-	gui/apple/MacLCUI/Shell/MacLCSection.swift
+	gui/apple/MacLCUI/Shell/MacLCSection.swift \
+	gui/apple/MacLCUI/Shell/MacLCWelcomeView.swift
 # The bridging header and every header it imports (for rebuilds).
 libmacosx_plugin_la_SWIFT_deps = \
 	gui/macosx/MacLC-Bridging-Header.h \
@@ -238,6 +240,8 @@ libmacosx_plugin_la_SWIFT_deps = \
 	gui/macosx/medialib/MacLCLibraryTypes.h \
 	gui/macosx/theme/MacLCGlyphTile.h \
 	gui/macosx/settings/MacLCConfigSafe.h \
+	gui/macosx/swiftui/MacLCExtrasLibraryBridge.h \
+	gui/macosx/swiftui/MacLCExtrasToolsBridge.h \
 	gui/macosx/swiftui/MacLCLibraryBridge.h \
 	gui/macosx/swiftui/MacLCPlayerBridge.h
 
@@ -264,6 +268,10 @@ EXTRA_DIST += $(libmacosx_plugin_la_SWIFT_srcs) gui/macosx/MacLC-Bridging-Header
 CLEANFILES += gui/macosx/MacLCSwift.o
 
 libmacosx_plugin_la_SOURCES = \
+	gui/macosx/swiftui/MacLCExtrasLibraryBridge.h \
+	gui/macosx/swiftui/MacLCExtrasLibraryBridge.m \
+	gui/macosx/swiftui/MacLCExtrasToolsBridge.h \
+	gui/macosx/swiftui/MacLCExtrasToolsBridge.m \
 	gui/macosx/swiftui/MacLCLibraryBridge.h \
 	gui/macosx/swiftui/MacLCLibraryBridge.m \
 	gui/macosx/swiftui/MacLCPlayerBridge.h \

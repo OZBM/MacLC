@@ -31,6 +31,7 @@
 #import "playqueue/VLCPlayQueueController.h"
 #import "playqueue/VLCPlayerController.h"
 #import "windows/VLCOpenInputMetadata.h"
+#import "MacLC-Swift.h"
 
 #import <Cocoa/Cocoa.h>
 
@@ -382,6 +383,19 @@ videoIdentifier:(NSString *)videoIdentifier
     VLCOpenInputMetadata * const meta = [[VLCOpenInputMetadata alloc] init];
     meta.MRLString = ctx.MRL;
     meta.itemName = displayName;
+    /* A magnet is downloaded into the library folder (Movies/<Title> (<Year>)
+     * or TV Shows/<Show>/Season NN) and kept once complete, so it shows up
+     * in the Library. */
+    if ([ctx.MRL.lowercaseString hasPrefix:@"magnet:"]) {
+        NSString * const folder = [MacLCLibraryLocation torrentFolderPathForTitle:ctx.item.name
+                                                                             year:ctx.item.releaseInfo
+                                                                           season:ctx.season
+                                                                          episode:ctx.episode];
+        if (folder.length > 0) {
+            meta.playbackOptions = @[[@":bittorrent-dir=" stringByAppendingString:folder],
+                                     @":bittorrent-keep-files"];
+        }
+    }
     /* No "start-time" option: it makes the core clip the timeline (length and
      * times then start at 0). The seek is made once the media is current. */
     WATCH_DBG("watch: play \"%s\" (%s) key %s from %.0f s%s",

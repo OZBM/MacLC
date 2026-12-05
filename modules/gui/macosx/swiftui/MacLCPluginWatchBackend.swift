@@ -278,12 +278,20 @@ final class MacLCPluginWatchBackend: WatchBackend {
                                 runtime: Self.formattedRuntime(meta.runtime) ?? title.runtime ?? Self.formattedRuntime(item.runtime),
                                 addonTransportURL: title.addonTransportURL.isEmpty ? item.addon.transportURL : title.addonTransportURL
                             )
+                            let trailerIDs = !meta.trailerYouTubeIdentifiers.isEmpty
+                                ? meta.trailerYouTubeIdentifiers
+                                : Self.nonEmpty(meta.trailerYouTubeIdentifier).map { [$0] } ?? []
                             let watchMeta = WatchMeta(
                                 title: mergedTitle,
                                 episodes: episodes,
-                                cast: meta.cast,
+                                cast: !meta.fullCast.isEmpty ? meta.fullCast : meta.cast,
                                 directors: meta.directors,
-                                trailerYouTubeID: Self.nonEmpty(meta.trailerYouTubeIdentifier)
+                                writers: meta.writers,
+                                trailerYouTubeID: trailerIDs.first,
+                                trailerYouTubeIDs: trailerIDs,
+                                country: Self.nonEmpty(meta.country),
+                                awards: Self.nonEmpty(meta.awards),
+                                released: meta.released
                             )
                             pending.finish(.success(watchMeta))
                         }

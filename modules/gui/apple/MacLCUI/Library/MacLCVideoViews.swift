@@ -63,7 +63,11 @@ struct MacLCVideoRouteDestination: View {
         case .video(let item):
             MacLCVideoDetailView(item: item)
         case .show(let show):
-            MacLCShowDetailView(show: show)
+            if show.id.hasPrefix(MacLCVideoLibraryView.folderShowIDPrefix) {
+                MacLCFolderShowDetailView(show: show)
+            } else {
+                MacLCShowDetailView(show: show)
+            }
         case .season(let show, let season):
             MacLCSeasonDetailView(show: show, season: season)
         case .group(let group):
@@ -111,20 +115,89 @@ public struct MacLCVideoLibraryView: View {
         app.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    static let folderShowIDPrefix = "folder-show:"
+
+    static func folderShowName(for group: MediaGroup) -> String? {
+        guard group.id.hasPrefix(folderShowIDPrefix) else { return nil }
+        return String(group.id.dropFirst(folderShowIDPrefix.count))
+    }
+
+    static func episodes(forShow showName: String, in videos: [MediaItem]) -> [MediaItem] {
+        let location = MacLCLibraryLocation.shared
+        return videos.filter { item in
+            guard let url = item.url else { return false }
+            if case .episode(let show) = location.kind(of: url) {
+                return show == showName
+            }
+            return false
+        }
+        .sorted { lhs, rhs in
+            let lPath = lhs.url?.path(percentEncoded: false) ?? lhs.title
+            let rPath = rhs.url?.path(percentEncoded: false) ?? rhs.title
+            return lPath.localizedStandardCompare(rPath) == .orderedAscending
+        }
+    }
+
     private var rawVideosForSection: [MediaItem] {
         switch section {
         case .movies:
+            let location = MacLCLibraryLocation.shared
+            let base: [MediaItem]
             // An engine without a movie index (MacLCBasicExtras) has none: guess.
             if let videoLibrary, !videoLibrary.movies.isEmpty {
-                return videoLibrary.movies
+                base = videoLibrary.movies
+            } else {
+                let movieMatches = library.videos.filter {
+                    $0.subtitle?.localizedCaseInsensitiveContains("movie") == true
+                }
+                base = movieMatches.isEmpty ? library.videos : movieMatches
             }
-            let movieMatches = library.videos.filter {
-                $0.subtitle?.localizedCaseInsensitiveContains("movie") == true
+            let folderMovies = library.videos.filter { item in
+                guard let url = item.url else { return false }
+                return location.kind(of: url) == .movie
             }
-            return movieMatches.isEmpty ? library.videos : movieMatches
+            var seen = Set<String>()
+            return (base + folderMovies).filter { item in
+                if let url = item.url, location.isUnderTVShows(url) { return false }
+                return seen.insert(item.id).inserted
+            }
         default:
             return library.videos
         }
+    }
+
+    private var folderGroupedShows: [MediaGroup] {
+        let location = MacLCLibraryLocation.shared
+        var grouped: [String: [MediaItem]] = [:]
+        for item in library.videos {
+            guard let url = item.url,
+                  case .episode(let show) = location.kind(of: url) else {
+                continue
+            }
+            grouped[show, default: []].append(item)
+        }
+        return grouped.map { showName, items in
+            let sorted = items.sorted {
+                let lPath = $0.url?.path(percentEncoded: false) ?? $0.title
+                let rPath = $1.url?.path(percentEncoded: false) ?? $1.title
+                return lPath.localizedStandardCompare(rPath) == .orderedAscending
+            }
+            let totalDuration = sorted.compactMap(\.duration).reduce(.zero, +)
+            return MediaGroup(
+                id: Self.folderShowIDPrefix + showName,
+                kind: .show,
+                title: showName,
+                subtitle: countLabel(sorted.count, singular: "episode", plural: "episodes"),
+                artworkURL: sorted.first(where: { $0.artworkURL != nil })?.artworkURL,
+                itemCount: sorted.count,
+                duration: totalDuration > .zero ? totalDuration : nil,
+                year: sorted.compactMap(\.year).min()
+            )
+        }
+    }
+
+    private var rawShowsForSection: [MediaGroup] {
+        library.shows.isEmpty ? folderGroupedShows : library.shows
     }
 
     private var filteredVideos: [MediaItem] {
@@ -142,7 +215,7 @@ public struct MacLCVideoLibraryView: View {
     }
 
     private var filteredShows: [MediaGroup] {
-        sortGroups(filterGroups(library.shows))
+        sortGroups(filterGroups(rawShowsForSection))
     }
 
     private var availableSortKeys: [MacLCVideoSortKey] {
@@ -163,7 +236,7 @@ public struct MacLCVideoLibraryView: View {
 
     private var sectionIsEmpty: Bool {
         switch section {
-        case .shows: library.shows.isEmpty
+        case .shows: rawShowsForSection.isEmpty
         case .movies: rawVideosForSection.isEmpty
         default: library.videos.isEmpty && library.recentVideos.isEmpty && library.videoGroups.isEmpty
         }
@@ -493,7 +566,7 @@ public struct MacLCVideoLibraryView: View {
     private func videoGroupMenu(_ group: MediaGroup) -> some View {
         Button {
             Task {
-                let items = await library.items(in: group)
+                let items = await items(in: group)
                 app.play(items)
             }
         } label: {
@@ -501,7 +574,7 @@ public struct MacLCVideoLibraryView: View {
         }
         Button {
             Task {
-                let items = await library.items(in: group)
+                let items = await items(in: group)
                 app.queue.enqueue(items, next: true)
             }
         } label: {
@@ -509,7 +582,7 @@ public struct MacLCVideoLibraryView: View {
         }
         Button {
             Task {
-                let items = await library.items(in: group)
+                let items = await items(in: group)
                 app.queue.enqueue(items)
             }
         } label: {
@@ -581,7 +654,7 @@ public struct MacLCVideoLibraryView: View {
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
                             Button {
                                 Task {
-                                    let items = await library.items(in: show)
+                                    let items = await items(in: show)
                                     app.queue.enqueue(items, next: true)
                                 }
                             } label: {
@@ -735,13 +808,20 @@ public struct MacLCVideoLibraryView: View {
         }
     }
 
+    private func items(in group: MediaGroup) async -> [MediaItem] {
+        if let showName = Self.folderShowName(for: group) {
+            return Self.episodes(forShow: showName, in: library.videos)
+        }
+        return await library.items(in: group)
+    }
+
     private func playSelected() {
         if section == .shows {
             let shows = selectedShows
             Task {
                 var allEpisodes: [MediaItem] = []
                 for show in shows {
-                    allEpisodes.append(contentsOf: await library.items(in: show))
+                    allEpisodes.append(contentsOf: await items(in: show))
                 }
                 if !allEpisodes.isEmpty { app.play(allEpisodes) }
                 isSelecting = false
@@ -758,7 +838,7 @@ public struct MacLCVideoLibraryView: View {
             Task {
                 var allEpisodes: [MediaItem] = []
                 for show in shows {
-                    allEpisodes.append(contentsOf: await library.items(in: show))
+                    allEpisodes.append(contentsOf: await items(in: show))
                 }
                 if !allEpisodes.isEmpty { app.queue.enqueue(allEpisodes, next: next) }
                 isSelecting = false
@@ -1697,6 +1777,84 @@ struct MacLCRatingControl: View {
             @unknown default: break
             }
         }
+    }
+}
+
+// MARK: - Folder-Grouped Show Detail
+
+private struct MacLCFolderShowDetailView: View {
+    @Environment(MacLCAppModel.self) private var app
+    @Environment(LibraryStore.self) private var library
+
+    var show: MediaGroup
+
+    private var episodes: [MediaItem] {
+        let name = MacLCVideoLibraryView.folderShowName(for: show) ?? show.title
+        return MacLCVideoLibraryView.episodes(forShow: name, in: library.videos)
+    }
+
+    private var visibleEpisodes: [MediaItem] {
+        let query = app.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return episodes }
+        return episodes.filter { item in
+            item.title.localizedCaseInsensitiveContains(query)
+            || (item.subtitle?.localizedCaseInsensitiveContains(query) ?? false)
+        }
+    }
+
+    private var headerDetail: String {
+        var parts: [String] = []
+        let count = episodes.count
+        if count > 0 {
+            parts.append(count == 1 ? "1 episode" : "\(count) episodes")
+        }
+        let total = episodes.compactMap(\.duration).reduce(.zero, +)
+        if total > .zero {
+            parts.append(total.clock)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        Group {
+            if episodes.isEmpty {
+                ContentUnavailableView("No episodes", systemImage: "tv",
+                                       description: Text("Episodes for this show will appear here."))
+            } else if visibleEpisodes.isEmpty {
+                ContentUnavailableView.search(text: app.searchText)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        MacLCGroupHeaderBar(
+                            title: show.title,
+                            detail: headerDetail,
+                            onPlay: { app.play(visibleEpisodes) },
+                            onQueue: { app.queue.enqueue(visibleEpisodes) },
+                            disabled: visibleEpisodes.isEmpty
+                        )
+
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(visibleEpisodes.enumerated()), id: \.element.id) { index, episode in
+                                MacLCEpisodeRow(
+                                    item: episode,
+                                    episodeNumber: episode.trackNumber ?? (index + 1),
+                                    onPlay: { app.play(visibleEpisodes, startAt: index) }
+                                )
+                                if index < visibleEpisodes.count - 1 {
+                                    Divider()
+                                        .padding(.leading, MacLCMetrics.sideInset + 84)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 16)
+                }
+                .refreshable {
+                    library.refresh()
+                }
+            }
+        }
+        .navigationTitle(show.title)
     }
 }
 
