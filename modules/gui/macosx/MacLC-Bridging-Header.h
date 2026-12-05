@@ -27,6 +27,7 @@
 #import <Cocoa/Cocoa.h>
 
 #import "addons/MacLCAddons.h"
+#import "addons/MacLCStreamFacts.h"
 #import "addons/watch/MacLCExplainer.h"
 #import "addons/watch/MacLCStreamPicker.h"
 #import "addons/watch/MacLCWatchComponents.h"
@@ -38,6 +39,9 @@
 #import "addons/watch/MacLCWatchSections.h"
 #import "addons/watch/MacLCWatchLibrarySections.h"
 #import "theme/MacLCGlyphTile.h"
+#import "youtube/MacLCYouTubeAccount.h"
+#import "youtube/MacLCYouTubeModel.h"
+#import "youtube/MacLCYouTubeService.h"
 #import "settings/MacLCConfigSafe.h"
 #import "swiftui/MacLCLibraryBridge.h"
 #import "swiftui/MacLCPlayerBridge.h"
