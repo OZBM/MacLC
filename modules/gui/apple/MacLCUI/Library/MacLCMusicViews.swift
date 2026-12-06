@@ -72,7 +72,7 @@ public struct MacLCMusicLibraryView: View {
             }
         }
         .navigationDestination(for: MediaGroup.self) { group in
-            MacLCMusicGroupDestination(group: group)
+            MacLCMusicGroupDestination(group: group).maclcPushedScreen()
         }
     }
 }

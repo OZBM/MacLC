@@ -266,7 +266,7 @@ public struct MacLCVideoLibraryView: View {
             }
         }
         .navigationDestination(for: MacLCVideoRoute.self) { route in
-            MacLCVideoRouteDestination(route: route)
+            MacLCVideoRouteDestination(route: route).maclcPushedScreen()
         }
         .toolbar {
             toolbarItems

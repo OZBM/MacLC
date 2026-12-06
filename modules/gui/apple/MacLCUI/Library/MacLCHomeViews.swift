@@ -133,7 +133,7 @@ public struct MacLCHomeView: View {
             }
         }
         .navigationDestination(for: MediaGroup.self) { group in
-            MacLCGroupItemsView(group: group)
+            MacLCGroupItemsView(group: group).maclcPushedScreen()
         }
     }
 

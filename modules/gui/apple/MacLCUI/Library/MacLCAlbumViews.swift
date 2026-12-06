@@ -212,6 +212,8 @@ struct MacLCDetailHeaderView: View {
     var subtitle: String?
     var subtitleGroup: MediaGroup?
     var detail: String
+    /// Shown before `detail` as a link (an album's genre).
+    var detailGroup: MediaGroup? = nil
     var onPlay: () -> Void
     var onShuffle: () -> Void
     var groupForMenu: MediaGroup
@@ -289,10 +291,19 @@ struct MacLCDetailHeaderView: View {
     }
 
     private var detailView: some View {
-        Text(detail)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .lineLimit(2)
+        HStack(spacing: 4) {
+            if let detailGroup {
+                NavigationLink(value: detailGroup) {
+                    Text(detailGroup.title).foregroundStyle(.tint)
+                }
+                .buttonStyle(.plain)
+                .maclcHover()
+                if !detail.isEmpty { Text("·") }
+            }
+            Text(detail).lineLimit(2)
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
     }
 
     private var actionButtons: some View {
@@ -360,6 +371,12 @@ public struct MacLCAlbumDetailView: View {
         music.artist(forAlbum: album)
     }
 
+    private var genreGroup: MediaGroup? {
+        guard let title = music.genre(forAlbum: album) else { return nil }
+        return library.genres.first { $0.title == title }
+            ?? MediaGroup(id: "genre-\(title)", kind: .genre, title: title)
+    }
+
     private var detailText: String {
         let totalDuration = tracks.compactMap(\.duration).reduce(.zero, +)
         let songsPart = tracks.isEmpty
@@ -369,7 +386,6 @@ public struct MacLCAlbumDetailView: View {
                 MacLCAudioFormatting.summaryDuration(totalDuration),
             ])
         return MacLCAudioFormatting.joinedDetails([
-            music.genre(forAlbum: album) ?? "",
             album.year.map(String.init) ?? "",
             songsPart,
         ])
@@ -386,6 +402,7 @@ public struct MacLCAlbumDetailView: View {
                     subtitle: album.subtitle,
                     subtitleGroup: artistGroup,
                     detail: detailText,
+                    detailGroup: genreGroup,
                     onPlay: { playAlbum(shuffled: false) },
                     onShuffle: { playAlbum(shuffled: true) },
                     groupForMenu: album

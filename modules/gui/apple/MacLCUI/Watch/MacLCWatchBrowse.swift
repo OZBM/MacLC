@@ -40,6 +40,20 @@ final class MacLCWatchBrowseModel {
     @ObservationIgnored private var genreShelfRequested: Set<String> = []
     @ObservationIgnored private var genreTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var serviceLoadTask: Task<Void, Never>?
+    /// The catalogs `catalogTitles` was loaded for.
+    @ObservationIgnored private var loadedCatalogs: [WatchCatalog]?
+
+    /// One model per section for the app's life: the sidebar rebuilds a
+    /// section's view each time it is shown, and coming back to Watch must
+    /// show what was loaded, not empty shelves while everything reloads.
+    @ObservationIgnored private static var models: [MacLCSection: MacLCWatchBrowseModel] = [:]
+
+    static func shared(section: MacLCSection, mediaType: WatchMediaType?) -> MacLCWatchBrowseModel {
+        if let model = models[section] { return model }
+        let model = MacLCWatchBrowseModel(section: section, mediaType: mediaType)
+        models[section] = model
+        return model
+    }
 
     var searchSections: [WatchSearchSection]?
     var isSearching = false
@@ -55,6 +69,8 @@ final class MacLCWatchBrowseModel {
     }
 
     func cancelTasks() {
+        // A cancelled genre shelf may be asked for again when it shows.
+        genreShelfRequested.subtract(genreTasks.keys)
         genreTasks.values.forEach { $0.cancel() }
         genreTasks.removeAll()
         serviceLoadTask?.cancel()
@@ -80,6 +96,13 @@ final class MacLCWatchBrowseModel {
         } else {
             UserDefaults.standard.removeObject(forKey: defaultsKey)
         }
+    }
+
+    /// Reloads only when the catalogs changed or the last load did not finish.
+    func reloadIfNeeded(using watch: WatchStore) async {
+        guard loadedCatalogs != watch.catalogs || catalogTitles.isEmpty || !failedCatalogIDs.isEmpty else { return }
+        await reload(using: watch)
+        if !Task.isCancelled { loadedCatalogs = watch.catalogs }
     }
 
     func reload(using watch: WatchStore) async {
@@ -361,7 +384,7 @@ struct MacLCWatchBrowseView: View {
     init(section: MacLCSection, mediaType: WatchMediaType?, onOpenRoute: @escaping (MacLCWatchRoute) -> Void) {
         self.section = section
         self.onOpenRoute = onOpenRoute
-        _model = State(initialValue: MacLCWatchBrowseModel(section: section, mediaType: mediaType))
+        _model = State(initialValue: MacLCWatchBrowseModel.shared(section: section, mediaType: mediaType))
     }
 
     private var isCompact: Bool {
@@ -409,7 +432,7 @@ struct MacLCWatchBrowseView: View {
             availableHeight = $0
         }
         .task(id: watch.catalogs) {
-            await model.reload(using: watch)
+            await model.reloadIfNeeded(using: watch)
         }
         .task(id: searchTaskID) {
             guard isActiveSection else { return }

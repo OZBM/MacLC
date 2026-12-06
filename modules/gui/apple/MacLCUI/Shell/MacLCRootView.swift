@@ -119,6 +119,7 @@ public struct MacLCRootView: View {
                 let shown = shownSection(for: section)
                 MacLCSectionView(section: shown)
                     .id(shown)
+                    .maclcScreenEntrance()
                     .navigationTitle(shown.title)
                     #if os(iOS)
                     .toolbar {
@@ -253,13 +254,24 @@ extension View {
         // The content brings no NavigationStack: on visionOS (a sheet) and iOS
         // (a sheet on compact width) one gives its title and toolbar a bar.
         #if os(visionOS)
-        sheet(isPresented: isPresented) { NavigationStack(root: content) }
+        sheet(isPresented: isPresented) { NavigationStack { content().maclcInspectorDone(isPresented) } }
         #elseif os(iOS)
-        inspector(isPresented: isPresented) { NavigationStack(root: content) }
+        inspector(isPresented: isPresented) { NavigationStack { content().maclcInspectorDone(isPresented) } }
         #else
         inspector(isPresented: isPresented, content: content)
         #endif
     }
+
+    #if !os(macOS)
+    /// As a sheet the inspector has no other way to close than a swipe.
+    fileprivate func maclcInspectorDone(_ isPresented: Binding<Bool>) -> some View {
+        toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { isPresented.wrappedValue = false }
+            }
+        }
+    }
+    #endif
 }
 
 #Preview("Shell") {

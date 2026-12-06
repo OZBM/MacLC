@@ -185,6 +185,7 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Core/MacLCPortableBackends.swift \
 	gui/apple/MacLCUI/Core/MacLCStores.swift \
 	gui/apple/MacLCUI/Design/MacLCGlass.swift \
+	gui/apple/MacLCUI/Design/MacLCScreenTransition.swift \
 	gui/apple/MacLCUI/Library/MacLCAlbumViews.swift \
 	gui/apple/MacLCUI/Library/MacLCHomeHero.swift \
 	gui/apple/MacLCUI/Library/MacLCHomeViews.swift \

@@ -115,6 +115,9 @@ struct MacLCYouTubeSectionFeedView: View {
     @State private var isLoadingMore = false
     @State private var error: YouTubeError?
     @State private var reloadToken = 0
+    /// The last page of each feed, shown at once when the feed's view is
+    /// rebuilt (switching sections) while the fresh page loads.
+    private static var lastPages: [String: YouTubePage] = [:]
 
     private var isCompact: Bool {
         #if os(iOS)
@@ -447,11 +450,27 @@ struct MacLCYouTubeSectionFeedView: View {
         limit += 30
     }
 
+    private func show(_ page: YouTubePage) {
+        mayHaveMore = page.mayHaveMore
+        if section == .youtubePlaylists {
+            playlists = page.results.compactMap {
+                if case .playlist(let p) = $0 { p } else { nil }
+            }
+        } else {
+            videos = page.videos
+        }
+    }
+
     private func loadFeed() async {
         if requiresSignIn && !store.isSignedIn { return }
 
         let appending = limit > 30 && !currentListIsEmpty
-        if !appending { isLoading = true }
+        let cacheKey = "\(section)|\(String(describing: activeHomeChip))|\(store.isSignedIn)"
+        if !appending, currentListIsEmpty, let cached = Self.lastPages[cacheKey] {
+            show(cached)
+        } else if !appending {
+            isLoading = true
+        }
         error = nil
 
         do {
@@ -481,14 +500,8 @@ struct MacLCYouTubeSectionFeedView: View {
             }
 
             guard !Task.isCancelled else { return }
-            mayHaveMore = page.mayHaveMore
-            if section == .youtubePlaylists {
-                playlists = page.results.compactMap {
-                    if case .playlist(let p) = $0 { p } else { nil }
-                }
-            } else {
-                videos = page.videos
-            }
+            Self.lastPages[cacheKey] = page
+            show(page)
             isLoading = false
             isLoadingMore = false
         } catch let err as YouTubeError {

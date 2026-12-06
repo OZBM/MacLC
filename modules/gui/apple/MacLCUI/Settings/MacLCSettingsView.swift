@@ -228,7 +228,7 @@ public struct MacLCSettingsView: View {
                     }
                 }
                 .navigationDestination(for: SettingsDestination.self) { destination in
-                    destinationView(for: destination)
+                    destinationView(for: destination).maclcPushedScreen()
                 }
             }
         }
@@ -768,7 +768,7 @@ private struct MacLCSettingDescriptorRow: View {
         let raw = stringValue
         let display = MacLCShortcutFormatter.displayString(for: raw)
         return NavigationLink {
-            MacLCHotkeysView(descriptors: [descriptor], title: descriptor.title)
+            MacLCHotkeysView(descriptors: [descriptor], title: descriptor.title).maclcPushedScreen()
         } label: {
             HStack {
                 Text(descriptor.title)

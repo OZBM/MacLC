@@ -420,6 +420,16 @@ struct MacLCAddonInstallSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     if case .done = step {} else { Button("Cancel") { dismiss() } }
                 }
+                // Back to the address that led here (an add-on picked in the
+                // catalog starts at review, with nothing before it).
+                if case .review = step, case .address = request {
+                    ToolbarItem(placement: .navigation) {
+                        Button("Back", systemImage: "chevron.backward") {
+                            step = .address
+                            addressFocused = true
+                        }
+                    }
+                }
             }
         }
         #if os(macOS)

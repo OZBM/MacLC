@@ -264,7 +264,7 @@ public struct MacLCPlaylistsView: View {
             }
         }
         .navigationDestination(for: MediaGroup.self) { group in
-            MacLCPlaylistDetailView(playlist: group)
+            MacLCPlaylistDetailView(playlist: group).maclcPushedScreen()
         }
         .toolbar {
             ToolbarItemGroup(placement: .automatic) {
@@ -816,7 +816,7 @@ public struct MacLCGroupsView: View {
             }
         }
         .navigationDestination(for: MediaGroup.self) { group in
-            MacLCGroupDetailView(group: group)
+            MacLCGroupDetailView(group: group).maclcPushedScreen()
         }
         .toolbar {
             ToolbarItemGroup(placement: .automatic) {

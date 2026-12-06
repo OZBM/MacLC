@@ -67,16 +67,19 @@ public struct MacLCWatchRouteDestination: View {
     var route: MacLCWatchRoute
     public init(route: MacLCWatchRoute) { self.route = route }
     public var body: some View {
-        switch route {
-        case .title(let title, let playNow):
-            MacLCWatchTitleView(title: title, playNow: playNow)
-        case .catalog(let catalog, let genre, let heading):
-            MacLCWatchCatalogPage(catalog: catalog, genre: genre, heading: heading)
-        case .collection(let collection):
-            MacLCWatchCollectionPage(collection: collection)
-        case .person(let name, let role):
-            MacLCWatchPersonPage(name: name, role: role)
+        Group {
+            switch route {
+            case .title(let title, let playNow):
+                MacLCWatchTitleView(title: title, playNow: playNow)
+            case .catalog(let catalog, let genre, let heading):
+                MacLCWatchCatalogPage(catalog: catalog, genre: genre, heading: heading)
+            case .collection(let collection):
+                MacLCWatchCollectionPage(collection: collection)
+            case .person(let name, let role):
+                MacLCWatchPersonPage(name: name, role: role)
+            }
         }
+        .maclcPushedScreen()
     }
 }
 

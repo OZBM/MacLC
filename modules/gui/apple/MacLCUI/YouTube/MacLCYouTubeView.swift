@@ -49,17 +49,20 @@ public struct MacLCYouTubeView: View {
                 }
             }
             .navigationDestination(for: MacLCYouTubeRoute.self) { route in
-                switch route {
-                case .video(let video):
-                    MacLCYouTubeVideoView(video: video)
-                case .channel(let url, let name):
-                    MacLCYouTubeChannelView(url: url, name: name)
-                case .playlist(let playlist):
-                    MacLCYouTubePlaylistView(playlist: playlist)
+                Group {
+                    switch route {
+                    case .video(let video):
+                        MacLCYouTubeVideoView(video: video)
+                    case .channel(let url, let name):
+                        MacLCYouTubeChannelView(url: url, name: name)
+                    case .playlist(let playlist):
+                        MacLCYouTubePlaylistView(playlist: playlist)
+                    }
                 }
+                .maclcPushedScreen()
             }
             .navigationDestination(item: $pendingVideo) { video in
-                MacLCYouTubeVideoView(video: video)
+                MacLCYouTubeVideoView(video: video).maclcPushedScreen()
             }
             .onChange(of: store.pendingVideo, initial: true) {
                 if let video = store.pendingVideo {

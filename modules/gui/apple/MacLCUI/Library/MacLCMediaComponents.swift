@@ -223,7 +223,7 @@ public struct MacLCShelfHeader<Destination: View>: View {
         HStack {
             Text(title).font(.title2.bold())
             Spacer()
-            NavigationLink("See All", destination: destination)
+            NavigationLink("See All") { destination().maclcPushedScreen() }
         }
         .padding(.horizontal, MacLCMetrics.sideInset)
     }

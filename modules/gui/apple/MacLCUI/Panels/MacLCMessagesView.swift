@@ -506,15 +506,8 @@ public struct MacLCMessagesView: View {
             }
         }
         .navigationTitle("Message details")
-        #if !os(macOS)
-        .toolbar {
-            // The Mac inspector closes from the Details button; a second
-            // cancellation item there would fight the window's Done.
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { showDetails = false }
-            }
-        }
-        #endif
+        // The Mac inspector closes from the Details button; maclcInspector
+        // adds Done where it is a sheet.
     }
 
     private func copyLog() {
