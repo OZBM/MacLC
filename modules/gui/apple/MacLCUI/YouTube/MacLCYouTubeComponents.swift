@@ -151,7 +151,7 @@ public struct MacLCYouTubeThumbnail: View {
         Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay {
-                AsyncImage(url: url) { phase in
+                MacLCAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {
@@ -286,7 +286,7 @@ public struct MacLCYouTubeChannelAvatar: View {
     }
 
     public var body: some View {
-        AsyncImage(url: url) { phase in
+        MacLCAsyncImage(url: url) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
             } else if !initial.isEmpty {

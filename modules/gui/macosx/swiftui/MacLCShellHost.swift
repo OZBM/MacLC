@@ -42,6 +42,9 @@ final class MacLCShellHost: NSObject {
             addons: MacLCPluginAddonsBackend(), watch: MacLCPluginWatchBackend(),
             youtube: MacLCPluginYouTubeBackend()))
         model.hostsVideo = false
+        model.supportPage = { AnyView(SupportCenter.page()) }
+        model.askForSupport = { SupportCenter.shouldAskForTitle() }
+        model.openSupport = { SupportCenter.presentSheet(in: MacLCShellHost.shared.window, completion: nil) }
         model.showExternalPlayer = {
             // The plugin's video windows; the class is looked up by name because
             // its header needs the core's headers, which Swift cannot import.
@@ -60,7 +63,8 @@ final class MacLCShellHost: NSObject {
 
     @objc func showWindow() {
         if window == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: MacLCRootView(app: app)))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: MacLCRootView(
+                app: app, sections: MacLCRootView.portableSections + [.support])))
             window.title = "MacLC"
             window.setContentSize(NSSize(width: 1100, height: 720))
             window.setFrameAutosaveName("MacLCSwiftUIShell")

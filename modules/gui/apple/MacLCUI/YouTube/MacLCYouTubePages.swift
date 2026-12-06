@@ -550,7 +550,7 @@ public struct MacLCYouTubeChannelView: View {
                 .frame(height: isCompact ? 110 : 180)
                 .frame(maxWidth: .infinity)
                 .overlay {
-                    AsyncImage(url: bannerURL) { phase in
+                    MacLCAsyncImage(url: bannerURL) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFill()
                         } else {

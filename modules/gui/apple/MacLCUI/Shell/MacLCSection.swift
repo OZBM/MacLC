@@ -36,6 +36,8 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
     case watchAddons = 29
     // Not sidebar segments on the Mac (windows/menus there); tabs elsewhere.
     case queue = 1000, settings = 1001
+    /// Gifts and their goals; only where the app offers giving (the Mac).
+    case support = 1002
 
     public var id: Int { rawValue }
 
@@ -52,7 +54,7 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
         case .youtubeHome, .youtubeSubscriptions, .youtubeHistory, .youtubeWatchLater, .youtubeLiked,
              .youtubePlaylists: .youtube
         case .browse: .locations
-        case .watchAddons, .queue, .settings: .app
+        case .watchAddons, .queue, .settings, .support: .app
         }
     }
 
@@ -85,6 +87,7 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
         case .youtubePlaylists: "Playlists"
         case .queue: "Play Queue"
         case .settings: "Settings"
+        case .support: "Support MacLC"
         }
     }
 
@@ -114,6 +117,7 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
         case .youtubeLiked: "hand.thumbsup"
         case .queue: "list.number"
         case .settings: "gearshape"
+        case .support: "heart"
         }
     }
 
@@ -123,6 +127,7 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
         case .youtubeHome, .youtubeSubscriptions, .youtubeHistory, .youtubeWatchLater, .youtubeLiked,
              .youtubePlaylists: "Search YouTube"
         case .browse: "Search this location"
+        case .support: "Search"
         case .watchAddons: "Search add-ons"
         default: "Search your \(title.lowercased())"
         }

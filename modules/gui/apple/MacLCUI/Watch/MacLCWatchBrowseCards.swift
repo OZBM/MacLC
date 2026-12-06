@@ -289,7 +289,7 @@ struct MacLCWatchContinueCard: View {
                         }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous))
-                    .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+                    .maclcCardShadow()
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(entry.title.name)
@@ -465,7 +465,7 @@ struct MacLCWatchFanPoster: View {
     var body: some View {
         MacLCArtwork(url: title?.posterURL, symbol: "film", cornerRadius: 6)
             .frame(width: size.width, height: size.height)
-            .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+            .maclcCardShadow(cornerRadius: 6, opacity: 0.25)
             .accessibilityHidden(true)
     }
 }

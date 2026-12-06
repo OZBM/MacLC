@@ -209,7 +209,7 @@ struct MacLCAddonLogo: View {
     var size: CGFloat = 48
 
     var body: some View {
-        AsyncImage(url: addon.logoURL) { phase in
+        MacLCAsyncImage(url: addon.logoURL) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFit().padding(size * 0.08)
             } else {

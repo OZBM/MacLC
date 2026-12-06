@@ -76,6 +76,17 @@ extension View {
         #endif
     }
 
+    /// A card's drop shadow drawn from its rounded rectangle, not from its
+    /// pixels: no offscreen pass for each card of a scrolling shelf.
+    public func maclcCardShadow(cornerRadius: CGFloat = MacLCMetrics.corner, opacity: Double = 0.18,
+                                radius: CGFloat = 6, y: CGFloat = 3) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(.background)
+                .shadow(color: .black.opacity(opacity), radius: radius, y: y)
+        }
+    }
+
     /// Minimum touch size without changing the drawn size.
     public func maclcHitTarget() -> some View {
         frame(minWidth: MacLCMetrics.hitTarget, minHeight: MacLCMetrics.hitTarget).contentShape(Rectangle())
@@ -109,7 +120,7 @@ public struct MacLCArtwork: View {
         self.url = url; self.symbol = symbol; self.cornerRadius = cornerRadius
     }
     public var body: some View {
-        AsyncImage(url: url) { phase in
+        MacLCAsyncImage(url: url) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
             } else {

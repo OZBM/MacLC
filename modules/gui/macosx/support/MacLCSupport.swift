@@ -18,8 +18,8 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
  *****************************************************************************/
 
-/* The Support MacLC sheet and the pill that offers it now and then when a film
- * starts. The money goes through the site's donation server (OZBM/MyResume,
+/* The Support MacLC sheet and page (the sidebar's Support MacLC, with the
+ * goals gifts pay for), and the rare ask on a title page. The money goes through the site's donation server (OZBM/MyResume,
  * support/lib.mjs), the same one as hazenstudio.com/maclc/donate, so totals,
  * supporters and wishes are shared: the app asks for a PayPal order
  * (source "app"), opens PayPal's own page in a system browser sheet
@@ -307,6 +307,8 @@ private struct SupportSheet: View {
     @Bindable var model: SupportModel
     let window: () -> NSWindow?
     let close: () -> Void
+    /// In the sidebar page: no Not Now, nothing to close.
+    var isPage = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var glowing = false
@@ -435,11 +437,13 @@ private struct SupportSheet: View {
         } else {
             VStack(spacing: 10) {
                 HStack {
-                    Button(model.phase == .inPayPal ? "Cancel" : "Not Now") {
-                        if model.phase == .inPayPal { model.cancelPayPal() } else { close() }
+                    if !isPage || model.phase == .inPayPal {
+                        Button(model.phase == .inPayPal ? "Cancel" : "Not Now") {
+                            if model.phase == .inPayPal { model.cancelPayPal() } else { close() }
+                        }
+                        .keyboardShortcut(.cancelAction)
+                        .controlSize(.large)
                     }
-                    .keyboardShortcut(.cancelAction)
-                    .controlSize(.large)
                     Spacer()
                     Button(action: donate) {
                         HStack(spacing: 6) {
@@ -542,82 +546,55 @@ private struct ThanksView: View {
     }
 }
 
-// MARK: - The pill over a film
+// MARK: - The page
 
-private struct SupportPrompt: View {
-    let status: SupportStatus?
-    let support: () -> Void
-    let dismiss: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
+/// The sidebar's Support MacLC: the gift form, then every goal with where it stands.
+private struct SupportPage: View {
+    @State private var model = SupportModel()
 
     var body: some View {
-        HStack(spacing: 12) {
-            HeartTile(side: 30)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Enjoying MacLC?")
-                    .font(.headline)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+        ScrollView {
+            VStack(spacing: 28) {
+                SupportSheet(model: model, window: { MacLCShellHost.shared.window },
+                             close: { model.phase = .choosing }, isPage: true)
+                    .maclcGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                SupportGoals(raised: model.status?.raised ?? 0)
+                    .frame(width: 460)
             }
-            .fixedSize()
-            // Drawn here: a prominent button over glass takes the accent colour, not the tint.
-            Button(action: support) {
-                Text("Support…")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 5)
-                    .background(Color(nsColor: .systemPink).gradient, in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            Button(action: dismiss) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .frame(width: 22, height: 22)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .help("Not Now")
-            .accessibilityLabel("Not Now")
+            .padding(32)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 12)
-        .padding(.vertical, 9)
-        .glassEffect(.regular, in: .capsule)
-        .environment(\.colorScheme, .dark)
-        .offset(y: shown || reduceMotion ? 0 : -14)
-        .scaleEffect(shown || reduceMotion ? 1 : 0.96)
-        .opacity(shown ? 1 : 0)
-        .onAppear {
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.78)) {
-                shown = true
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Enjoying MacLC? \(subtitle)")
-    }
-
-    private var subtitle: String {
-        if let status, let next = SupportMilestone.next(after: status.raised), next.euros == 99 {
-            return "\(formatEuros(status.raised)) of \(formatEuros(9_900)) raised to remove “Open Anyway”"
-        }
-        return "It’s free and ad-free. A small gift keeps it that way."
     }
 }
 
-/// The pill's host view: removed when dismissed or after a while.
-private final class SupportPromptHost: NSHostingView<AnyView> {
-    var linger: Task<Void, Never>?
+/// What gifts pay for, in order: reached, next (with its progress), later.
+private struct SupportGoals: View {
+    let raised: Int
 
-    func remove() {
-        linger?.cancel()
-        removeFromSuperview()
+    var body: some View {
+        let next = SupportMilestone.next(after: raised)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("What gifts pay for").font(.title3.bold())
+            ForEach(SupportMilestone.all, id: \.euros) { goal in
+                let reached = goal.euros * 100 <= raised
+                let isNext = goal.euros == next?.euros
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Image(systemName: reached ? "checkmark.circle.fill" : isNext ? "circle.dotted.circle" : "circle")
+                        .foregroundStyle(reached ? Color(nsColor: .systemGreen) : isNext ? Color(nsColor: .systemPink) : .secondary)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(goal.title).font(.body.weight(isNext ? .semibold : .regular))
+                        Text(reached ? "Reached" : isNext ? "\(formatEuros(raised)) of \(formatEuros(goal.euros * 100))" : formatEuros(goal.euros * 100))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -667,12 +644,16 @@ final class SupportCenter: NSObject {
         }
     }
 
-    /// Call once when a film starts playing (video of 20 minutes or more):
-    /// counts it and answers whether to show the pill now.
-    /// MACLC_SUPPORT_PROMPT=1 always answers yes (screenshots, tests).
-    @objc static func shouldAskForFilm() -> Bool {
+    /// Called when a film or series page opens: counts it and answers whether
+    /// to suggest a gift there. MACLC_SUPPORT_PROMPT=1 always answers yes.
+    static func shouldAskForTitle() -> Bool {
         if ProcessInfo.processInfo.environment["MACLC_SUPPORT_PROMPT"] == "1" { return true }
-        return SupportNudge.filmDidStart(.standard, now: .now, roll: .random(in: 0..<1))
+        return SupportNudge.titleDidOpen(.standard, now: .now, roll: .random(in: 0..<1))
+    }
+
+    /// The sidebar's Support MacLC page.
+    static func page() -> some View {
+        SupportPage()
     }
 
     /// Settings ▸ Interface: "Suggest supporting MacLC now and then".
@@ -684,54 +665,6 @@ final class SupportCenter: NSObject {
     /// The rules of `shouldAskForFilm`, checked on a throwaway defaults suite.
     @objc static func selfCheck() -> Bool {
         SupportNudge.selfCheck()
-    }
-
-    /// Shows the pill at the top centre of `view` for twelve seconds (longer
-    /// while the pointer rests on it). `support` runs when the donor picks
-    /// Support…, after the pill is gone.
-    @objc static func presentPrompt(in view: NSView, fullScreen: Bool, support: @escaping () -> Void) {
-        dismissPrompt(in: view)
-        weak var host: SupportPromptHost?
-        let prompt = SupportPrompt(status: lastStatus,
-                                   support: { host?.remove(); support() },
-                                   dismiss: { host?.remove() })
-        let made = SupportPromptHost(rootView: AnyView(prompt))
-        made.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(made, positioned: .above, relativeTo: nil)
-        let inset: CGFloat = fullScreen ? 24 : 16
-        NSLayoutConstraint.activate([
-            made.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            made.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: inset),
-        ])
-        host = made
-        made.linger = Task { [weak made] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(12))
-                guard let made, made.superview != nil, !Task.isCancelled else { return }
-                // Stays while the pointer rests on it.
-                if let window = made.window,
-                   made.bounds.contains(made.convert(window.mouseLocationOutsideOfEventStream, from: nil)) {
-                    continue
-                }
-                made.remove()
-            }
-        }
-        NSAccessibility.post(element: view.window ?? view, notification: .announcementRequested,
-                             userInfo: [.announcement: "Enjoying MacLC? You can support it from the pill at the top of the video.",
-                                        .priority: NSAccessibilityPriorityLevel.low.rawValue])
-        if lastStatus == nil {
-            Task {
-                let model = SupportModel()
-                await model.loadStatus()
-                lastStatus = model.status
-            }
-        }
-    }
-
-    @objc static func dismissPrompt(in view: NSView) {
-        for case let host as SupportPromptHost in view.subviews {
-            host.remove()
-        }
     }
 
     /// The sidebar footer and the menu item: a template symbol, as Liquid

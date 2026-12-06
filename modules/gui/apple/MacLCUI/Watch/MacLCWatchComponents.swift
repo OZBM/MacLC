@@ -114,7 +114,7 @@ public struct MacLCWatchPoster: View {
                         .padding(8)
                 }
             }
-            .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+            .maclcCardShadow()
     }
 
     private var caption: some View {

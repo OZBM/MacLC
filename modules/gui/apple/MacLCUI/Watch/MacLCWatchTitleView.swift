@@ -51,6 +51,7 @@ public struct MacLCWatchTitleView: View {
     public var playNow: Bool
 
     @State private var meta: WatchMeta?
+    @State private var asksForSupport = false
     @State private var isLoadingMeta = true
     @State private var metaError: WatchError?
     @State private var related: [WatchTitle] = []
@@ -243,6 +244,17 @@ public struct MacLCWatchTitleView: View {
             VStack(alignment: .leading, spacing: isCompact ? 24 : 32) {
                 heroBanner
 
+                if asksForSupport {
+                    MacLCSupportAskCard {
+                        app.openSupport()
+                        withAnimation(.smooth) { asksForSupport = false }
+                    } dismiss: {
+                        withAnimation(.smooth) { asksForSupport = false }
+                    }
+                    .padding(.horizontal, sideInset)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
                 overviewAndDetailsSection
 
                 if let metaError {
@@ -292,6 +304,10 @@ public struct MacLCWatchTitleView: View {
         }
         .onAppear {
             triggerPlayNowIfReady()
+            // Not when the person came to play right away.
+            if !playNow, !asksForSupport, app.askForSupport() {
+                withAnimation(.smooth.delay(1.2)) { asksForSupport = true }
+            }
         }
         .sheet(item: $streamPickerRequest, onDismiss: startPendingPlay) { request in
             MacLCWatchStreamPicker(title: request.title, episode: request.episode, resumeAt: request.resumeAt) { stream, at in
@@ -354,7 +370,7 @@ public struct MacLCWatchTitleView: View {
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .overlay {
-                AsyncImage(url: backgroundURL) { phase in
+                MacLCAsyncImage(url: backgroundURL) { phase in
                     if let image = phase.image {
                         image
                             .resizable()
@@ -374,7 +390,7 @@ public struct MacLCWatchTitleView: View {
     @ViewBuilder
     private func titleHeading(onDark: Bool) -> some View {
         if let logoURL = effectiveTitle.logoURL {
-            AsyncImage(url: logoURL) { phase in
+            MacLCAsyncImage(url: logoURL) { phase in
                 if let image = phase.image {
                     image
                         .resizable()
@@ -741,7 +757,7 @@ public struct MacLCWatchTitleView: View {
         if !pendingSceneURLs.isEmpty {
             HStack(spacing: 0) {
                 ForEach(pendingSceneURLs, id: \.self) { url in
-                    AsyncImage(url: url) { phase in
+                    MacLCAsyncImage(url: url) { phase in
                         switch phase {
                         case .success:
                             Color.clear
@@ -785,7 +801,7 @@ public struct MacLCWatchTitleView: View {
                         Button {
                             sceneViewerRequest = MacLCSceneViewerRequest(urls: scenes, initialIndex: index)
                         } label: {
-                            AsyncImage(url: url) { phase in
+                            MacLCAsyncImage(url: url) { phase in
                                 switch phase {
                                 case .success(let image):
                                     image
@@ -806,7 +822,7 @@ public struct MacLCWatchTitleView: View {
                                     EmptyView()
                                 }
                             }
-                            .shadow(color: .black.opacity(0.14), radius: 6, y: 3)
+                            .maclcCardShadow(opacity: 0.14)
                         }
                         .buttonStyle(.plain)
                         .maclcHover()
@@ -857,7 +873,7 @@ public struct MacLCWatchTitleView: View {
                                         .padding(12)
                                         .maclcGlass(in: Circle())
                                 }
-                                .shadow(color: .black.opacity(0.16), radius: 6, y: 3)
+                                .maclcCardShadow(cornerRadius: 0, opacity: 0.16)
 
                                 Text("Trailer \(index + 1)")
                                     .font(.subheadline.weight(.medium))
@@ -1371,7 +1387,7 @@ private struct MacLCWatchSceneViewer: View {
     #endif
 
     private func sceneImage(url: URL, index: Int) -> some View {
-        AsyncImage(url: url) { phase in
+        MacLCAsyncImage(url: url) { phase in
             switch phase {
             case .success(let image):
                 image
@@ -1582,3 +1598,35 @@ func maclcWatchFormatRemaining(_ seconds: Double) -> String {
     }
     .maclcEnvironment(app)
 }
+
+/// Now and then on a title page (MacLCAppModel.askForSupport decides): a
+/// quiet card suggesting a gift, never in the way of playing.
+struct MacLCSupportAskCard: View {
+    var support: () -> Void
+    var dismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "heart.fill")
+                .font(.title2)
+                .foregroundStyle(.pink)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Enjoying MacLC?").font(.headline)
+                Text("It’s free, with no ads and no tracking. A gift helps reach the next goal.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Button("Not Now", action: dismiss)
+                .maclcGlassButton()
+            Button("Support MacLC", action: support)
+                .maclcGlassButton(prominent: true)
+                .tint(.pink)
+        }
+        .padding(16)
+        .maclcGlass(in: RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous))
+    }
+}
+

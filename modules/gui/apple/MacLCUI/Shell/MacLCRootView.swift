@@ -193,6 +193,7 @@ public struct MacLCRootView: View {
 
 /// The screen of one section.
 public struct MacLCSectionView: View {
+    @Environment(MacLCAppModel.self) private var app
     var section: MacLCSection
     public init(section: MacLCSection) { self.section = section }
 
@@ -207,6 +208,7 @@ public struct MacLCSectionView: View {
         case .browse: MacLCBrowseView()
         case .queue: MacLCPlayQueueView()
         case .settings: MacLCSettingsView().toolbar { MacLCToolsMenu() }
+        case .support: app.supportPage?() ?? AnyView(EmptyView())
         case .watchAddons: MacLCAddonsView()
         case .watchHome, .watchMovies, .watchShows: MacLCWatchView(section: section)
         case .watchFavorites: MacLCWatchFavoritesView()

@@ -80,7 +80,7 @@ public struct MacLCHomeHeroView: View {
     }
 
     public var body: some View {
-        AsyncImage(url: item.artworkURL) { phase in
+        MacLCAsyncImage(url: item.artworkURL) { phase in
             let hasArtwork = phase.image != nil
             // Sizing scaffold reserves dedicated artwork room above the text
             // so the placeholder symbol can never collide with the title at

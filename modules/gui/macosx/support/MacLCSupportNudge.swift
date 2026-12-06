@@ -22,10 +22,11 @@ import Foundation
 
 // MARK: - When to ask
 
-/// Asks now and then when a film starts, never at every film: not in the first
-/// three days nor the first three films, then at most once a week and every
-/// fourth film, and even then only two times in five. Never for a year after
-/// a gift made in the app, never when switched off in Settings.
+/// Asks now and then when a film or series page opens, never at every one: not
+/// in the first three days nor the first three pages, then at most once a week
+/// and every fourth page, and even then only two times in five; three times in
+/// all, ever. Never for a year after a gift made in the app, never when
+/// switched off in Settings.
 nonisolated enum SupportNudge {
     static let enabledKey = "MacLCSupportPromptEnabled"
     static let firstSeenKey = "MacLCSupportFirstSeen"
@@ -33,11 +34,13 @@ nonisolated enum SupportNudge {
     static let filmsSinceAskKey = "MacLCSupportFilmsSinceAsk"
     static let lastAskKey = "MacLCSupportLastAsk"
     static let lastGiftKey = "MacLCSupportLastGift"
+    static let asksKey = "MacLCSupportAsks"
+    static let maxAsks = 3
 
     private static let day: TimeInterval = 86_400
 
-    /// Counts one film and answers whether to ask now. `roll` is in 0..<1.
-    static func filmDidStart(_ defaults: UserDefaults, now: Date, roll: Double) -> Bool {
+    /// Counts one title page and answers whether to ask now. `roll` is in 0..<1.
+    static func titleDidOpen(_ defaults: UserDefaults, now: Date, roll: Double) -> Bool {
         guard defaults.object(forKey: enabledKey) as? Bool ?? true else { return false }
         let firstSeen = defaults.object(forKey: firstSeenKey) as? Date ?? now
         defaults.set(firstSeen, forKey: firstSeenKey)
@@ -46,6 +49,7 @@ nonisolated enum SupportNudge {
         let sinceAsk = defaults.integer(forKey: filmsSinceAskKey) + 1
         defaults.set(sinceAsk, forKey: filmsSinceAskKey)
 
+        guard defaults.integer(forKey: asksKey) < maxAsks else { return false }
         if let gift = defaults.object(forKey: lastGiftKey) as? Date,
            now.timeIntervalSince(gift) < 365 * day { return false }
         guard films > 3, now.timeIntervalSince(firstSeen) >= 3 * day else { return false }
@@ -55,6 +59,7 @@ nonisolated enum SupportNudge {
         guard roll < 0.4 else { return false }
         defaults.set(now, forKey: lastAskKey)
         defaults.set(0, forKey: filmsSinceAskKey)
+        defaults.set(defaults.integer(forKey: asksKey) + 1, forKey: asksKey)
         return true
     }
 
@@ -65,7 +70,7 @@ nonisolated enum SupportNudge {
         defer { defaults.removePersistentDomain(forName: suite) }
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         func film(_ days: Double, roll: Double = 0) -> Bool {
-            filmDidStart(defaults, now: start.addingTimeInterval(days * day), roll: roll)
+            titleDidOpen(defaults, now: start.addingTimeInterval(days * day), roll: roll)
         }
         // A new user watching four films on day 0: too early.
         for _ in 0..<4 where film(0) { return false }
@@ -79,10 +84,14 @@ nonisolated enum SupportNudge {
         guard film(12.7) else { return false }
         // A week has passed but fewer than four films since: no, then yes.
         guard !film(20), !film(20.5), !film(21), film(21.5) else { return false }
-        // A gift in the app: silence for a year, then asks resume.
-        defaults.set(start.addingTimeInterval(22 * day), forKey: lastGiftKey)
-        for days in stride(from: 30.0, through: 380, by: 10) where film(days) { return false }
-        guard film(390) else { return false }
+        // Three asks made: never again, however many pages and weeks.
+        for days in stride(from: 30.0, through: 400, by: 10) where film(days) || film(days + 0.5) { return false }
+        // A gift in the app: silence for a year, then asks resume (while
+        // fewer than three were made).
+        defaults.set(1, forKey: asksKey)
+        defaults.set(start.addingTimeInterval(410 * day), forKey: lastGiftKey)
+        for days in stride(from: 420.0, through: 770, by: 10) where film(days) { return false }
+        guard film(780) else { return false }
         // Switched off in Settings: never, however many films and weeks.
         defaults.set(false, forKey: enabledKey)
         for days in stride(from: 800.0, through: 900, by: 10) where film(days) { return false }

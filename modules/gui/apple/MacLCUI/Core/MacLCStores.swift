@@ -23,6 +23,7 @@
 
 import Foundation
 import Observation
+import SwiftUI
 
 @Observable
 public final class PlayerStore {
@@ -273,6 +274,14 @@ public final class MacLCAppModel {
     /// What opening the player does when hostsVideo is false (the plugin
     /// brings its video window forward).
     @ObservationIgnored public var showExternalPlayer: () -> Void = {}
+    /// The Support MacLC page (the .support section); nil where the app
+    /// offers no giving.
+    @ObservationIgnored public var supportPage: (() -> AnyView)?
+    /// Called when a title page opens: counts it and answers whether to
+    /// suggest a gift there now (rarely, a few times at most).
+    @ObservationIgnored public var askForSupport: () -> Bool = { false }
+    /// Opens the gift sheet.
+    @ObservationIgnored public var openSupport: () -> Void = {}
 
     public init(backend: MacLCBackend) {
         player = PlayerStore(backend: backend.player)

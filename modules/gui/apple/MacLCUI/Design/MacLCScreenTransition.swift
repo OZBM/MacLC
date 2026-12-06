@@ -29,6 +29,7 @@ import SwiftUI
 private struct MacLCEntranceFrame {
     var opacity = 1.0
     var scale = 1.0
+    var offset = 0.0
 }
 
 private struct MacLCScreenEntrance: ViewModifier {
@@ -38,15 +39,19 @@ private struct MacLCScreenEntrance: ViewModifier {
     func body(content: Content) -> some View {
         content
             .keyframeAnimator(initialValue: MacLCEntranceFrame(), trigger: appearances) { view, frame in
-                view.opacity(frame.opacity).scaleEffect(frame.scale)
+                view.opacity(frame.opacity).scaleEffect(frame.scale).offset(y: frame.offset)
             } keyframes: { _ in
                 KeyframeTrack(\.opacity) {
                     MoveKeyframe(0)
-                    CubicKeyframe(1, duration: 0.25)
+                    CubicKeyframe(1, duration: 0.32)
                 }
                 KeyframeTrack(\.scale) {
-                    MoveKeyframe(reduceMotion ? 1 : 0.98)
-                    SpringKeyframe(1, duration: 0.4, spring: .smooth)
+                    MoveKeyframe(reduceMotion ? 1 : 0.97)
+                    SpringKeyframe(1, duration: 0.45, spring: .smooth)
+                }
+                KeyframeTrack(\.offset) {
+                    MoveKeyframe(reduceMotion ? 0 : 14)
+                    SpringKeyframe(0, duration: 0.45, spring: .smooth)
                 }
             }
             .onAppear { appearances += 1 }

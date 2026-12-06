@@ -114,7 +114,7 @@ struct MacLCWatchHeroView: View {
         return Rectangle()
             .fill(.quaternary)
             .overlay {
-                AsyncImage(url: title.backgroundURL ?? title.posterURL) { phase in
+                MacLCAsyncImage(url: title.backgroundURL ?? title.posterURL) { phase in
                     if let image = phase.image {
                         image
                             .resizable()
@@ -229,7 +229,7 @@ struct MacLCWatchHeroView: View {
             .lineLimit(2)
 
         if let logoURL = title.logoURL {
-            AsyncImage(url: logoURL) { phase in
+            MacLCAsyncImage(url: logoURL) { phase in
                 if let image = phase.image {
                     image
                         .resizable()
