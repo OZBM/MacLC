@@ -306,6 +306,14 @@ static void MacLCTimelineThumbnailOnEnded(vlc_preparser_req *req,
         .on_ended = MacLCTimelineThumbnailOnEnded,
     };
 
+    // Some demuxers remove stream information when the thumbnail input
+    // closes. Keep their changes off the item the player is still using.
+    input_item_t * const previewItem = input_item_Copy(media.vlcInputItem);
+    if (previewItem == NULL) {
+        _failedRequestCount++;
+        return;
+    }
+
     MacLCTimelinePreviewRequestContext * const context = [[MacLCTimelinePreviewRequestContext alloc] init];
     context.owner = self;
     context.generation = _generation;
@@ -315,10 +323,11 @@ static void MacLCTimelineThumbnailOnEnded(vlc_preparser_req *req,
     void * const opaqueContext = (__bridge_retained void *)context;
     vlc_preparser_req * const req = vlc_preparser_GenerateThumbnail(
         _preparser,
-        media.vlcInputItem,
+        previewItem,
         &arg,
         &cbs,
         opaqueContext);
+    input_item_Release(previewItem);
     if (req == NULL) {
         (void)(__bridge_transfer MacLCTimelinePreviewRequestContext *)opaqueContext;
         _failedRequestCount++;
