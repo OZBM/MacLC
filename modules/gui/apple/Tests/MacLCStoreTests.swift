@@ -16,6 +16,41 @@ import Testing
         #expect(app.section == .youtubeHome && app.youtube.pendingVideo?.id == "dQw4w9WgXcQ")
     }
 
+    @Test func showArtworkPrefersThePosterThenTheFirstAvailableSeasonOrEpisode() {
+        var show = MediaGroup(id: "show", kind: .show, title: "Show")
+        let poster = URL(fileURLWithPath: "/show.jpg")
+        let seasonArt = URL(fileURLWithPath: "/season.jpg")
+        let episodeArt = URL(fileURLWithPath: "/episode.jpg")
+        let seasons = [MediaGroup(id: "1", kind: .season, title: "One"),
+                       MediaGroup(id: "2", kind: .season, title: "Two", artworkURL: seasonArt)]
+        let episodes = [MediaItem(id: "a", title: "A"), MediaItem(id: "b", title: "B", artworkURL: episodeArt)]
+        #expect(show.showArtwork(seasons: []) == nil)
+        #expect(show.showArtwork(seasons: [], episodes: episodes) == episodeArt)
+        #expect(show.showArtwork(seasons: seasons, episodes: episodes) == seasonArt)
+        show.artworkURL = poster
+        #expect(show.showArtwork(seasons: seasons, episodes: episodes) == poster)
+    }
+
+    @Test func seasonPlaybackKeepsOnlyTheSelectedSeasonInLibraryOrder() {
+        let show = MediaGroup(id: "show:1", kind: .show, title: "Example")
+        let items = ["special", "3", "4", "5", "later"].map { MediaItem(id: $0, title: $0, kind: .video) }
+        let numbers = ["3": 2, "4": 2, "5": 2, "later": 4]
+        func episodes(_ number: Int) -> [MediaItem] {
+            let season = MediaGroup(id: "\(show.id)-season-\(number)", kind: .season, title: "Season")
+            return season.seasonEpisodes(of: show, from: items) { numbers[$0.id] }
+        }
+        #expect(episodes(0).map(\.id) == ["special"])
+        #expect(episodes(1).isEmpty)
+        #expect(episodes(2).map(\.id) == ["3", "4", "5"])
+        #expect(episodes(4).map(\.id) == ["later"])
+
+        let app = MacLCDemoBackend.makeApp()
+        app.play(episodes(2), startAt: 1)
+        #expect(app.player.current?.id == "4")
+        app.queue.next()
+        #expect(app.player.current?.id == "5")
+    }
+
     @Test func playQueueAdvancesAndRepeats() {
         let app = MacLCDemoBackend.makeApp()
         app.play(Array(MacLCDemoBackend.songs.prefix(3)), startAt: 2)
@@ -105,6 +140,25 @@ import Testing
 }
 
 @MainActor @Suite struct MacLCSettingsArgumentTests {
+    @Test func hardwareDecodingUsesTheCoreSwitch() {
+        let suite = "MacLCHardwareDecodingTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sections = MacLCSettingsCatalog.sections
+        let ids = sections.flatMap(\.groups).flatMap(\.settings).map(\.id)
+        #expect(ids.contains("hw-dec"))
+        #expect(!ids.contains("videotoolbox"))
+        let backend = MacLCDefaultsSettingsBackend(sections: sections,
+                                                   defaultValues: MacLCSettingsCatalog.defaultValues,
+                                                   defaults: defaults)
+        #expect(backend.value(for: "hw-dec") == .bool(true))
+        backend.setValue(.bool(false), for: "hw-dec")
+        let reopened = MacLCDefaultsSettingsBackend(sections: sections, defaults: defaults)
+        #expect(reopened.value(for: "hw-dec") == .bool(false))
+        #expect(reopened.coreArguments() == ["--no-hw-dec"])
+    }
+
     @Test func coreArgumentsFoldModuleListsAndSkipInterfaceKeys() {
         let defaults = UserDefaults(suiteName: "MacLCSettingsArgumentTests")!
         defaults.removePersistentDomain(forName: "MacLCSettingsArgumentTests")

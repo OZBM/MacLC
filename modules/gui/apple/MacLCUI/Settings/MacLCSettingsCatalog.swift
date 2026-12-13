@@ -186,7 +186,7 @@ public enum MacLCSettingsCatalog {
         "freetype-shadow-opacity": .int(50),
 
         // Input & Codecs
-        "videotoolbox": .bool(true),
+        "hw-dec": .bool(true),
         "videotoolbox-hw-decoder-only": .bool(false),
         "avi-index": .string("0"),
         "avcodec-skiploopfilter": .string("0"),
@@ -1319,7 +1319,7 @@ public enum MacLCSettingsCatalog {
         groups: [
             .init(title: "Hardware decoding and codecs", settings: [
                 SettingDescriptor(
-                    id: "videotoolbox",
+                    id: "hw-dec",
                     title: "Enable hardware acceleration",
                     help: "Use Apple VideoToolbox hardware decoding for smoother video and lower battery use.",
                     kind: .toggle

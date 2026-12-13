@@ -78,6 +78,26 @@ struct MacLCVideoRouteDestination: View {
     }
 }
 
+/// The AppKit-hosted library can lose its value-based destination when its
+/// window is hidden for playback and shown again. Keep the destination on
+/// the link itself, including the links inside a show or season.
+struct MacLCVideoLink<Label: View>: View {
+    let route: MacLCVideoRoute
+    @ViewBuilder var label: () -> Label
+
+    var body: some View {
+        #if os(macOS)
+        NavigationLink {
+            MacLCVideoRouteDestination(route: route).maclcPushedScreen()
+        } label: {
+            label()
+        }
+        #else
+        NavigationLink(value: route, label: label)
+        #endif
+    }
+}
+
 // MARK: - Main Video Library View (Videos / Shows / Movies)
 
 public struct MacLCVideoLibraryView: View {
@@ -265,9 +285,11 @@ public struct MacLCVideoLibraryView: View {
                 videosOrMoviesContent
             }
         }
+        #if !os(macOS)
         .navigationDestination(for: MacLCVideoRoute.self) { route in
             MacLCVideoRouteDestination(route: route).maclcPushedScreen()
         }
+        #endif
         .toolbar {
             toolbarItems
         }
@@ -523,7 +545,7 @@ public struct MacLCVideoLibraryView: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 16) {
                     ForEach(filteredVideoGroups) { group in
-                        NavigationLink(value: MacLCVideoRoute.group(group)) {
+                        MacLCVideoLink(route: .group(group)) {
                             MacLCGroupCard(group: group)
                                 .frame(width: 170)
                         }
@@ -545,7 +567,7 @@ public struct MacLCVideoLibraryView: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 10) {
                 ForEach(filteredVideoGroups) { group in
-                    NavigationLink(value: MacLCVideoRoute.group(group)) {
+                    MacLCVideoLink(route: .group(group)) {
                         Label(group.title, systemImage: "rectangle.3.group")
                             .font(.callout)
                             .padding(.horizontal, 12)
@@ -601,7 +623,7 @@ public struct MacLCVideoLibraryView: View {
                         Button {
                             toggleSelection(show.id)
                         } label: {
-                            MacLCGroupCard(group: show)
+                            MacLCShowLabel(show: show, grid: true)
                                 .overlay(alignment: .topTrailing) {
                                     MacLCSelectionBadge(isSelected: selectedIDs.contains(show.id))
                                         .padding(8)
@@ -616,8 +638,8 @@ public struct MacLCVideoLibraryView: View {
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selectedIDs.contains(show.id) ? .isSelected : [])
                     } else {
-                        NavigationLink(value: MacLCVideoRoute.show(show)) {
-                            MacLCGroupCard(group: show)
+                        MacLCVideoLink(route: .show(show)) {
+                            MacLCShowLabel(show: show, grid: true)
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
@@ -640,13 +662,13 @@ public struct MacLCVideoLibraryView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 MacLCSelectionBadge(isSelected: selectedIDs.contains(show.id))
-                                MacLCShowListRow(show: show)
+                                MacLCShowLabel(show: show, grid: false)
                             }
                         }
                         .buttonStyle(.plain)
                     } else {
-                        NavigationLink(value: MacLCVideoRoute.show(show)) {
-                            MacLCShowListRow(show: show)
+                        MacLCVideoLink(route: .show(show)) {
+                            MacLCShowLabel(show: show, grid: false)
                         }
                         .contextMenu {
                             videoGroupMenu(show)
@@ -959,7 +981,7 @@ struct MacLCVideoGridCell: View {
         } else {
             MacLCMediaCard(item: item, context: context)
                 .overlay(alignment: .topTrailing) {
-                    NavigationLink(value: MacLCVideoRoute.video(item)) {
+                    MacLCVideoLink(route: .video(item)) {
                         Image(systemName: "info.circle")
                             .font(.body.weight(.semibold))
                             .padding(6)
@@ -1116,7 +1138,7 @@ struct MacLCVideoTableView: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Play \(item.title)")
 
-                        NavigationLink(value: MacLCVideoRoute.video(item)) {
+                        MacLCVideoLink(route: .video(item)) {
                             Image(systemName: "info.circle").maclcHitTarget()
                         }
                         .buttonStyle(.borderless)
@@ -1177,7 +1199,7 @@ struct MacLCVideoTableView: View {
             .buttonStyle(.plain)
         } else {
             HStack(spacing: 8) {
-                NavigationLink(value: MacLCVideoRoute.video(item)) {
+                MacLCVideoLink(route: .video(item)) {
                     MacLCMediaRow(item: item)
                 }
                 Button {
@@ -1214,6 +1236,39 @@ struct MacLCVideoTableView: View {
                 }
                 .tint(.orange)
             }
+        }
+    }
+}
+
+/// The media library can have episode thumbnails without a show poster.
+/// Only ask for seasons for visible shows that need a fallback. Folder
+/// groups already pick their artwork from the files in the group.
+private struct MacLCShowLabel: View {
+    @Environment(VideoLibraryStore.self) private var videoLibrary: VideoLibraryStore?
+    let show: MediaGroup
+    let grid: Bool
+    @State private var fallback: URL?
+
+    private var displayedShow: MediaGroup {
+        var group = show
+        group.artworkURL = show.artworkURL ?? fallback
+        return group
+    }
+
+    var body: some View {
+        Group {
+            if grid {
+                MacLCGroupCard(group: displayedShow)
+            } else {
+                MacLCShowListRow(show: displayedShow)
+            }
+        }
+        .task(id: show) {
+            guard show.artworkURL == nil, let videoLibrary,
+                  !show.id.hasPrefix(MacLCVideoLibraryView.folderShowIDPrefix) else { return }
+            let seasons = await videoLibrary.seasons(of: show)
+            guard !Task.isCancelled else { return }
+            fallback = show.showArtwork(seasons: seasons)
         }
     }
 }
@@ -1293,7 +1348,7 @@ public struct MacLCRecentVideosView: View {
                 List {
                     ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                         HStack(spacing: 8) {
-                            NavigationLink(value: MacLCVideoRoute.video(item)) {
+                            MacLCVideoLink(route: .video(item)) {
                                 MacLCMediaRow(item: item)
                             }
                             Button {
