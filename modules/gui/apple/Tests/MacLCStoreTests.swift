@@ -122,6 +122,26 @@ import Testing
         #expect(backend.value(for: "missing") == nil)
     }
 
+    #if os(macOS)
+    @Test func spatialAudioModesPersist() {
+        let defaults = UserDefaults(suiteName: "MacLCSpatialAudioTests")!
+        defaults.removePersistentDomain(forName: "MacLCSpatialAudioTests")
+        defer { defaults.removePersistentDomain(forName: "MacLCSpatialAudioTests") }
+        func backend() -> MacLCDefaultsSettingsBackend {
+            MacLCDefaultsSettingsBackend(sections: MacLCSettingsCatalog.sections,
+                                         defaultValues: MacLCSettingsCatalog.defaultValues,
+                                         defaults: defaults)
+        }
+        let key = "auhal-spatial-audio"
+        #expect(backend().value(for: key) == .string("auto"))
+        for mode in ["stereo", "spatial", "auto"] {
+            backend().setValue(.string(mode), for: key)
+            #expect(backend().value(for: key) == .string(mode))
+            #expect(backend().coreArguments().contains("--auhal-spatial-audio=\(mode)"))
+        }
+    }
+    #endif
+
     /// Stored 1.0 and 100 come back as NSNumber, which also casts to Bool:
     /// the catalog's kind must decide, and percent options reach the core scaled.
     @Test func catalogKindsAndCoreScales() {

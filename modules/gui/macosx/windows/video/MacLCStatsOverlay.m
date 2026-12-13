@@ -21,6 +21,7 @@
 #import "MacLCStatsOverlay.h"
 
 #import <vlc_common.h>
+#import <vlc_aout.h>
 #import <vlc_es.h>
 #import <vlc_input_item.h>
 
@@ -376,6 +377,14 @@ static void AddTrackInfo(NSMutableArray<NSArray<NSString *> *> *rows, NSString *
     input_item_t * const item = media.vlcInputItem;
     AddTrackInfo(rows, _NS("Video stream"), player.selectedVideoTrack, item);
     AddTrackInfo(rows, _NS("Audio stream"), player.selectedAudioTrack, item);
+    audio_output_t *output = [player mainAudioOutput];
+    if (output != NULL) {
+        char *renderer = var_GetString(output, "auhal-renderer");
+        if (renderer != NULL && *renderer)
+            [rows addObject:@[_NS("Audio output"), toNSStr(renderer)]];
+        free(renderer);
+        aout_Release(output);
+    }
     return rows;
 }
 

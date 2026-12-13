@@ -159,6 +159,7 @@ public enum MacLCSettingsCatalog {
         "audio": .bool(true),
         "volume-save": .bool(true),
         "auhal-volume": .int(100),
+        "auhal-spatial-audio": .string("auto"),
         "macosx-max-volume": .int(125),
         "audio-language": .string(""),
         "audio-replay-gain-mode": .string("none"),
@@ -1075,6 +1076,23 @@ public enum MacLCSettingsCatalog {
 
     // MARK: - Audio
 
+    private static var spatialAudioSettings: [SettingDescriptor] {
+        #if os(macOS)
+        [SettingDescriptor(
+            id: "auhal-spatial-audio",
+            title: "Spatial Audio",
+            help: "For 5.1 and 7.1, Automatic uses the built-in speaker mix or your AirPods setting in Control Center. Spatial Audio gives you fixed surround on built-in speakers or headphones. Stereo uses the standard downmix.",
+            kind: .choice([
+                .init(value: "auto", label: "Automatic"),
+                .init(value: "spatial", label: "Spatial Audio"),
+                .init(value: "stereo", label: "Stereo"),
+            ])
+        )]
+        #else
+        []
+        #endif
+    }
+
     public static let audioSection = SettingSection(
         id: "audio",
         title: "Audio",
@@ -1137,7 +1155,7 @@ public enum MacLCSettingsCatalog {
                     kind: .decimal(0.5...10.0, step: 0.1)
                 ),
             ]),
-            .init(title: "Headphones and effects", settings: [
+            .init(title: "Headphones and effects", settings: spatialAudioSettings + [
                 // Maps to filter "headphone" inside the core "audio-filter" list.
                 SettingDescriptor(
                     id: "audio-filter-headphone",
