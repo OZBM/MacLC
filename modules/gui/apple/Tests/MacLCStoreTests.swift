@@ -105,6 +105,25 @@ import Testing
 }
 
 @MainActor @Suite struct MacLCSettingsArgumentTests {
+    @Test func hardwareDecodingUsesTheCoreSwitch() {
+        let suite = "MacLCHardwareDecodingTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sections = MacLCSettingsCatalog.sections
+        let ids = sections.flatMap(\.groups).flatMap(\.settings).map(\.id)
+        #expect(ids.contains("hw-dec"))
+        #expect(!ids.contains("videotoolbox"))
+        let backend = MacLCDefaultsSettingsBackend(sections: sections,
+                                                   defaultValues: MacLCSettingsCatalog.defaultValues,
+                                                   defaults: defaults)
+        #expect(backend.value(for: "hw-dec") == .bool(true))
+        backend.setValue(.bool(false), for: "hw-dec")
+        let reopened = MacLCDefaultsSettingsBackend(sections: sections, defaults: defaults)
+        #expect(reopened.value(for: "hw-dec") == .bool(false))
+        #expect(reopened.coreArguments() == ["--no-hw-dec"])
+    }
+
     @Test func coreArgumentsFoldModuleListsAndSkipInterfaceKeys() {
         let defaults = UserDefaults(suiteName: "MacLCSettingsArgumentTests")!
         defaults.removePersistentDomain(forName: "MacLCSettingsArgumentTests")

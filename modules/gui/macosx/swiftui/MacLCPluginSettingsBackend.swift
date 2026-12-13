@@ -41,6 +41,9 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
 
     func value(for id: String) -> SettingValue? {
         guard let kind = kinds[id] else { return nil }
+        if id == SupportNudge.enabledKey {
+            return .bool(SupportCenter.askingEnabled)
+        }
         if let (list, module) = Self.moduleSwitch(id) {
             return .bool(Self.modules(in: list).contains(module))
         }
@@ -57,6 +60,12 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
     }
 
     func setValue(_ value: SettingValue, for id: String) {
+        if id == SupportNudge.enabledKey {
+            if case .bool(let enabled) = value {
+                SupportCenter.askingEnabled = enabled
+            }
+            return
+        }
         if let (list, module) = Self.moduleSwitch(id), case .bool(let on) = value {
             var modules = Self.modules(in: list).filter { $0 != module }
             if on { modules.append(module) }
@@ -77,7 +86,10 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
         MacLCConfigSave()
     }
 
-    func resetAll() { MacLCConfigResetAll() }
+    func resetAll() {
+        MacLCConfigResetAll()
+        UserDefaults.standard.removeObject(forKey: SupportNudge.enabledKey)
+    }
 
     private static let moduleLists = ["audio-filter", "video-filter", "sub-source", "control", "extraintf"]
 
