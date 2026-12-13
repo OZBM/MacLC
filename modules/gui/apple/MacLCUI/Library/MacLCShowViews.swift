@@ -281,6 +281,28 @@ struct MacLCGroupHeaderBar: View {
     }
 }
 
+// The library bridge and deriveSeasons both key seasons by their actual
+// number, including specials (0). Use the ordinal only for legacy groups.
+extension MediaGroup {
+    func seasonEpisodes(of show: MediaGroup, from episodes: [MediaItem],
+                        fallbackNumber: Int? = nil, number: (MediaItem) -> Int?) -> [MediaItem] {
+        let prefix = "\(show.id)-season-"
+        let target = id.hasPrefix(prefix) ? Int(id.dropFirst(prefix.count)) : fallbackNumber
+        guard let target else { return [] }
+        return episodes.filter { (number($0) ?? 0) == target }
+    }
+}
+
+private func episodeSeason(_ item: MediaItem, in library: VideoLibraryStore?) -> Int? {
+    if let season = library?.details(for: item)?.seasonNumber {
+        return season
+    }
+    if let subtitle = item.subtitle?.lowercased(), let range = subtitle.range(of: "season ") {
+        return Int(subtitle[range.upperBound...].prefix(while: \.isNumber))
+    }
+    return nil
+}
+
 // MARK: - Show Detail View (Show -> Seasons -> Episodes)
 
 /// Detail page for a TV show: 16:9 hero header with smart Play/Resume button,
@@ -316,22 +338,17 @@ public struct MacLCShowDetailView: View {
         #endif
     }
 
-    private var selectedSeasonIndex: Int {
-        guard let selectedSeasonID,
-              let index = seasons.firstIndex(where: { $0.id == selectedSeasonID }) else {
-            return 0
+    private func episodes(in season: MediaGroup) -> [MediaItem] {
+        let ordinal = seasons.firstIndex(where: { $0.id == season.id }).map { $0 + 1 }
+        return season.seasonEpisodes(of: show, from: episodes, fallbackNumber: ordinal) {
+            episodeSeason($0, in: videoLibrary)
         }
-        return index
     }
 
     private var seasonEpisodes: [MediaItem] {
-        guard seasons.count > 1 else { return episodes }
-        let targetSeason = selectedSeasonIndex + 1
-        let matched = episodes.enumerated().compactMap { offset, item -> MediaItem? in
-            let itemSeason = resolvedSeasonNumber(for: item, index: offset)
-            return itemSeason == targetSeason ? item : nil
-        }
-        return matched.isEmpty ? episodes : matched
+        guard seasons.count > 1,
+              let season = seasons.first(where: { $0.id == selectedSeasonID }) ?? seasons.first else { return episodes }
+        return episodes(in: season)
     }
 
     private var visibleEpisodes: [MediaItem] {
@@ -362,7 +379,7 @@ public struct MacLCShowDetailView: View {
     private var primaryPlayTitle: String {
         guard let target = nextEpisodeTarget else { return "Play" }
         let episode = episodes[target.index]
-        let seasonNum = resolvedSeasonNumber(for: episode, index: target.index)
+        let seasonNum = episodeSeason(episode, in: videoLibrary) ?? 1
         let episodeNum = resolvedEpisodeNumber(for: episode, index: target.index)
         let code = "S\(seasonNum) E\(episodeNum)"
         return target.resuming ? "Resume \(code)" : "Play \(code)"
@@ -557,7 +574,7 @@ public struct MacLCShowDetailView: View {
                             Button {
                                 Task {
                                     let items = await library.items(in: season)
-                                    app.play(items.isEmpty ? episodes : items)
+                                    app.play(items.isEmpty ? episodes(in: season) : items)
                                 }
                             } label: {
                                 Label("Play season", systemImage: "play")
@@ -565,7 +582,7 @@ public struct MacLCShowDetailView: View {
                             Button {
                                 Task {
                                     let items = await library.items(in: season)
-                                    app.queue.enqueue(items.isEmpty ? episodes : items)
+                                    app.queue.enqueue(items.isEmpty ? episodes(in: season) : items)
                                 }
                             } label: {
                                 Label("Add to play queue", systemImage: "text.append")
@@ -665,12 +682,10 @@ public struct MacLCShowDetailView: View {
 
     private func deriveSeasons(from items: [MediaItem]) -> [MediaGroup] {
         guard !items.isEmpty else { return [] }
-        let grouped = Dictionary(grouping: items.enumerated()) { offset, item in
-            resolvedSeasonNumber(for: item, index: offset)
-        }
+        let grouped = Dictionary(grouping: items) { episodeSeason($0, in: videoLibrary) ?? 0 }
         let sortedNumbers = grouped.keys.sorted()
         return sortedNumbers.map { number in
-            let members = grouped[number]?.map(\.element) ?? []
+            let members = grouped[number] ?? []
             let total = members.compactMap(\.duration).reduce(.zero, +)
             return MediaGroup(
                 id: "\(show.id)-season-\(number)",
@@ -683,20 +698,6 @@ public struct MacLCShowDetailView: View {
                 year: members.compactMap(\.year).min()
             )
         }
-    }
-
-    private func resolvedSeasonNumber(for item: MediaItem, index: Int) -> Int {
-        if let detailSeason = videoLibrary?.details(for: item)?.seasonNumber, detailSeason > 0 {
-            return detailSeason
-        }
-        if let subtitle = item.subtitle {
-            let lowered = subtitle.lowercased()
-            if let range = lowered.range(of: "season ") {
-                let digits = lowered[range.upperBound...].prefix(while: \.isNumber)
-                if let parsed = Int(digits), parsed > 0 { return parsed }
-            }
-        }
-        return seasons.count > 1 ? ((index / max(episodes.count / max(seasons.count, 1), 1)) + 1) : 1
     }
 
     private func resolvedEpisodeNumber(for item: MediaItem, index: Int) -> Int {
@@ -715,6 +716,7 @@ public struct MacLCShowDetailView: View {
 /// Dedicated page for a single season of a show, reached via navigationDestination.
 /// Loads its episodes asynchronously with `library.items(in:)`.
 public struct MacLCSeasonDetailView: View {
+    @Environment(VideoLibraryStore.self) private var videoLibrary: VideoLibraryStore?
     @Environment(MacLCAppModel.self) private var app
     @Environment(LibraryStore.self) private var library
 
@@ -769,7 +771,8 @@ public struct MacLCSeasonDetailView: View {
                         MacLCVideoLink(route: .video(episode)) {
                             MacLCEpisodeListRow(
                                 item: episode,
-                                episodeNumber: episode.trackNumber ?? (index + 1),
+                                episodeNumber: videoLibrary?.details(for: episode)?.episodeNumber
+                                    ?? episode.trackNumber ?? (index + 1),
                                 onPlay: { app.play(visibleEpisodes, startAt: index) }
                             )
                         }
@@ -824,7 +827,8 @@ public struct MacLCSeasonDetailView: View {
         if !direct.isEmpty {
             episodes = direct
         } else {
-            episodes = await library.items(in: show)
+            let all = await library.items(in: show)
+            episodes = season.seasonEpisodes(of: show, from: all) { episodeSeason($0, in: videoLibrary) }
         }
         isLoading = false
     }

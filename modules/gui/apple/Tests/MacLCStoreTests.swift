@@ -31,6 +31,26 @@ import Testing
         #expect(show.showArtwork(seasons: seasons, episodes: episodes) == poster)
     }
 
+    @Test func seasonPlaybackKeepsOnlyTheSelectedSeasonInLibraryOrder() {
+        let show = MediaGroup(id: "show:1", kind: .show, title: "Example")
+        let items = ["special", "3", "4", "5", "later"].map { MediaItem(id: $0, title: $0, kind: .video) }
+        let numbers = ["3": 2, "4": 2, "5": 2, "later": 4]
+        func episodes(_ number: Int) -> [MediaItem] {
+            let season = MediaGroup(id: "\(show.id)-season-\(number)", kind: .season, title: "Season")
+            return season.seasonEpisodes(of: show, from: items) { numbers[$0.id] }
+        }
+        #expect(episodes(0).map(\.id) == ["special"])
+        #expect(episodes(1).isEmpty)
+        #expect(episodes(2).map(\.id) == ["3", "4", "5"])
+        #expect(episodes(4).map(\.id) == ["later"])
+
+        let app = MacLCDemoBackend.makeApp()
+        app.play(episodes(2), startAt: 1)
+        #expect(app.player.current?.id == "4")
+        app.queue.next()
+        #expect(app.player.current?.id == "5")
+    }
+
     @Test func playQueueAdvancesAndRepeats() {
         let app = MacLCDemoBackend.makeApp()
         app.play(Array(MacLCDemoBackend.songs.prefix(3)), startAt: 2)
