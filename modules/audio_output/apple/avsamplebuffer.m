@@ -36,6 +36,7 @@
 #import "channel_layout.h"
 #if TARGET_OS_OSX
 #import "avsamplebuffer.h"
+#include <stdatomic.h>
 #endif
 
 // for (void)setRate:(float)rate time:(CMTime)time atHostTime:(CMTime)hostTime
@@ -79,9 +80,13 @@ API_AVAILABLE(macos(MIN_MACOS), ios(MIN_IOS), tvos(MIN_TVOS) VISIONOS_API_AVAILA
     unsigned _sampleRate;
     BOOL _stopped;
     BOOL _dateReached;
+#if TARGET_OS_OSX
+    atomic_bool _flushBeforeEnqueue;
+#endif
 }
 #if TARGET_OS_OSX
 @property (nonatomic, copy) NSString *deviceUID;
+@property (nonatomic) BOOL managedByHAL;
 #endif
 @end
 
@@ -90,6 +95,9 @@ API_AVAILABLE(macos(MIN_MACOS), ios(MIN_IOS), tvos(MIN_TVOS) VISIONOS_API_AVAILA
 - (id)init:(audio_output_t*)aout
 {
     _aout = aout;
+#if TARGET_OS_OSX
+    atomic_init(&_flushBeforeEnqueue, false);
+#endif
     _dataQueue = dispatch_queue_create("VLC AVSampleBuffer data queue", DISPATCH_QUEUE_SERIAL);
     if (_dataQueue == nil)
         return nil;
@@ -342,6 +350,15 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
 
         _ptsSamples += CMSampleBufferGetNumSamples(buffer);
 
+#if TARGET_OS_OSX
+        /* Serialize the flush with enqueueing and keep the running timebase.
+         * AVFoundation can deliver the notification on any thread. */
+        if (atomic_exchange(&_flushBeforeEnqueue, false))
+        {
+            [_renderer flush];
+            msg_Dbg(_aout, "Resuming multichannel audio on the existing renderer");
+        }
+#endif
         [_renderer enqueueSampleBuffer:buffer];
 
         CFRelease(buffer);
@@ -431,6 +448,16 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
 
 - (void)flushedAutomatically:(NSNotification *)notification
 {
+#if TARGET_OS_OSX
+    /* Changing the Spatial Audio mode can flush the renderer. Recreating
+     * it here interrupts the system's mode change. AUHAL separately handles
+     * a change of output device. */
+    if (self.managedByHAL)
+    {
+        atomic_store(&_flushBeforeEnqueue, true);
+        return;
+    }
+#endif
     msg_Warn(_aout, "flushedAutomatically");
     aout_RestartRequest(_aout, false);
 }
@@ -540,7 +567,7 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
     [notifCenter addObserver:self
                     selector:@selector(flushedAutomatically:)
                         name:AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification
-                      object:nil];
+                      object:_renderer];
 #if (TARGET_OS_OSX   && defined(__MAC_12_0)    && MAC_OS_X_VERSION_MAX_ALLOWED    >= __MAC_12_0) || \
     (TARGET_OS_IOS   && defined(__IPHONE_15_0) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_15_0) || \
     (TARGET_OS_TV    && defined(__TVOS_15_0)   && __TV_OS_VERSION_MAX_ALLOWED     >= __TVOS_15_0) || \
@@ -550,7 +577,7 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
         [notifCenter addObserver:self
                         selector:@selector(outputConfigurationChanged:)
                             name:AVSampleBufferAudioRendererOutputConfigurationDidChangeNotification
-                          object:nil];
+                          object:_renderer];
     }
 #endif
 
@@ -714,6 +741,7 @@ static int OpenStream(struct avs_stream *out, audio_output_t *aout,
 {
     VLCAVSample *stream = [[VLCAVSample alloc] init:aout];
     stream.deviceUID = (__bridge NSString *)deviceUID;
+    stream.managedByHAL = YES;
     if (![stream start:fmt])
         return VLC_EGENERIC;
 
