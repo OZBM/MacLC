@@ -623,7 +623,7 @@ public struct MacLCVideoLibraryView: View {
                         Button {
                             toggleSelection(show.id)
                         } label: {
-                            MacLCGroupCard(group: show)
+                            MacLCShowLabel(show: show, grid: true)
                                 .overlay(alignment: .topTrailing) {
                                     MacLCSelectionBadge(isSelected: selectedIDs.contains(show.id))
                                         .padding(8)
@@ -639,7 +639,7 @@ public struct MacLCVideoLibraryView: View {
                         .accessibilityAddTraits(selectedIDs.contains(show.id) ? .isSelected : [])
                     } else {
                         MacLCVideoLink(route: .show(show)) {
-                            MacLCGroupCard(group: show)
+                            MacLCShowLabel(show: show, grid: true)
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
@@ -662,13 +662,13 @@ public struct MacLCVideoLibraryView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 MacLCSelectionBadge(isSelected: selectedIDs.contains(show.id))
-                                MacLCShowListRow(show: show)
+                                MacLCShowLabel(show: show, grid: false)
                             }
                         }
                         .buttonStyle(.plain)
                     } else {
                         MacLCVideoLink(route: .show(show)) {
-                            MacLCShowListRow(show: show)
+                            MacLCShowLabel(show: show, grid: false)
                         }
                         .contextMenu {
                             videoGroupMenu(show)
@@ -1236,6 +1236,39 @@ struct MacLCVideoTableView: View {
                 }
                 .tint(.orange)
             }
+        }
+    }
+}
+
+/// The media library can have episode thumbnails without a show poster.
+/// Only ask for seasons for visible shows that need a fallback. Folder
+/// groups already pick their artwork from the files in the group.
+private struct MacLCShowLabel: View {
+    @Environment(VideoLibraryStore.self) private var videoLibrary: VideoLibraryStore?
+    let show: MediaGroup
+    let grid: Bool
+    @State private var fallback: URL?
+
+    private var displayedShow: MediaGroup {
+        var group = show
+        group.artworkURL = show.artworkURL ?? fallback
+        return group
+    }
+
+    var body: some View {
+        Group {
+            if grid {
+                MacLCGroupCard(group: displayedShow)
+            } else {
+                MacLCShowListRow(show: displayedShow)
+            }
+        }
+        .task(id: show) {
+            guard show.artworkURL == nil, let videoLibrary,
+                  !show.id.hasPrefix(MacLCVideoLibraryView.folderShowIDPrefix) else { return }
+            let seasons = await videoLibrary.seasons(of: show)
+            guard !Task.isCancelled else { return }
+            fallback = show.showArtwork(seasons: seasons)
         }
     }
 }

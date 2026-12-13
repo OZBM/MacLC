@@ -16,6 +16,21 @@ import Testing
         #expect(app.section == .youtubeHome && app.youtube.pendingVideo?.id == "dQw4w9WgXcQ")
     }
 
+    @Test func showArtworkPrefersThePosterThenTheFirstAvailableSeasonOrEpisode() {
+        var show = MediaGroup(id: "show", kind: .show, title: "Show")
+        let poster = URL(fileURLWithPath: "/show.jpg")
+        let seasonArt = URL(fileURLWithPath: "/season.jpg")
+        let episodeArt = URL(fileURLWithPath: "/episode.jpg")
+        let seasons = [MediaGroup(id: "1", kind: .season, title: "One"),
+                       MediaGroup(id: "2", kind: .season, title: "Two", artworkURL: seasonArt)]
+        let episodes = [MediaItem(id: "a", title: "A"), MediaItem(id: "b", title: "B", artworkURL: episodeArt)]
+        #expect(show.showArtwork(seasons: []) == nil)
+        #expect(show.showArtwork(seasons: [], episodes: episodes) == episodeArt)
+        #expect(show.showArtwork(seasons: seasons, episodes: episodes) == seasonArt)
+        show.artworkURL = poster
+        #expect(show.showArtwork(seasons: seasons, episodes: episodes) == poster)
+    }
+
     @Test func playQueueAdvancesAndRepeats() {
         let app = MacLCDemoBackend.makeApp()
         app.play(Array(MacLCDemoBackend.songs.prefix(3)), startAt: 2)

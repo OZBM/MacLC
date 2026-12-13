@@ -40,6 +40,12 @@ public enum MacLCVideoRoute: Hashable, Sendable {
     case recents
 }
 
+extension MediaGroup {
+    func showArtwork(seasons: [MediaGroup], episodes: [MediaItem] = []) -> URL? {
+        artworkURL ?? seasons.lazy.compactMap(\.artworkURL).first ?? episodes.lazy.compactMap(\.artworkURL).first
+    }
+}
+
 // MARK: - Supplementary Video Store & Backend
 
 /// Extended metadata for one video item (summary, credits, rating, last played
@@ -445,7 +451,7 @@ public struct MacLCShowDetailView: View {
     }
 
     private var headerArtwork: some View {
-        MacLCArtwork(url: show.artworkURL, symbol: "tv")
+        MacLCArtwork(url: show.showArtwork(seasons: seasons, episodes: episodes), symbol: "tv")
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
     }
 
@@ -671,7 +677,7 @@ public struct MacLCShowDetailView: View {
                 kind: .season,
                 title: number > 0 ? "Season \(number)" : "Episodes",
                 subtitle: members.count == 1 ? "1 episode" : "\(members.count) episodes",
-                artworkURL: members.first?.artworkURL ?? show.artworkURL,
+                artworkURL: members.lazy.compactMap(\.artworkURL).first ?? show.artworkURL,
                 itemCount: members.count,
                 duration: total > .zero ? total : nil,
                 year: members.compactMap(\.year).min()
