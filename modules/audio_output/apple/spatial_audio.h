@@ -7,6 +7,7 @@
 #ifndef VLC_AUHAL_SPATIAL_AUDIO_H
 #define VLC_AUHAL_SPATIAL_AUDIO_H
 
+#include <stdbool.h>
 #include <CoreAudio/CoreAudio.h>
 #include <AudioToolbox/AudioToolbox.h>
 
@@ -19,6 +20,8 @@ enum spatial_route {
     SPATIAL_AIRPODS,
 };
 
+enum spatial_route spatial_Classify(UInt32 transport, UInt32 source,
+                                    UInt32 terminal, bool airpods);
 enum spatial_route spatial_DeviceRoute(AudioDeviceID device);
 enum spatial_route spatial_Select(const char *mode, enum spatial_route route,
                                   uint32_t input, uint32_t output);

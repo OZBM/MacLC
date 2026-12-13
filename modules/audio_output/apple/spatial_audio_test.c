@@ -16,6 +16,12 @@
 
 static void CheckSelection(void)
 {
+    const UInt32 terminal = kAudioStreamTerminalTypeHeadphones;
+    assert(spatial_Classify(kAudioDeviceTransportTypeBluetooth, 0, terminal, false) == SPATIAL_OTHER);
+    assert(spatial_Classify(kAudioDeviceTransportTypeBluetoothLE, 0, terminal, false) == SPATIAL_OTHER);
+    assert(spatial_Classify(kAudioDeviceTransportTypeBluetooth, 0, terminal, true) == SPATIAL_AIRPODS);
+    assert(spatial_Classify(kAudioDeviceTransportTypeUSB, 0, terminal, false) == SPATIAL_HEADPHONES);
+
     const uint32_t stereo = AOUT_CHANS_STEREO, surround = AOUT_CHANS_5_1;
     assert(spatial_Select("auto", SPATIAL_SPEAKERS, surround, stereo) == SPATIAL_SPEAKERS);
     assert(spatial_Select("auto", SPATIAL_HEADPHONES, surround, stereo) == SPATIAL_HEADPHONES);

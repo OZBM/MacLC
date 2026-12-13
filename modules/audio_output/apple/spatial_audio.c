@@ -35,31 +35,45 @@ static bool IsAirPods(AudioDeviceID device, AudioObjectPropertySelector selector
     return match;
 }
 
-enum spatial_route spatial_DeviceRoute(AudioDeviceID device)
+static bool IsBluetooth(UInt32 transport)
 {
-    /* Use the selected HAL device, which can differ from the system default.
-     * Bluetooth transport alone is also reported by ordinary loudspeakers. */
-    UInt32 source = ReadProperty(device, kAudioDevicePropertyDataSource,
-                                 kAudioObjectPropertyScopeOutput);
+    return transport == kAudioDeviceTransportTypeBluetooth ||
+           transport == kAudioDeviceTransportTypeBluetoothLE;
+}
+
+enum spatial_route spatial_Classify(UInt32 transport, UInt32 source,
+                                    UInt32 terminal, bool airpods)
+{
+    /* macOS also reports the headphones terminal for Bluetooth loudspeakers.
+     * Only use a headphone renderer automatically with positive identification. */
+    if (IsBluetooth(transport))
+        return airpods ? SPATIAL_AIRPODS : SPATIAL_OTHER;
     if (source == kIOAudioOutputPortSubTypeInternalSpeaker)
         return SPATIAL_SPEAKERS;
+    if (source == kIOAudioOutputPortSubTypeHeadphones ||
+        terminal == kAudioStreamTerminalTypeHeadphones)
+        return SPATIAL_HEADPHONES;
+    return SPATIAL_OTHER;
+}
+
+enum spatial_route spatial_DeviceRoute(AudioDeviceID device)
+{
+    /* Use the selected HAL device, which can differ from the system default. */
     UInt32 transport = ReadProperty(device, kAudioDevicePropertyTransportType,
                                     kAudioObjectPropertyScopeGlobal);
-    if ((transport == kAudioDeviceTransportTypeBluetooth ||
-         transport == kAudioDeviceTransportTypeBluetoothLE) &&
-        (IsAirPods(device, kAudioDevicePropertyModelUID) ||
-         IsAirPods(device, kAudioObjectPropertyName)))
-        return SPATIAL_AIRPODS;
+    if (IsBluetooth(transport)) {
+        bool airpods = IsAirPods(device, kAudioDevicePropertyModelUID) ||
+                       IsAirPods(device, kAudioObjectPropertyName);
+        return spatial_Classify(transport, 0, 0, airpods);
+    }
 
-    if (source == kIOAudioOutputPortSubTypeHeadphones)
-        return SPATIAL_HEADPHONES;
+    UInt32 source = ReadProperty(device, kAudioDevicePropertyDataSource,
+                                 kAudioObjectPropertyScopeOutput);
     AudioStreamID stream = ReadProperty(device, kAudioDevicePropertyStreams,
                                         kAudioObjectPropertyScopeOutput);
-    if (stream && ReadProperty(stream, kAudioStreamPropertyTerminalType,
-                               kAudioObjectPropertyScopeGlobal) == kAudioStreamTerminalTypeHeadphones)
-        return SPATIAL_HEADPHONES;
-
-    return SPATIAL_OTHER;
+    UInt32 terminal = stream ? ReadProperty(stream, kAudioStreamPropertyTerminalType,
+                                             kAudioObjectPropertyScopeGlobal) : 0;
+    return spatial_Classify(transport, source, terminal, false);
 }
 
 static AudioChannelLayoutTag LayoutTag(uint32_t layout)
