@@ -74,6 +74,7 @@
 
 #import <vlc_configuration.h>
 #import <vlc_interface.h>
+#import <vlc_subpicture.h>
 
 #ifdef HAVE_SPARKLE
 #import <Sparkle/Sparkle.h>
@@ -137,6 +138,7 @@ typedef NS_ENUM(NSInteger, VLCObjectType) {
     NSMenuItem *_splitCompareItem;
     NSMenuItem *_secondSubtitleTrackItem;
     NSMenu *_secondSubtitleTrackMenu;
+    NSMenuItem *_subtitleOptionsItem;
     NSMenuItem *_subtitlePositionItem;
     NSMenu *_subtitlePositionMenu;
     NSMenuItem *_secondSubtitlePositionItem;
@@ -278,6 +280,12 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
         _secondSubtitlePositionItem = [[NSMenuItem alloc] initWithTitle:_NS("Second Subtitle Position") action:nil keyEquivalent:@""];
         _secondSubtitlePositionItem.submenu = _secondSubtitlePositionMenu;
         [_subtitlesMenu insertItem:_secondSubtitlePositionItem atIndex:subtitleTrackIndex + 3];
+
+        _subtitleOptionsItem = [[NSMenuItem alloc] initWithTitle:_NS("Subtitle Options…")
+                                                          action:@selector(showSubtitleOptions:)
+                                                   keyEquivalent:@""];
+        _subtitleOptionsItem.target = self;
+        [_subtitlesMenu insertItem:_subtitleOptionsItem atIndex:subtitleTrackIndex + 4];
 
         [self setupSubtitlePositionMenus];
     }
@@ -942,6 +950,7 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
     self.subtitle_track.enabled = enabled && hasSubtitleTracks;
     _secondSubtitleTrackItem.enabled = enabled && subtitleTrackCount >= 2;
     _subtitlePositionItem.enabled = enabled;
+    _subtitleOptionsItem.enabled = enabled;
     _secondSubtitlePositionItem.enabled = enabled;
     self.subtitle_textcolor.enabled = enabled;
     self.subtitle_outlinethickness.enabled = enabled;
@@ -1625,10 +1634,18 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
     }
 }
 
+/* Subtitle Options saves the whole style. Reflect native menu changes too
+ * so reopening the panel or player cannot restore an older value. */
+- (void)rememberSubtitleStyle
+{
+    [MacLCShellHost.shared syncSubtitleStyleWithTextScale:_playerController.subtitleTextScalingFactor persist:YES];
+}
+
 - (IBAction)subtitleSize:(id)sender
 {
     unsigned int scaleFactor = _subtitleSizeSlider.intValue;
     _playerController.subtitleTextScalingFactor = scaleFactor;
+    [self rememberSubtitleStyle];
     [_subtitleSizeTextField setStringValue: [NSString stringWithFormat:@"%.2fx", scaleFactor / 100.]];
 }
 
@@ -1643,6 +1660,7 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
     NSString * const representedObject = menuItem.representedObject;
 
     config_PutInt(representedObject.UTF8String, intValue);
+    [self rememberSubtitleStyle];
 
     NSMenu * const menu = menuItem.menu;
     const NSUInteger count = (NSUInteger)menu.numberOfItems;
@@ -1658,6 +1676,12 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
     [_playerController setVideoOutputInteger:value forVariable:name];
 }
 
+- (void)showSubtitleOptions:(id)sender
+{
+    [MacLCShellHost.shared syncSubtitleStyleWithTextScale:_playerController.subtitleTextScalingFactor persist:NO];
+    [MacLCShellHost.shared showSubtitleOptions];
+}
+
 - (void)setupSubtitlePositionMenus
 {
     NSArray<NSDictionary *> * const primaryPresets = @[
@@ -1665,6 +1689,7 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
         @{ @"title": _NS("Slightly Raised"), @"margin": @(40) },
         @{ @"title": _NS("Raised"),          @"margin": @(100) },
         @{ @"title": _NS("High"),            @"margin": @(200) },
+        @{ @"title": _NS("Top"),             @"margin": @(20), @"alignment": @(SUBPICTURE_ALIGN_TOP) },
     ];
     [_subtitlePositionMenu removeAllItems];
     for (NSDictionary * const preset in primaryPresets) {
@@ -1672,7 +1697,7 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
                                                              action:@selector(selectSubtitlePosition:)
                                                       keyEquivalent:@""];
         item.target = self;
-        item.tag = [preset[@"margin"] integerValue];
+        item.representedObject = preset;
         [_subtitlePositionMenu addItem:item];
     }
 
@@ -1700,8 +1725,14 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 - (void)updateSubtitlePositionMenuStates
 {
     const int64_t currentMargin = config_GetInt("sub-margin");
+    const int64_t currentAlignment = config_GetInt("primary-sub-alignment");
     for (NSMenuItem * const item in _subtitlePositionMenu.itemArray) {
-        item.state = (item.tag == currentMargin) ? NSControlStateValueOn : NSControlStateValueOff;
+        NSDictionary * const preset = item.representedObject;
+        /* Top stays checked when its inset is adjusted in Subtitle Options. */
+        const BOOL selected = preset[@"alignment"] != nil
+            ? currentAlignment == [preset[@"alignment"] longLongValue]
+            : currentAlignment == -1 && currentMargin == [preset[@"margin"] longLongValue];
+        item.state = selected ? NSControlStateValueOn : NSControlStateValueOff;
     }
 
     const int64_t currentSecondaryAlignment = config_GetInt("secondary-sub-alignment");
@@ -1717,10 +1748,14 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (void)selectSubtitlePosition:(NSMenuItem *)sender
 {
-    if (sender == nil) {
+    NSDictionary * const preset = sender.representedObject;
+    if (preset == nil) {
         return;
     }
-    [self applySubtitleInteger:sender.tag forVariable:"sub-margin"];
+    NSNumber * const alignment = preset[@"alignment"] ?: @(-1);
+    [self applySubtitleInteger:alignment.longLongValue forVariable:"primary-sub-alignment"];
+    [self applySubtitleInteger:[preset[@"margin"] longLongValue] forVariable:"sub-margin"];
+    [self rememberSubtitleStyle];
     [self updateSubtitlePositionMenuStates];
 }
 
@@ -1732,12 +1767,14 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
     }
     [self applySubtitleInteger:[preset[@"alignment"] longLongValue] forVariable:"secondary-sub-alignment"];
     [self applySubtitleInteger:[preset[@"margin"] longLongValue] forVariable:"secondary-sub-margin"];
+    [self rememberSubtitleStyle];
     [self updateSubtitlePositionMenuStates];
 }
 
 - (IBAction)switchSubtitleBackgroundOpacity:(id)sender
 {
     config_PutInt("freetype-background-opacity", [sender intValue]);
+    [self rememberSubtitleStyle];
 }
 
 - (IBAction)telxTransparent:(id)sender
@@ -2546,6 +2583,7 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
             parent == self.subtitle_bgcolor || mi == self.subtitle_bgcolor     ||
             parent == self.subtitle_bgopacity || mi == self.subtitle_bgopacity ||
             parent == self.subtitle_outlinethickness || mi == self.subtitle_outlinethickness ||
+            mi == _subtitleOptionsItem ||
             parent == _subtitlePositionItem || mi == _subtitlePositionItem ||
             parent == _secondSubtitlePositionItem || mi == _secondSubtitlePositionItem) {
 

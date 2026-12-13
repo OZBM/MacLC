@@ -75,6 +75,7 @@ public final class PlayerStore {
         var s = style
         s.textScale = min(max(s.textScale, 10), 500)
         s.margin = min(max(s.margin, 0), 500)
+        s.topInset = s.topInset.map { min(max($0, 0), 500) }
         s.secondaryMargin = min(max(s.secondaryMargin, 0), 500)
         s.color = min(max(s.color, 0), 0xFFFFFF)
         let clippedOutline = min(max(s.outline, 0), 6)
@@ -95,12 +96,17 @@ public final class PlayerStore {
     public func select(_ track: MediaTrack?, kind: TrackKind) { backend.select(track, kind: kind) }
     public func selectSecondarySubtitle(_ track: MediaTrack?) { backend.selectSecondarySubtitle(track) }
     public func setSubtitleStyle(_ style: SubtitleStyle) {
+        rememberSubtitleStyle(style)
+        backend.setSubtitleStyle(subtitleStyle)
+    }
+
+    /// Native menu changes have already been applied to the video output.
+    func rememberSubtitleStyle(_ style: SubtitleStyle) {
         let clamped = Self.clamped(style)
         subtitleStyle = clamped
         if let data = try? JSONEncoder().encode(clamped) {
             defaults.set(data, forKey: Self.subtitleStyleKey)
         }
-        backend.setSubtitleStyle(clamped)
     }
     public func selectChapter(_ index: Int) { backend.selectChapter(index) }
     public func setAudioDelay(_ seconds: Double) { backend.setAudioDelay(seconds) }

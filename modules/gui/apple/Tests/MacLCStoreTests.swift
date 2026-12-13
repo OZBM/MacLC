@@ -53,6 +53,43 @@ import Testing
         #expect(Duration.seconds(65).clock == "1:05")
     }
 
+    @Test func firstSubtitlePositionSurvivesRelaunchAndReadsOlderStyles() throws {
+        let suite = "MacLCSubtitlePosition-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // An existing user with a raised primary track and a custom second track.
+        let oldStyle = """
+        {"textScale":120,"margin":40,"secondaryAlignment":10,"secondaryMargin":60,
+         "color":16777215,"outline":2,"backgroundOpacity":0}
+        """
+        defaults.set(Data(oldStyle.utf8), forKey: "MacLCSubtitleStyle")
+        let player = PlayerStore(backend: MacLCDemoBackend(), defaults: defaults)
+        var style = player.subtitleStyle
+        #expect(style.primaryAlignment == -1)
+        #expect(style.primaryMargin == 40)
+        style.primaryAtTop = true
+        #expect(style.primaryMargin == 20)
+        style.primaryMargin = 30
+        player.setSubtitleStyle(style)
+
+        let reloaded = PlayerStore(backend: MacLCDemoBackend(), defaults: defaults)
+        #expect(reloaded.subtitleStyle.primaryAlignment == 4)
+        #expect(reloaded.subtitleStyle.primaryMargin == 30)
+        #expect(reloaded.subtitleStyle.secondaryAlignment == .bottomRight)
+        #expect(reloaded.subtitleStyle.secondaryMargin == 60)
+        #expect(reloaded.subtitleStyle.textScale == 120)
+
+        // The native menu also needs to supersede a previously saved top style.
+        style.primaryAtTop = false
+        #expect(style.primaryMargin == 40)
+        style.primaryMargin = 100
+        reloaded.rememberSubtitleStyle(style)
+        let bottom = PlayerStore(backend: MacLCDemoBackend(), defaults: defaults)
+        #expect(bottom.subtitleStyle.primaryAlignment == -1)
+        #expect(bottom.subtitleStyle.primaryMargin == 100)
+    }
+
     @Test func subtitleStyleClampsAndPersistsAsJSON() {
         let suite = "MacLCSubtitleStyleTests"
         let defaults = UserDefaults(suiteName: suite)!

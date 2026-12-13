@@ -268,7 +268,9 @@ public final class MacLCLibVLCBackend: PlayerBackend, PlayQueueBackend {
     }
     public func setSubtitleStyle(_ style: SubtitleStyle) {
         libvlc_video_set_spu_text_scale(player, Float(style.textScale) / 100)
-        for (name, value) in [("sub-margin", style.margin), ("secondary-sub-margin", style.secondaryMargin),
+        for (name, value) in [("primary-sub-alignment", style.primaryAlignment),
+                              ("sub-margin", style.primaryMargin),
+                              ("secondary-sub-margin", style.secondaryMargin),
                               ("secondary-sub-alignment", style.secondaryAlignment.rawValue),
                               ("freetype-color", style.color), ("freetype-outline-thickness", style.outline),
                               ("freetype-background-opacity", style.backgroundOpacity)] {

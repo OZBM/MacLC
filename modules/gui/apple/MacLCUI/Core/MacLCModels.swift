@@ -133,7 +133,21 @@ nonisolated public enum SubtitleAlignment: Int, Sendable, Hashable, CaseIterable
 /// How subtitles look and where they sit; each field is one core option.
 nonisolated public struct SubtitleStyle: Hashable, Sendable, Codable {
     public var textScale = 100                          // %, 10...500        sub-text-scale
-    public var margin = 0                               // px up, 0...500     sub-margin
+    public var margin = 0                               // Bottom offset in pixels
+    /// Missing in older saved styles. Keep the bottom offset while adjusting the top.
+    public var topInset: Int?
+    public var primaryAtTop: Bool {
+        get { topInset != nil }
+        set { topInset = newValue ? (topInset ?? 20) : nil }
+    }
+    public var primaryAlignment: Int { primaryAtTop ? SubtitleAlignment.top.rawValue : -1 }
+    public var primaryMargin: Int {
+        get { topInset ?? margin }
+        set {
+            if primaryAtTop { topInset = newValue } else { margin = newValue }
+        }
+    }
+
     public var secondaryAlignment = SubtitleAlignment.aboveFirst //            secondary-sub-alignment
     public var secondaryMargin = 100                    // px, 0...500        secondary-sub-margin
     public var color = 0xFFFFFF                         // 0xRRGGBB           freetype-color

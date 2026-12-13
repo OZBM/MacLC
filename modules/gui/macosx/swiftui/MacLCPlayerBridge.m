@@ -297,7 +297,8 @@
     [player selectSubtitleTracks:selected];
 }
 
-- (void)setSubtitleStyleTextScale:(NSInteger)scale margin:(NSInteger)margin
+- (void)setSubtitleStyleTextScale:(NSInteger)scale
+                 primaryAlignment:(NSInteger)primaryAlignment margin:(NSInteger)margin
                secondaryAlignment:(NSInteger)alignment secondaryMargin:(NSInteger)secondaryMargin
                             color:(NSInteger)color outline:(NSInteger)outline
                 backgroundOpacity:(NSInteger)opacity
@@ -306,6 +307,7 @@
     player.subtitleTextScalingFactor = (unsigned int)MAX(scale, 0);
 
     const struct { const char *name; int64_t value; } voutOptions[] = {
+        { "primary-sub-alignment", primaryAlignment },
         { "sub-margin", margin },
         { "secondary-sub-alignment", alignment },
         { "secondary-sub-margin", secondaryMargin },
