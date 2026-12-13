@@ -27,10 +27,13 @@
 #endif
 
 #include <vlc_common.h>
+#include <vlc_aout.h>
 #include <vlc_configuration.h>
 #include <vlc_plugin.h>
 
 #import "main/VLCMain.h"
+#import "playqueue/VLCPlayQueueController.h"
+#import "playqueue/VLCPlayerController.h"
 
 /* config_Get*() and config_Put*() assert that the option exists and has
  * their type: a settings pane asking for an option a build lacks, or with
@@ -74,11 +77,25 @@ float MacLCConfigGetFloat(const char *name, float fallback)
     return config_GetFloat(name);
 }
 
+/* Changing the renderer also changes the PCM layout requested from the
+ * filters. Re-negotiate it on the audio thread without reopening the video. */
+static void RefreshSpatialAudio(void)
+{
+    audio_output_t *output = [VLCMain.sharedInstance.playQueueController.playerController mainAudioOutput];
+    if (output != NULL) {
+        if (var_Type(output, "auhal-renderer"))
+            aout_RestartRequest(output, false);
+        aout_Release(output);
+    }
+}
+
 void MacLCConfigPutPsz(const char *name, const char *value)
 {
     if (!FindConfig(name, CONFIG_ITEM_STRING))
         return;
     config_PutPsz(name, value);
+    if (!strcmp(name, "auhal-spatial-audio"))
+        RefreshSpatialAudio();
 }
 
 void MacLCConfigPutInt(const char *name, int64_t value)
@@ -103,5 +120,6 @@ void MacLCConfigSave(void)
 void MacLCConfigResetAll(void)
 {
     config_ResetAll();
+    RefreshSpatialAudio();
     config_SaveConfigFile(getIntf());
 }

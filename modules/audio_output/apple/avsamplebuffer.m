@@ -34,6 +34,10 @@
 #endif
 
 #import "channel_layout.h"
+#if TARGET_OS_OSX
+#import "avsamplebuffer.h"
+#include <stdatomic.h>
+#endif
 
 // for (void)setRate:(float)rate time:(CMTime)time atHostTime:(CMTime)hostTime
 #define MIN_MACOS 11.3
@@ -76,7 +80,14 @@ API_AVAILABLE(macos(MIN_MACOS), ios(MIN_IOS), tvos(MIN_TVOS) VISIONOS_API_AVAILA
     unsigned _sampleRate;
     BOOL _stopped;
     BOOL _dateReached;
+#if TARGET_OS_OSX
+    atomic_bool _flushBeforeEnqueue;
+#endif
 }
+#if TARGET_OS_OSX
+@property (nonatomic, copy) NSString *deviceUID;
+@property (nonatomic) BOOL managedByHAL;
+#endif
 @end
 
 @implementation VLCAVSample
@@ -84,6 +95,9 @@ API_AVAILABLE(macos(MIN_MACOS), ios(MIN_IOS), tvos(MIN_TVOS) VISIONOS_API_AVAILA
 - (id)init:(audio_output_t*)aout
 {
     _aout = aout;
+#if TARGET_OS_OSX
+    atomic_init(&_flushBeforeEnqueue, false);
+#endif
     _dataQueue = dispatch_queue_create("VLC AVSampleBuffer data queue", DISPATCH_QUEUE_SERIAL);
     if (_dataQueue == nil)
         return nil;
@@ -336,6 +350,15 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
 
         _ptsSamples += CMSampleBufferGetNumSamples(buffer);
 
+#if TARGET_OS_OSX
+        /* Serialize the flush with enqueueing and keep the running timebase.
+         * AVFoundation can deliver the notification on any thread. */
+        if (atomic_exchange(&_flushBeforeEnqueue, false))
+        {
+            [_renderer flush];
+            msg_Dbg(_aout, "Resuming multichannel audio on the existing renderer");
+        }
+#endif
         [_renderer enqueueSampleBuffer:buffer];
 
         CFRelease(buffer);
@@ -344,7 +367,7 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
     vlc_mutex_unlock(&_bufferLock);
 }
 
-- (void)play:(block_t *)block date:(vlc_tick_t)date
+- (BOOL)play:(block_t *)block date:(vlc_tick_t)date
 {
     vlc_mutex_lock(&_bufferLock);
 
@@ -370,7 +393,9 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
     {
         msg_Err(_aout, "AVQueuedSampleBufferRenderingStatusFailed, restarting");
         aout_RestartRequest(_aout, false);
+        return NO;
     }
+    return YES;
 }
 
 - (void)stopSyncRenderer
@@ -423,6 +448,16 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
 
 - (void)flushedAutomatically:(NSNotification *)notification
 {
+#if TARGET_OS_OSX
+    /* Changing the Spatial Audio mode can flush the renderer. Recreating
+     * it here interrupts the system's mode change. AUHAL separately handles
+     * a change of output device. */
+    if (self.managedByHAL)
+    {
+        atomic_store(&_flushBeforeEnqueue, true);
+        return;
+    }
+#endif
     msg_Warn(_aout, "flushedAutomatically");
     aout_RestartRequest(_aout, false);
 }
@@ -500,6 +535,10 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
     if (_renderer == nil)
         goto error;
 
+#if TARGET_OS_OSX
+    if (self.deviceUID)
+        _renderer.audioOutputDeviceUniqueID = self.deviceUID;
+#endif
     _sync = [[AVSampleBufferRenderSynchronizer alloc] init];
     if (_sync == nil)
     {
@@ -528,7 +567,7 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
     [notifCenter addObserver:self
                     selector:@selector(flushedAutomatically:)
                         name:AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification
-                      object:nil];
+                      object:_renderer];
 #if (TARGET_OS_OSX   && defined(__MAC_12_0)    && MAC_OS_X_VERSION_MAX_ALLOWED    >= __MAC_12_0) || \
     (TARGET_OS_IOS   && defined(__IPHONE_15_0) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_15_0) || \
     (TARGET_OS_TV    && defined(__TVOS_15_0)   && __TV_OS_VERSION_MAX_ALLOWED     >= __TVOS_15_0) || \
@@ -538,7 +577,7 @@ customBlock_Free(void *refcon, void *doomedMemoryBlock, size_t sizeInBytes)
         [notifCenter addObserver:self
                         selector:@selector(outputConfigurationChanged:)
                             name:AVSampleBufferAudioRendererOutputConfigurationDidChangeNotification
-                          object:nil];
+                          object:_renderer];
     }
 #endif
 
@@ -662,10 +701,72 @@ Open(vlc_object_t *obj)
     return VLC_EGENERIC;
 }
 
+#if TARGET_OS_OSX
+/* Offer the same renderer to AUHAL without taking over its device list,
+ * default-device listener or volume preferences. Keep the channels separate
+ * until macOS applies the user's per-app Spatial Audio setting. */
+static bool StreamPlay(void *ctx, block_t *block, vlc_tick_t date)
+{
+    return [(__bridge VLCAVSample *)ctx play:block date:date];
+}
+
+static void StreamPause(void *ctx, bool paused, vlc_tick_t date)
+{
+    [(__bridge VLCAVSample *)ctx pause:paused date:date];
+}
+
+static void StreamFlush(void *ctx)
+{
+    [(__bridge VLCAVSample *)ctx flush];
+}
+
+static void StreamVolume(void *ctx, float volume)
+{
+    [(__bridge VLCAVSample *)ctx setVolume:volume];
+}
+
+static void StreamMute(void *ctx, bool mute)
+{
+    [(__bridge VLCAVSample *)ctx setMute:mute];
+}
+
+static void StreamStop(void *ctx)
+{
+    VLCAVSample *stream = (__bridge_transfer VLCAVSample *)ctx;
+    [stream stop];
+}
+
+static int OpenStream(struct avs_stream *out, audio_output_t *aout,
+                      audio_sample_format_t *fmt, CFStringRef deviceUID)
+{
+    VLCAVSample *stream = [[VLCAVSample alloc] init:aout];
+    stream.deviceUID = (__bridge NSString *)deviceUID;
+    stream.managedByHAL = YES;
+    if (![stream start:fmt])
+        return VLC_EGENERIC;
+
+    *out = (struct avs_stream) {
+        .context = (__bridge_retained void *)stream,
+        .play = StreamPlay,
+        .pause = StreamPause,
+        .flush = StreamFlush,
+        .volume = StreamVolume,
+        .mute = StreamMute,
+        .stop = StreamStop,
+    };
+    return VLC_SUCCESS;
+}
+#endif
+
 vlc_module_begin ()
     set_shortname("avsample")
     set_description(N_("AVSampleBufferAudioRenderer output"))
     set_capability("audio output", 100)
     set_subcategory(SUBCAT_AUDIO_AOUT)
     set_callbacks(Open, Close)
+#if TARGET_OS_OSX
+    add_submodule()
+    set_capability("auhal multichannel", 100)
+    set_callback(OpenStream)
+#endif
 vlc_module_end ()

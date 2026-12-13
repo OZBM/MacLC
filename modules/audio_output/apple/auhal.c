@@ -28,6 +28,7 @@
 
 #include <vlc_configuration.h>
 #include <vlc_plugin.h>
+#include <vlc_modules.h>
 #include <vlc_threads.h>
 #include <vlc_dialog.h>                      // vlc_dialog_display_error
 #include <vlc_charset.h>                     // FromCFString
@@ -35,7 +36,8 @@
 #include <CoreAudio/CoreAudio.h>             // AudioDeviceID
 #include <CoreServices/CoreServices.h>
 
-#include <IOKit/audio/IOAudioTypes.h>
+#include "spatial_audio.h"
+#include "avsamplebuffer.h"
 
 #pragma mark -
 #pragma mark local prototypes & module descriptor
@@ -43,6 +45,11 @@
 
 #define VOLUME_TEXT N_("Audio volume")
 #define DEVICE_TEXT N_("Last audio device")
+
+static const char *const spatial_modes[] = { "auto", "spatial", "stereo" };
+static const char *const spatial_labels[] = {
+    N_("Automatic"), N_("Spatial Audio"), N_("Stereo"),
+};
 
 static int      Open                    (vlc_object_t *);
 static void     Close                   (vlc_object_t *);
@@ -56,6 +63,9 @@ vlc_module_begin ()
     add_integer("auhal-volume", AOUT_VOLUME_DEFAULT,
                 VOLUME_TEXT, NULL)
     change_integer_range(0, AOUT_VOLUME_MAX)
+    add_string("auhal-spatial-audio", "auto", N_("Spatial Audio"),
+               N_("Render 5.1 and 7.1 audio for built-in speakers or headphones."))
+        change_string_list(spatial_modes, spatial_labels)
     add_string("auhal-audio-device", "", DEVICE_TEXT, NULL)
     add_string("auhal-warned-devices", "", NULL, NULL)
     change_private()
@@ -90,6 +100,11 @@ typedef struct
 
     /* AUHAL specific */
     AudioUnit                   au_unit;
+    struct avs_stream           native;
+    spatial_mixer_t             *spatial;
+    bool                        spatial_failed;
+    bool                        native_failed;
+    unsigned                    spatial_channels;
 
     /* CoreAudio SPDIF mode specific */
     /* Keep the pid of our hog status */
@@ -396,43 +411,6 @@ ReportDevice(audio_output_t *p_aout, UInt32 i_id, const char *name)
     snprintf(deviceid, ARRAY_SIZE(deviceid), "%i", i_id);
 
     aout_HotplugReport(p_aout, deviceid, name);
-}
-
-/*
- * AudioDeviceIsAHeadphone: Checks if device is a headphone
- */
-
-static bool
-AudioDeviceIsAHeadphone(audio_output_t *p_aout, AudioDeviceID i_dev_id)
-{
-    VLC_UNUSED(p_aout);
-    UInt32 defaultSize = sizeof(AudioDeviceID);
-
-    const AudioObjectPropertyAddress defaultAddr = {
-        kAudioHardwarePropertyDefaultOutputDevice,
-        kAudioObjectPropertyScopeGlobal,
-        kAudioObjectPropertyElementMaster
-    };
-
-    AudioObjectGetPropertyData(kAudioObjectSystemObject, &defaultAddr, 0, NULL, &defaultSize, &i_dev_id);
-
-    AudioObjectPropertyAddress property;
-    property.mSelector = kAudioDevicePropertyDataSource;
-    property.mScope = kAudioDevicePropertyScopeOutput;
-    property.mElement = kAudioObjectPropertyElementMaster;
-
-    UInt32 data;
-    UInt32 size = sizeof(UInt32);
-    AudioObjectGetPropertyData(i_dev_id, &property, 0, NULL, &size, &data);
-
-    /*
-     'hdpn' == headphone (kIOAudioOutputPortSubTypeHeadphones)
-     'ispk' == internal speaker (kIOAudioOutputPortSubTypeInternalSpeaker)
-     '61pd' == HDMI
-     '    ' == Bluetooth accessory or AirPlay
-    */
-
-    return data == kIOAudioOutputPortSubTypeHeadphones;
 }
 
 /*
@@ -906,15 +884,17 @@ VolumeSet(audio_output_t * p_aout, float volume)
         return VLC_EGENERIC;
 
     p_sys->f_volume = volume;
-    aout_VolumeReport(p_aout, volume);
-
-    /* Set volume for output unit */
-    err = AudioUnitSetParameter(p_sys->au_unit,
-                                kHALOutputParam_Volume,
-                                kAudioUnitScope_Global,
-                                0,
-                                volume * volume * volume,
-                                0);
+    if (p_sys->native.context)
+    {
+        p_sys->native.volume(p_sys->native.context, volume);
+        err = noErr;
+    }
+    else
+    {
+        aout_VolumeReport(p_aout, volume);
+        err = AudioUnitSetParameter(p_sys->au_unit, kHALOutputParam_Volume,
+                                    kAudioUnitScope_Global, 0, volume * volume * volume, 0);
+    }
 
     if (var_InheritBool(p_aout, "volume-save"))
         config_PutInt("auhal-volume", lroundf(volume * AOUT_VOLUME_DEFAULT));
@@ -925,6 +905,12 @@ VolumeSet(audio_output_t * p_aout, float volume)
 static int
 MuteSet(audio_output_t * p_aout, bool mute)
 {
+    aout_sys_t *sys = p_aout->sys;
+    if (sys->native.context)
+    {
+        sys->native.mute(sys->native.context, mute);
+        return VLC_SUCCESS;
+    }
     ca_MuteSet(p_aout, mute);
     aout_MuteReport(p_aout, mute);
 
@@ -1031,6 +1017,183 @@ WarnConfiguration(audio_output_t *p_aout)
     free(warned_devices);
 }
 
+/* Render on the producer thread, before ca_Play queues the stereo PCM.
+ * The HAL render callback and its byte-based clock stay entirely unchanged. */
+static void
+SpatialPlay(audio_output_t *aout, block_t *block, vlc_tick_t date)
+{
+    aout_sys_t *sys = aout->sys;
+    size_t frames = block->i_nb_samples;
+    OSStatus err = block->i_buffer == frames * sys->spatial_channels * sizeof(float)
+                 ? spatial_Render(sys->spatial, (float *)block->p_buffer, frames)
+                 : kAudio_ParamError;
+    if (unlikely(err != noErr))
+    {
+        /* Never queue unconverted (or partially converted) audio as stereo.
+         * Use the core's normal downmix on the next output negotiation. */
+        msg_Warn(aout, "Spatial Mixer render failed (%d), falling back to stereo", (int)err);
+        block_Release(block);
+        sys->spatial_failed = true;
+        aout_RestartRequest(aout, false);
+        return;
+    }
+    block->i_buffer = frames * 2 * sizeof(float);
+    ca_Play(aout, block, date);
+}
+
+static void
+SpatialFlush(audio_output_t *aout)
+{
+    aout_sys_t *sys = aout->sys;
+    spatial_Reset(sys->spatial);
+    ca_Flush(aout);
+}
+
+static void
+CloseSpatial(audio_output_t *aout)
+{
+    aout_sys_t *sys = aout->sys;
+    if (sys->spatial)
+    {
+        spatial_Close(sys->spatial);
+        sys->spatial = NULL;
+        aout->play = ca_Play;
+        aout->flush = ca_Flush;
+    }
+}
+
+static int
+OpenNative(void *entry, bool forced, va_list args)
+{
+    VLC_UNUSED(forced);
+    avs_open_cb open_stream = entry;
+    struct avs_stream *stream = va_arg(args, struct avs_stream *);
+    audio_output_t *aout = va_arg(args, audio_output_t *);
+    audio_sample_format_t *fmt = va_arg(args, audio_sample_format_t *);
+    CFStringRef uid = va_arg(args, CFStringRef);
+    return open_stream(stream, aout, fmt, uid);
+}
+
+static void
+NativePlay(audio_output_t *aout, block_t *block, vlc_tick_t date)
+{
+    aout_sys_t *sys = aout->sys;
+    /* AVFoundation requests a restart on failure. Avoid selecting the
+     * same broken renderer again during that restart. */
+    if (!sys->native.play(sys->native.context, block, date))
+        sys->native_failed = true;
+}
+
+static void
+NativePause(audio_output_t *aout, bool paused, vlc_tick_t date)
+{
+    aout_sys_t *sys = aout->sys;
+    sys->native.pause(sys->native.context, paused, date);
+}
+
+static void
+NativeFlush(audio_output_t *aout)
+{
+    aout_sys_t *sys = aout->sys;
+    sys->native.flush(sys->native.context);
+}
+
+static bool
+StartNative(audio_output_t *p_aout, audio_sample_format_t *fmt)
+{
+    aout_sys_t *sys = p_aout->sys;
+    CFStringRef uid = NULL;
+    if (!sys->b_selected_dev_is_default &&
+        AO_GET1PROP(sys->i_selected_dev, CFStringRef, &uid, kAudioDevicePropertyDeviceUID,
+                    kAudioObjectPropertyScopeGlobal) != VLC_SUCCESS)
+        return false;
+
+    module_t *module = vlc_module_load(vlc_object_logger(p_aout), "auhal multichannel",
+                                       NULL, false, OpenNative, &sys->native, p_aout, fmt, uid);
+    if (uid)
+        CFRelease(uid);
+    if (!module)
+        return false;
+
+    p_aout->play = NativePlay;
+    p_aout->pause = NativePause;
+    p_aout->flush = NativeFlush;
+    return true;
+}
+
+static const char *
+ConfigureRenderer(audio_output_t *aout, audio_sample_format_t *fmt, uint32_t input)
+{
+    aout_sys_t *sys = aout->sys;
+    enum spatial_route device = spatial_DeviceRoute(sys->i_selected_dev);
+    char *mode = var_InheritString(aout, "auhal-spatial-audio");
+    enum spatial_route route = spatial_Select(mode, device, input, fmt->i_physical_channels);
+    aout->current_sink_info.headphones = (device == SPATIAL_HEADPHONES ||
+                                           device == SPATIAL_AIRPODS) &&
+                                          (!mode || strcmp(mode, "stereo"));
+    free(mode);
+
+    if (sys->native_failed)
+    {
+        sys->native_failed = false;
+        if (route == SPATIAL_AIRPODS)
+            route = SPATIAL_HEADPHONES;
+    }
+    if (sys->spatial_failed)
+    {
+        sys->spatial_failed = false;
+        if (route != SPATIAL_OTHER)
+            return _("Stereo downmix (Spatial Audio unavailable)");
+    }
+    if (route != SPATIAL_OTHER && fmt->channel_type == AUDIO_CHANNEL_TYPE_BITMAP)
+    {
+        char *filters = var_InheritString(aout, "audio-filter");
+        bool headphone = false;
+        char *list = filters, *name;
+        while (list && (name = strsep(&list, " :")) != NULL)
+            if (!strcmp(name, "headphone") || !strcmp(name, "headphone_channel_mixer"))
+                headphone = true;
+        free(filters);
+        if (headphone)
+            return _("Headphone surround filter");
+
+        if (route == SPATIAL_AIRPODS)
+        {
+            audio_sample_format_t native_fmt = *fmt;
+            native_fmt.i_physical_channels = input;
+            aout_FormatPrepare(&native_fmt);
+            if (StartNative(aout, &native_fmt))
+            {
+                *fmt = native_fmt;
+                return _("Multichannel · AirPods (macOS controls)");
+            }
+            msg_Warn(aout, "Native multichannel unavailable, using fixed headphone mix");
+            route = SPATIAL_HEADPHONES;
+        }
+
+        double latency;
+        OSStatus err = spatial_Open(&sys->spatial, route, input, fmt->i_rate, &latency);
+        if (err != noErr)
+        {
+            msg_Warn(aout, "Cannot open Spatial Mixer (%d), using stereo", (int)err);
+            return _("Stereo downmix (Spatial Audio unavailable)");
+        }
+        /* au_Initialize already set the hardware format to stereo. Request
+         * the original layout from the core so it does not downmix first. */
+        fmt->i_physical_channels = input;
+        aout_FormatPrepare(fmt);
+        sys->spatial_channels = aout_FormatNbChannels(fmt);
+        sys->c.au_latency_ticks += vlc_tick_from_sec(latency);
+        aout->play = SpatialPlay;
+        aout->flush = SpatialFlush;
+        return route == SPATIAL_SPEAKERS ? _("Spatial Audio · Built-in speakers")
+                                         : _("Spatial Audio · Headphones");
+    }
+    if (fmt->i_physical_channels == AOUT_CHANS_STEREO)
+        return vlc_popcount(input) > 2 ? _("Stereo downmix") : _("Stereo");
+    return aout_FormatNbChannels(fmt) == 1 ? _("Mono") : _("Multichannel PCM");
+}
+
 /*
  * StartAnalog: open and setup a HAL AudioUnit to do PCM audio output
  */
@@ -1050,7 +1213,7 @@ StartAnalog(audio_output_t *p_aout, audio_sample_format_t *fmt,
     if (p_sys->au_unit == NULL)
         return VLC_EGENERIC;
 
-    p_aout->current_sink_info.headphones = AudioDeviceIsAHeadphone(p_aout, p_sys->i_selected_dev);
+    const uint32_t input = fmt->i_physical_channels;
 
     /* Set the device we will use for this output unit */
     err = AudioUnitSetProperty(p_sys->au_unit,
@@ -1095,13 +1258,24 @@ StartAnalog(audio_output_t *p_aout, audio_sample_format_t *fmt,
     if (ret != VLC_SUCCESS)
         goto error;
 
-    err = AudioOutputUnitStart(p_sys->au_unit);
-    if (err != noErr)
+    const char *renderer = ConfigureRenderer(p_aout, fmt, input);
+    if (p_sys->native.context)
+    {
+        /* AVFoundation owns playback. No second stereo stream on the device. */
+        au_Uninitialize(p_aout, p_sys->au_unit);
+        AudioComponentInstanceDispose(p_sys->au_unit);
+        p_sys->au_unit = NULL;
+    }
+    else if ((err = AudioOutputUnitStart(p_sys->au_unit)) != noErr)
     {
         ca_LogErr("AudioUnitStart failed");
+        CloseSpatial(p_aout);
         au_Uninitialize(p_aout, p_sys->au_unit);
         goto error;
     }
+
+    var_SetString(p_aout, "auhal-renderer", renderer);
+    msg_Dbg(p_aout, "Audio renderer: %s", renderer);
 
     /* Set volume for output unit */
     VolumeSet(p_aout, p_sys->f_volume);
@@ -1396,10 +1570,20 @@ Stop(audio_output_t *p_aout)
     OSStatus            err = noErr;
 
     msg_Dbg(p_aout, "Stopping the auhal module");
+    var_SetString(p_aout, "auhal-renderer", "");
 
-    if (p_sys->au_unit)
+    if (p_sys->native.context)
+    {
+        p_sys->native.stop(p_sys->native.context);
+        p_sys->native = (struct avs_stream){ 0 };
+        p_aout->play = ca_Play;
+        p_aout->pause = ca_Pause;
+        p_aout->flush = ca_Flush;
+    }
+    else if (p_sys->au_unit)
     {
         AudioOutputUnitStop(p_sys->au_unit);
+        CloseSpatial(p_aout);
         au_Uninitialize(p_aout, p_sys->au_unit);
         AudioComponentInstanceDispose(p_sys->au_unit);
         p_sys->au_unit = NULL;
@@ -1633,6 +1817,7 @@ Start(audio_output_t *p_aout, audio_sample_format_t *restrict fmt)
     {
         if (StartSPDIF(p_aout, fmt) == VLC_SUCCESS)
         {
+            var_SetString(p_aout, "auhal-renderer", _("Digital passthrough"));
             msg_Dbg(p_aout, "digital output successfully opened");
             return VLC_SUCCESS;
         }
@@ -1701,6 +1886,7 @@ static void Close(vlc_object_t *obj)
     CFRelease(device_list_cpy);
     CFRelease(p_sys->device_list);
 
+    var_Destroy(p_aout, "auhal-renderer");
     char *psz_device = aout_DeviceGet(p_aout);
     config_PutPsz("auhal-audio-device", psz_device);
     free(psz_device);
@@ -1731,6 +1917,7 @@ static int Open(vlc_object_t *obj)
     memset(&p_sys->sfmt_revert, 0, sizeof(p_sys->sfmt_revert));
     p_sys->i_stream_id = 0;
 
+    var_Create(p_aout, "auhal-renderer", VLC_VAR_STRING);
     p_aout->start = Start;
     p_aout->stop = Stop;
     p_aout->volume_set = VolumeSet;

@@ -36,6 +36,7 @@ aout_PLUGINS += libjack_plugin.la
 endif
 
 libavsamplebuffer_plugin_la_SOURCES = audio_output/apple/avsamplebuffer.m \
+	audio_output/apple/avsamplebuffer.h \
 	audio_output/apple/channel_layout.c
 if HAVE_IOS
 libavsamplebuffer_plugin_la_SOURCES += audio_output/apple/avaudiosession_common.m
@@ -54,6 +55,7 @@ libavsamplebuffer_plugin_la_LDFLAGS = $(AM_LDFLAGS) \
 libavsamplebuffer_plugin_la_OBJCFLAGS = $(AM_OBJCFLAGS) -fobjc-arc
 
 libauhal_plugin_la_SOURCES = audio_output/apple/auhal.c \
+	audio_output/apple/spatial_audio.c audio_output/apple/spatial_audio.h \
 	audio_output/apple/coreaudio_common.c audio_output/apple/coreaudio_common.h \
 	audio_output/apple/channel_layout.c
 
@@ -61,6 +63,12 @@ libauhal_plugin_la_LDFLAGS = $(AM_LDFLAGS) $(aout_RPATH) \
 	-Wl,-framework,CoreAudio,-framework,AudioUnit,-framework,AudioToolbox,-framework,CoreServices
 if HAVE_OSX
 aout_PLUGINS += libauhal_plugin.la libavsamplebuffer_plugin.la
+spatial_audio_test_SOURCES = audio_output/apple/spatial_audio_test.c \
+	audio_output/apple/spatial_audio.c audio_output/apple/spatial_audio.h
+spatial_audio_test_CPPFLAGS = $(AM_CPPFLAGS)
+spatial_audio_test_LDFLAGS = -Wl,-framework,CoreAudio,-framework,CoreFoundation,-framework,AudioToolbox
+check_PROGRAMS += spatial_audio_test
+TESTS += spatial_audio_test
 endif
 libaudiounit_ios_plugin_la_SOURCES = audio_output/apple/audiounit_ios.m \
 	audio_output/apple/coreaudio_common.c audio_output/apple/coreaudio_common.h \
