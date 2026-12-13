@@ -1689,7 +1689,7 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
         @{ @"title": _NS("Slightly Raised"), @"margin": @(40) },
         @{ @"title": _NS("Raised"),          @"margin": @(100) },
         @{ @"title": _NS("High"),            @"margin": @(200) },
-        @{ @"title": _NS("Top"),             @"margin": @(20), @"alignment": @(SUBPICTURE_ALIGN_TOP) },
+        @{ @"title": _NS("Top"),             @"margin": @(0),  @"alignment": @(SUBPICTURE_ALIGN_TOP) },
     ];
     [_subtitlePositionMenu removeAllItems];
     for (NSDictionary * const preset in primaryPresets) {

@@ -138,7 +138,7 @@ nonisolated public struct SubtitleStyle: Hashable, Sendable, Codable {
     public var topInset: Int?
     public var primaryAtTop: Bool {
         get { topInset != nil }
-        set { topInset = newValue ? (topInset ?? 20) : nil }
+        set { topInset = newValue ? (topInset ?? 0) : nil }
     }
     public var primaryAlignment: Int { primaryAtTop ? SubtitleAlignment.top.rawValue : -1 }
     public var primaryMargin: Int {

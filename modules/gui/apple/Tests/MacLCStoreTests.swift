@@ -69,7 +69,11 @@ import Testing
         #expect(style.primaryAlignment == -1)
         #expect(style.primaryMargin == 40)
         style.primaryAtTop = true
-        #expect(style.primaryMargin == 20)
+        #expect(style.primaryMargin == 0)
+        player.setSubtitleStyle(style)
+        let atEdge = PlayerStore(backend: MacLCDemoBackend(), defaults: defaults)
+        #expect(atEdge.subtitleStyle.primaryAtTop)
+        #expect(atEdge.subtitleStyle.primaryMargin == 0)
         style.primaryMargin = 30
         player.setSubtitleStyle(style)
 

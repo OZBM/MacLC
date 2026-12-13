@@ -626,12 +626,12 @@ failed:
 
 /* One primary cue, no second track. The inset is in output pixels and
  * the cached position must survive both repeated renders and resizing. */
-static int test_primary_top(vlc_object_t *parent)
+static int test_primary_top(vlc_object_t *parent, int inset)
 {
     var_Create(parent, "primary-sub-alignment", VLC_VAR_INTEGER);
     var_SetInteger(parent, "primary-sub-alignment", SUBPICTURE_ALIGN_TOP);
     var_Create(parent, "sub-margin", VLC_VAR_INTEGER);
-    var_SetInteger(parent, "sub-margin", 20);
+    var_SetInteger(parent, "sub-margin", inset);
     spu_t *spu = spu_Create(parent, NULL);
     var_Destroy(parent, "primary-sub-alignment");
     var_Destroy(parent, "sub-margin");
@@ -667,9 +667,44 @@ static int test_primary_top(vlc_object_t *parent)
             EXPECT(output && output->regions.size == 1);
             const struct subpicture_region_rendered *r = output->regions.data[0];
             EXPECT_EQ_INT(r->place.x, 270 * scale);
-            EXPECT_EQ_INT(r->place.y, 6 * scale + 20);
+            EXPECT_EQ_INT(r->place.y, 6 * scale + inset);
             EXPECT_EQ_INT(cue->i_x, 0);
             EXPECT_EQ_INT(cue->i_y, 6);
+            vlc_render_subpicture_Delete(output);
+            output = NULL;
+        }
+        test_reset_SPU(spu);
+    }
+
+    /* A rasterized SubRip cue retains the decoder's 4% bottom padding.
+     * Top uses the full-window inset, including above a letterboxed movie. */
+    for (int i = INTERNAL_SCALED; i <= EXTERNAL_SCALED; ++i)
+    {
+        video_format_t dst = src;
+        dst.i_width = dst.i_visible_width = 3456;
+        dst.i_height = dst.i_visible_height = 2168;
+        const vout_display_place_t video = {
+            .x = 0, .y = 112, .width = 3456, .height = 1944,
+        };
+        subpicture_t *sub = create_subtitle(600, 80, 1);
+        EXPECT(sub);
+        sub->i_original_picture_width = dst.i_visible_width;
+        sub->i_original_picture_height = dst.i_visible_height;
+        subpicture_region_t *cue = vlc_spu_regions_first_or_null(&sub->regions);
+        cue->b_in_window = true;
+        cue->b_absolute = false;
+        cue->i_align = SUBPICTURE_ALIGN_BOTTOM;
+        cue->i_y = (int)(0.04f * dst.i_visible_height);
+        spu_PutSubpicture(spu, sub);
+        for (unsigned j = 0; j < 2; ++j)
+        {
+            output = spu_Render(spu, i == INTERNAL_SCALED ? NULL : chroma_list,
+                                &dst, &src, true, &video, VLC_TICK_0, VLC_TICK_0, false);
+            EXPECT(output && output->regions.size == 1);
+            const struct subpicture_region_rendered *r = output->regions.data[0];
+            EXPECT_EQ_INT(r->place.x, (3456 - 600) / 2);
+            EXPECT_EQ_INT(r->place.y, inset);
+            EXPECT_EQ_INT(cue->i_y, 86);
             vlc_render_subpicture_Delete(output);
             output = NULL;
         }
@@ -1132,7 +1167,8 @@ int main(int argc, char **argv)
     test_reset_SPU(spu);
 
     ret |= test_spu_crop(spu);
-    ret |= test_primary_top(&libvlc->p_libvlc_int->obj);
+    ret |= test_primary_top(&libvlc->p_libvlc_int->obj, 0);
+    ret |= test_primary_top(&libvlc->p_libvlc_int->obj, 20);
 
     spu_Destroy(spu);
 

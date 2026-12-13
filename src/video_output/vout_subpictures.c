@@ -1064,7 +1064,14 @@ static struct subpicture_region_rendered *SpuRenderRegion(spu_t *spu,
         SpuRegionPlace(&x_offset, &y_offset, subpic, region, i_align);
 
     if (!cached && primary && top && !crop_requested)
+    {
+        /* Window-relative text already carries the decoder's bottom
+         * padding. Anchor the top inset to the window edge instead of
+         * adding that padding again. Keep the cue intact for Bottom. */
+        if (region->b_in_window)
+            y_offset = 0;
         y_offset += spu_invscale_h(sys->margin, scale_size);
+    }
     else if (!cached && channel_order == VLC_VOUT_ORDER_SECONDARY)
     {
         int secondary_margin =
