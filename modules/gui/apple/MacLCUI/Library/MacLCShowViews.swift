@@ -542,7 +542,7 @@ public struct MacLCShowDetailView: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 16) {
                     ForEach(seasons) { season in
-                        NavigationLink(value: MacLCVideoRoute.season(show: show, season: season)) {
+                        MacLCVideoLink(route: .season(show: show, season: season)) {
                             MacLCGroupCard(group: season)
                                 .frame(width: 170)
                         }
@@ -602,7 +602,7 @@ public struct MacLCShowDetailView: View {
 
                 if let activeSeason = seasons.first(where: { $0.id == (selectedSeasonID ?? seasons.first?.id) }),
                    seasons.count > 1 {
-                    NavigationLink(value: MacLCVideoRoute.season(show: show, season: activeSeason)) {
+                    MacLCVideoLink(route: .season(show: show, season: activeSeason)) {
                         Label("Open season", systemImage: "chevron.right")
                             .labelStyle(.titleAndIcon)
                             .font(.callout)
@@ -760,7 +760,7 @@ public struct MacLCSeasonDetailView: View {
             } else {
                 List {
                     ForEach(Array(visibleEpisodes.enumerated()), id: \.element.id) { index, episode in
-                        NavigationLink(value: MacLCVideoRoute.video(episode)) {
+                        MacLCVideoLink(route: .video(episode)) {
                             MacLCEpisodeListRow(
                                 item: episode,
                                 episodeNumber: episode.trackNumber ?? (index + 1),
@@ -901,7 +901,7 @@ public struct MacLCVideoGroupDetailView: View {
             } else {
                 List {
                     ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
-                        NavigationLink(value: MacLCVideoRoute.video(item)) {
+                        MacLCVideoLink(route: .video(item)) {
                             HStack(spacing: 12) {
                                 MacLCMediaRow(item: item)
                                 Button {
@@ -988,7 +988,7 @@ struct MacLCEpisodeRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Play episode \(episodeNumber), \(item.title)")
 
-            NavigationLink(value: MacLCVideoRoute.video(item)) {
+            MacLCVideoLink(route: .video(item)) {
                 HStack(spacing: 12) {
                     Text("\(episodeNumber)")
                         .font(.callout.monospacedDigit())
