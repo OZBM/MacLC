@@ -1,5 +1,5 @@
 /*****************************************************************************
- * MacLCSupport.swift: gifts to MacLC through PayPal, and the occasional ask
+ * MacLCSupport.swift: gifts to MacLC through Buy Me a Coffee and GitHub Sponsors
  *****************************************************************************
  * Copyright (C) 2026 Hazen Studio
  *
@@ -19,18 +19,14 @@
  *****************************************************************************/
 
 /* The Support MacLC sheet and page (the sidebar's Support MacLC, with the
- * goals gifts pay for), and the rare ask on a title page. The money goes through the site's donation server (OZBM/MyResume,
- * support/lib.mjs), the same one as hazenstudio.com/maclc/donate, so totals,
- * supporters and wishes are shared: the app asks for a PayPal order
- * (source "app"), opens PayPal's own page in a system browser sheet
- * (ASWebAuthenticationSession: the real paypal.com, the donor's saved
- * sign-in, nothing readable by MacLC), and PayPal returns to the server,
- * which captures the gift and redirects to maclc://support/paid|cancelled|failed.
- * A server without that path answers "unknown payment button": the website
- * opens instead. */
+ * goals gifts pay for), and the rare ask on a title page. Gifts are made on
+ * Buy Me a Coffee or GitHub Sponsors, in the donor's own browser (their saved
+ * card, Apple Pay or GitHub account, nothing readable by MacLC), as on
+ * hazenstudio.com/maclc/donate. Neither service sends an answer back to the
+ * app. The totals and goals come from the site's donation server
+ * (OZBM/MyResume, support/lib.mjs). */
 
 import AppKit
-import AuthenticationServices
 import Observation
 import SwiftUI
 
@@ -38,15 +34,32 @@ import SwiftUI
 
 private nonisolated enum SupportServer {
     /// MACLC_SUPPORT_SERVER=http://127.0.0.1:<port> (local hosts only) points
-    /// the sheet at a test server whose approval page stands in for PayPal's.
+    /// the totals at a test server.
     static let testSite: URL? = ProcessInfo.processInfo.environment["MACLC_SUPPORT_SERVER"]
         .flatMap { URL(string: $0) }
         .flatMap { ["127.0.0.1", "localhost"].contains($0.host() ?? "") ? $0 : nil }
     static let site = testSite ?? URL(string: "https://www.hazenstudio.com")!
     static let status = site.appending(path: "api/support/maclc")
-    static let order = site.appending(path: "api/support/order")
-    static let donatePage = site.appending(path: "maclc/donate/")
-    static let callbackScheme = "maclc"
+}
+
+/// Where gifts are made: Buy Me a Coffee or GitHub Sponsors, in the donor's browser.
+nonisolated enum SupportChannel: String, Sendable {
+    case coffee
+    case github
+
+    var url: URL {
+        switch self {
+        case .coffee: URL(string: "https://buymeacoffee.com/ozakbm")!
+        case .github: URL(string: "https://github.com/sponsors/OZBM")!
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .coffee: "Buy Me a Coffee"
+        case .github: "GitHub Sponsors"
+        }
+    }
 }
 
 nonisolated struct SupportWish: Decodable, Identifiable, Sendable {
@@ -65,12 +78,6 @@ nonisolated struct SupportStatus: Decodable, Sendable {
     var backableWishes: [SupportWish] {
         wishes.filter { ["open", "planned", "building"].contains($0.status) }
     }
-}
-
-private nonisolated struct SupportOrder: Decodable, Sendable {
-    let orderId: String?
-    let approveUrl: URL?
-    let error: String?
 }
 
 /// What gifts unlock, in order (README "Support", donation-milestones SVGs).
@@ -103,36 +110,14 @@ private nonisolated func formatEuros(_ cents: Int) -> String {
 
 @Observable
 final class SupportModel {
-    enum Phase: Equatable {
-        case choosing
-        case starting
-        case inPayPal
-        case thanked(cents: Int)
-        case failed(String)
-    }
-
-    static let presets = [5, 15, 30, 99]
-
     var status: SupportStatus?
-    var phase: Phase = .choosing
-    var preset: Int? = 15
-    var otherAmount = ""
-    var wish = ""
-    var backedWish: String?
-    var name = ""
-    var showsExtras = false
+    /// Which donation service was opened in the browser, if any.
+    var openedChannel: SupportChannel?
 
-    @ObservationIgnored private var session: ASWebAuthenticationSession?
-    @ObservationIgnored private var anchor: SupportAnchor?
+    var opened: Bool { openedChannel != nil }
 
-    /// The chosen amount in cents, nil when the custom one is not 1 to 1,000 €.
-    var cents: Int? {
-        if let preset { return preset * 100 }
-        let typed = otherAmount.replacingOccurrences(of: ",", with: ".")
-            .trimmingCharacters(in: .whitespaces)
-        guard let value = Double(typed), value.isFinite else { return nil }
-        let cents = Int((value * 100).rounded())
-        return (100...100_000).contains(cents) ? cents : nil
+    init(initialStatus: SupportStatus? = SupportCenter.cachedStatus) {
+        self.status = initialStatus
     }
 
     func loadStatus() async {
@@ -141,111 +126,20 @@ final class SupportModel {
             request.cachePolicy = .reloadIgnoringLocalCacheData
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { return }
-            status = try JSONDecoder().decode(SupportStatus.self, from: data)
+            let decoded = try JSONDecoder().decode(SupportStatus.self, from: data)
+            status = decoded
+            SupportCenter.cachedStatus = decoded
         } catch {
             // Offline: the sheet works without totals.
         }
     }
 
-    func donate(from window: NSWindow?) async {
-        guard let cents, phase != .starting, phase != .inPayPal else { return }
-        phase = .starting
-        var body: [String: Any] = ["project": "maclc", "cents": cents, "source": "app"]
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedName.isEmpty { body["name"] = trimmedName }
-        if let backedWish {
-            body["wishId"] = backedWish
-        } else {
-            let trimmedWish = wish.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmedWish.isEmpty { body["wish"] = trimmedWish }
-        }
-        do {
-            var request = URLRequest(url: SupportServer.order, timeoutInterval: 20)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let order = try JSONDecoder().decode(SupportOrder.self, from: data)
-            let host = order.approveUrl?.host()?.lowercased() ?? ""
-            // PayPal itself over HTTPS ("evilpaypal.com" must not pass), or the local test server.
-            if let approveUrl = order.approveUrl,
-               (approveUrl.scheme == "https" && (host == "paypal.com" || host.hasSuffix(".paypal.com")))
-                || (SupportServer.testSite != nil && host == SupportServer.testSite?.host()) {
-                openPayPal(approveUrl, window: window)
-            } else if order.error == "unknown payment button" {
-                // A server without the app's path yet: the website takes the gift.
-                NSWorkspace.shared.open(SupportServer.donatePage)
-                phase = .choosing
-            } else {
-                phase = .failed(order.error.map { $0.prefix(1).uppercased() + $0.dropFirst() }
-                                ?? "PayPal could not start the payment. Try again in a moment.")
-            }
-        } catch {
-            phase = .failed("MacLC could not reach the donation server. Check your connection and try again.")
-        }
-    }
-
-    private func openPayPal(_ url: URL, window: NSWindow?) {
-        let session = ASWebAuthenticationSession(url: url,
-                                                 callback: .customScheme(SupportServer.callbackScheme)) {
-            @Sendable [weak self] callback, error in
-            Task { @MainActor in self?.finish(callback, error: error) }
-        }
-        let anchor = SupportAnchor(window: window ?? NSApp.keyWindow ?? NSWindow())
-        session.presentationContextProvider = anchor
-        // The donor's own PayPal sign-in and saved cards (a test server gets
-        // no shared cookies, and so no consent alert).
-        session.prefersEphemeralWebBrowserSession = SupportServer.testSite != nil
-        self.session = session
-        self.anchor = anchor
-        phase = .inPayPal
-        if !session.start() {
-            self.session = nil
-            NSWorkspace.shared.open(SupportServer.donatePage)
-            phase = .choosing
-        }
-    }
-
-    private func finish(_ callback: URL?, error: Error?) {
-        session = nil
-        anchor = nil
-        guard let callback, callback.host() == "support" else {
-            // Closed by the donor (ASWebAuthenticationSessionError.canceledLogin) or no answer.
-            phase = .choosing
-            return
-        }
-        let query = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        switch callback.lastPathComponent {
-        case "paid":
-            let paid = Int(query.first { $0.name == "cents" }?.value ?? "") ?? cents ?? 0
-            UserDefaults.standard.set(Date.now, forKey: SupportNudge.lastGiftKey)
-            phase = .thanked(cents: paid)
-            Task { await loadStatus() }
-        case "failed":
-            let message = query.first { $0.name == "error" }?.value ?? "the payment did not go through"
-            phase = .failed(message.prefix(1).uppercased() + message.dropFirst())
-        default:
-            phase = .choosing
-        }
-    }
-
-    func cancelPayPal() {
-        session?.cancel()
-        session = nil
-        anchor = nil
-        phase = .choosing
-    }
-}
-
-private final class SupportAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
-    let window: NSWindow
-
-    init(window: NSWindow) {
-        self.window = window
-    }
-
-    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        window
+    func give(via channel: SupportChannel) {
+        NSWorkspace.shared.open(channel.url)
+        // Neither service reports back to the app: opening either stops the
+        // asks for a year, as a gift does (SupportNudge).
+        UserDefaults.standard.set(Date.now, forKey: SupportNudge.lastGiftKey)
+        openedChannel = channel
     }
 }
 
@@ -305,7 +199,6 @@ private struct MilestoneProgress: View {
 
 private struct SupportSheet: View {
     @Bindable var model: SupportModel
-    let window: () -> NSWindow?
     let close: () -> Void
     /// In the sidebar page: no Not Now, nothing to close.
     var isPage = false
@@ -316,19 +209,12 @@ private struct SupportSheet: View {
     var body: some View {
         VStack(spacing: 18) {
             header
-            switch model.phase {
-            case .thanked(let cents):
-                ThanksView(cents: cents, status: model.status)
-            default:
-                MilestoneProgress(status: model.status)
-                amountPicker
-                extras
-                footer
-            }
+            MilestoneProgress(status: model.status)
+            footer
             buttons
         }
         .padding(28)
-        .frame(width: 460)
+        .frame(width: 500)
         .tint(Color(nsColor: .systemPink))
         .task { await model.loadStatus() }
     }
@@ -354,195 +240,43 @@ private struct SupportSheet: View {
         }
     }
 
-    private var amountPicker: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Choose an amount")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                ForEach(SupportModel.presets, id: \.self) { value in
-                    AmountChip(title: formatEuros(value * 100), selected: model.preset == value) {
-                        model.preset = value
-                    }
-                }
-                AmountChip(title: "Other", selected: model.preset == nil) {
-                    model.preset = nil
-                }
-            }
-            if model.preset == nil {
-                TextField("Amount in euros, 1 to 1,000", text: $model.otherAmount)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { donate() }
-            }
-        }
+    private var footer: some View {
+        Text(model.openedChannel.map { "Thank you! \($0.displayName) is open in your browser." }
+             ?? "Buy Me a Coffee or GitHub Sponsors opens in your browser, where you choose the amount and pay. MacLC never sees your payment details. MacLC is a personal project, so gifts are not tax-deductible.")
+            .font(.footnote)
+            .foregroundStyle(model.opened ? .secondary : .tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private var extras: some View {
-        DisclosureGroup("Add a wish or your name", isExpanded: $model.showsExtras) {
-            VStack(alignment: .leading, spacing: 8) {
-                if let wishes = model.status?.backableWishes, !wishes.isEmpty {
-                    Picker("Wish", selection: $model.backedWish) {
-                        Text("Write my own").tag(String?.none)
-                        ForEach(wishes) { wish in
-                            Text(wish.text).lineLimit(1).tag(String?.some(wish.id))
-                        }
-                    }
-                }
-                if model.backedWish == nil {
-                    TextField("What should MacLC do next?", text: $model.wish, axis: .vertical)
-                        .lineLimit(1...3)
-                        .textFieldStyle(.roundedBorder)
-                        .onChange(of: model.wish) { _, text in
-                            if text.count > 280 { model.wish = String(text.prefix(280)) }
-                        }
-                }
-                TextField("Name for the thank-you wall", text: $model.name)
-                    .textFieldStyle(.roundedBorder)
-                    .onChange(of: model.name) { _, text in
-                        if text.count > 40 { model.name = String(text.prefix(40)) }
-                    }
-            }
-            .padding(.top, 6)
-        }
-        .font(.subheadline)
-    }
-
-    @ViewBuilder private var footer: some View {
-        switch model.phase {
-        case .failed(let message):
-            Label(message, systemImage: "exclamationmark.triangle.fill")
-                .font(.subheadline)
-                .foregroundStyle(Color(nsColor: .systemOrange))
-                .frame(maxWidth: .infinity, alignment: .leading)
-        case .inPayPal:
-            Label("Finish in the PayPal window.", systemImage: "lock.fill")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        default:
-            Text("PayPal opens in a secure window and MacLC never sees your payment details. MacLC is a personal project, so gifts are not tax-deductible.")
-                .font(.footnote)
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    @ViewBuilder private var buttons: some View {
-        if case .thanked = model.phase {
-            Button("Done", action: close)
-                .keyboardShortcut(.defaultAction)
-                .controlSize(.large)
-                .buttonStyle(.borderedProminent)
-        } else {
-            VStack(spacing: 10) {
-                HStack {
-                    if !isPage || model.phase == .inPayPal {
-                        Button(model.phase == .inPayPal ? "Cancel" : "Not Now") {
-                            if model.phase == .inPayPal { model.cancelPayPal() } else { close() }
-                        }
+    private var buttons: some View {
+        MacLCGlassGroup(spacing: 10) {
+            HStack(spacing: 10) {
+                if !isPage {
+                    Button(model.opened ? "Done" : "Not Now", action: close)
                         .keyboardShortcut(.cancelAction)
                         .controlSize(.large)
-                    }
-                    Spacer()
-                    Button(action: donate) {
-                        HStack(spacing: 6) {
-                            if model.phase == .starting || model.phase == .inPayPal {
-                                ProgressView().controlSize(.small)
-                            }
-                            Text(model.cents.map { "Donate \(formatEuros($0)) with PayPal" } ?? "Donate with PayPal")
-                        }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .controlSize(.large)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(model.cents == nil || model.phase == .starting || model.phase == .inPayPal)
+                        .maclcGlassButton()
                 }
-                Button("Card, Apple Pay or crypto? Use the website") {
-                    NSWorkspace.shared.open(SupportServer.donatePage)
+                Spacer(minLength: 8)
+                Button {
+                    model.give(via: .github)
+                } label: {
+                    Label("Sponsor on GitHub", systemImage: "heart.circle")
                 }
-                .buttonStyle(.link)
-                .font(.subheadline)
+                .controlSize(.large)
+                .maclcGlassButton()
+
+                Button {
+                    model.give(via: .coffee)
+                } label: {
+                    Label("Buy Me a Coffee", systemImage: "cup.and.saucer.fill")
+                }
+                .keyboardShortcut(.defaultAction)
+                .controlSize(.large)
+                .maclcGlassButton(prominent: true)
             }
         }
-    }
-
-    private func donate() {
-        Task { await model.donate(from: window()) }
-    }
-}
-
-private struct AmountChip: View {
-    let title: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.body.weight(.semibold))
-                .monospacedDigit()
-                .frame(maxWidth: .infinity, minHeight: 32)
-                .foregroundStyle(selected ? Color.white : Color.primary)
-                .background {
-                    if selected {
-                        Capsule().fill(Color(nsColor: .systemPink).gradient)
-                    } else {
-                        Capsule().strokeBorder(.quaternary, lineWidth: 1)
-                    }
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-private struct ThanksView: View {
-    let cents: Int
-    let status: SupportStatus?
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var burst = false
-
-    var body: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                if !reduceMotion {
-                    ForEach(0..<10, id: \.self) { index in
-                        let angle = Double(index) / 10 * 2 * .pi
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: index.isMultiple(of: 2) ? 12 : 9))
-                            .foregroundStyle(Color(nsColor: index.isMultiple(of: 3) ? .systemOrange : .systemPink))
-                            .offset(x: burst ? cos(angle) * 64 : 0, y: burst ? sin(angle) * 44 : 0)
-                            .opacity(burst ? 0 : 1)
-                    }
-                }
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 44))
-                    .foregroundStyle(Color(nsColor: .systemPink).gradient)
-                    .symbolEffect(.bounce, value: burst)
-            }
-            .frame(height: 96)
-            .onAppear {
-                withAnimation(.easeOut(duration: 1.1)) { burst = true }
-            }
-            Text("Thank you!")
-                .font(.title3.bold())
-            Text(thanksLine)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var thanksLine: String {
-        guard let status, let next = SupportMilestone.next(after: status.raised) else {
-            return "Your \(formatEuros(cents)) gift arrived. It goes straight into MacLC."
-        }
-        return "Your \(formatEuros(cents)) gift arrived. MacLC is at \(formatEuros(status.raised)) of \(formatEuros(next.euros * 100)) for the next goal."
     }
 }
 
@@ -555,11 +289,11 @@ private struct SupportPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                SupportSheet(model: model, window: { MacLCShellHost.shared.window },
-                             close: { model.phase = .choosing }, isPage: true)
+                SupportSheet(model: model, close: {}, isPage: true)
                     .maclcGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 SupportGoals(raised: model.status?.raised ?? 0)
-                    .frame(width: 460)
+                    .frame(width: 500)
+                    .maclcGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
             .padding(32)
             .frame(maxWidth: .infinity)
@@ -592,9 +326,8 @@ private struct SupportGoals: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .padding(18)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -603,44 +336,66 @@ private struct SupportGoals: View {
 @objc(MacLCSupport)
 final class SupportCenter: NSObject {
     private static var sheetWindow: NSWindow?
-    private static var lastStatus: SupportStatus?
+    private static var closeObserver: NSObjectProtocol?
+    static var cachedStatus: SupportStatus?
 
     /// Opens the Support MacLC sheet on `window` (the key window when nil).
     /// `completion` runs when it closes.
     @objc static func presentSheet(in window: NSWindow?, completion: (() -> Void)?) {
         if let sheetWindow {
-            sheetWindow.makeKeyAndOrderFront(nil)
-            return
+            if sheetWindow.isVisible || sheetWindow.sheetParent != nil {
+                sheetWindow.makeKeyAndOrderFront(nil)
+                return
+            }
+            self.sheetWindow = nil
         }
-        let model = SupportModel()
-        model.status = lastStatus
+        let model = SupportModel(initialStatus: cachedStatus)
         let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView],
                             backing: .buffered, defer: true)
         let parent = window ?? NSApp.keyWindow ?? NSApp.mainWindow
-        let close: () -> Void = { [weak panel] in
-            guard let panel else { return }
-            lastStatus = model.status ?? lastStatus
-            if let parent = panel.sheetParent { parent.endSheet(panel) } else { panel.close() }
+        final class FinishOnce: @unchecked Sendable {
+            var done = false
+        }
+        let token = FinishOnce()
+        let finish: @MainActor @Sendable () -> Void = {
+            guard !token.done else { return }
+            token.done = true
+            cachedStatus = model.status ?? cachedStatus
+            if let observer = closeObserver {
+                NotificationCenter.default.removeObserver(observer)
+                closeObserver = nil
+            }
             sheetWindow = nil
             completion?()
         }
+        let close: () -> Void = { [weak panel] in
+            guard let panel else { return }
+            if let sheetParent = panel.sheetParent {
+                sheetParent.endSheet(panel)
+            } else {
+                panel.close()
+                finish()
+            }
+        }
         panel.contentViewController = NSHostingController(
-            rootView: SupportSheet(model: model, window: { [weak panel] in panel }, close: close))
+            rootView: SupportSheet(model: model, close: close))
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         sheetWindow = panel
         if let parent {
-            parent.beginSheet(panel)
+            parent.beginSheet(panel) { _ in
+                finish()
+            }
         } else {
+            closeObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification,
+                object: panel,
+                queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { finish() }
+            }
             panel.center()
             panel.makeKeyAndOrderFront(nil)
-        }
-        // MACLC_DEBUG_SUPPORT=donate (with MACLC_SUPPORT_SERVER) presses Donate.
-        if ProcessInfo.processInfo.environment["MACLC_DEBUG_SUPPORT"] == "donate", SupportServer.testSite != nil {
-            Task {
-                try? await Task.sleep(for: .seconds(2))
-                await model.donate(from: panel)
-            }
         }
     }
 

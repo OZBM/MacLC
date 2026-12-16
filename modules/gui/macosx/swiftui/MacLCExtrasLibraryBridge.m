@@ -531,6 +531,9 @@ static void MacLCExtrasLibraryMLEventCallback(void *p_data, const vlc_ml_event_t
 - (void)handleTermination
 {
     _terminating = YES;
+    for (id observer in _observers)
+        [NSNotificationCenter.defaultCenter removeObserver:observer];
+    [_observers removeAllObjects];
     [self unregisterMLCallback];
 }
 
@@ -552,7 +555,7 @@ static void MacLCExtrasLibraryMLEventCallback(void *p_data, const vlc_ml_event_t
 
 - (void)scheduleLibraryChange
 {
-    if (_terminating || _libraryChangePending)
+    if (_terminating || _libraryChangePending || getIntf() == NULL)
         return;
     _libraryChangePending = YES;
     __weak typeof(self) weakSelf = self;
@@ -561,7 +564,7 @@ static void MacLCExtrasLibraryMLEventCallback(void *p_data, const vlc_ml_event_t
         if (!strongSelf)
             return;
         strongSelf->_libraryChangePending = NO;
-        if (!strongSelf->_terminating && strongSelf.libraryDidChange)
+        if (!strongSelf->_terminating && getIntf() != NULL && strongSelf.libraryDidChange)
             strongSelf.libraryDidChange();
     });
 }

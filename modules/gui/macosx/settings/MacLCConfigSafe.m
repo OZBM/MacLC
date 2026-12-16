@@ -37,6 +37,8 @@
  * the wrong type, must not abort the player. */
 static module_config_t *FindConfig(const char *name, int kind)
 {
+    if (getIntf() == NULL || name == NULL)
+        return NULL;
     module_config_t * const item = config_FindConfig(name);
     if (item == NULL)
         return NULL;
@@ -50,6 +52,8 @@ static module_config_t *FindConfig(const char *name, int kind)
 
 BOOL MacLCConfigExists(const char *name)
 {
+    if (getIntf() == NULL || name == NULL)
+        return NO;
     return config_FindConfig(name) != NULL;
 }
 
@@ -97,11 +101,17 @@ void MacLCConfigPutFloat(const char *name, float value)
 
 void MacLCConfigSave(void)
 {
-    config_SaveConfigFile(getIntf());
+    intf_thread_t * const intf = getIntf();
+    if (intf == NULL)
+        return;
+    config_SaveConfigFile(intf);
 }
 
 void MacLCConfigResetAll(void)
 {
+    intf_thread_t * const intf = getIntf();
+    if (intf == NULL)
+        return;
     config_ResetAll();
-    config_SaveConfigFile(getIntf());
+    config_SaveConfigFile(intf);
 }

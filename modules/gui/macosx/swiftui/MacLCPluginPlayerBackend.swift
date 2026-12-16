@@ -194,8 +194,10 @@ final class MacLCPluginPlayerBackend: PlayerBackend, PlayQueueBackend {
     func play(_ items: [MediaItem], startAt index: Int) {
         let playable = items.filter { $0.url != nil }
         guard !playable.isEmpty else { return }
-        let start = items.indices.contains(index) ? playable.firstIndex(of: items[index]) ?? 0 : 0
-        bridge.play(playable.compactMap(\.url), titles: playable.map(\.title), startAt: start)
+        let start = items.indices.contains(index)
+            ? items[..<index].reduce(0) { $0 + ($1.url != nil ? 1 : 0) }
+            : 0
+        bridge.play(playable.compactMap(\.url), titles: playable.map(\.title), startAt: min(start, playable.count - 1))
     }
     func enqueue(_ items: [MediaItem], next: Bool) {
         let playable = items.filter { $0.url != nil }

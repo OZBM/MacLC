@@ -284,6 +284,8 @@ void CloseIntf (vlc_object_t *p_this)
          * instead of handing out a dangling pointer to work that is still
          * queued on the main thread. */
         p_interface_thread = NULL;
+        [VLCApplication.sharedApplication setIntf:NULL];
+        VLCApplication.sharedApplication.delegate = nil;
         vlc_preparser_Delete(p_network_preparser);
         MacLCStopApplication(kMacLCStopAttempts);
     };
@@ -419,15 +421,22 @@ static VLCMain *sharedInstance = nil;
         NSURL * const folderURL =
             [NSURL fileURLWithPath:[NSString stringWithUTF8String:debugLibraryFolder] isDirectory:YES];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (getIntf() == NULL || self->_interfaceIsTerminating)
+                return;
             [self.libraryController addFolderWithFileURL:folderURL];
         });
     }
 
     /* What a new version brings, once, after launch has settled
      * (MACLC_WHATS_NEW=1 shows it every time); never over a film opened
-     * from the Finder: it waits for the next launch. */
+     * from the Finder or the command line: it waits for the next launch. */
     if (!_launchedToOpenFiles) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (getIntf() == NULL || self->_interfaceIsTerminating)
+                return;
+            const BOOL forced = getenv("MACLC_WHATS_NEW") != NULL;
+            if (!forced && self->_playQueueController.playerController.currentMedia != nil)
+                return;
             [MacLCWhatsNew presentIfNeededIn:MacLCShellHost.shared.window];
         });
     }
@@ -435,6 +444,8 @@ static VLCMain *sharedInstance = nil;
      * (headless captures). */
     if (getenv("MACLC_DEBUG_SUPPORT") != NULL) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (getIntf() == NULL || self->_interfaceIsTerminating)
+                return;
             [MacLCSupport presentSheetIn:MacLCShellHost.shared.window completion:nil];
         });
     }
@@ -455,6 +466,8 @@ static VLCMain *sharedInstance = nil;
         if (sscanf(debugWindowSize, "%dx%d", &width, &height) == 2 && width > 0 && height > 0) {
             /* After the window has restored its own frame. */
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (getIntf() == NULL || self->_interfaceIsTerminating)
+                    return;
                 NSWindow * const window = MacLCShellHost.shared.window;
                 if (window == nil)
                     return;
@@ -469,6 +482,8 @@ static VLCMain *sharedInstance = nil;
      * a background launch can still be captured at full size. */
     if (getenv("MACLC_DEBUG_FRONT") != NULL) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (getIntf() == NULL || self->_interfaceIsTerminating)
+                return;
             NSWindow * const window = MacLCShellHost.shared.window;
             window.level = NSFloatingWindowLevel;
             [window orderFrontRegardless];
@@ -477,6 +492,8 @@ static VLCMain *sharedInstance = nil;
     /* MACLC_DEBUG_STATS=1 opens Stats for Nerds 5 s after launch. */
     if (getenv("MACLC_DEBUG_STATS") != NULL) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (getIntf() == NULL || self->_interfaceIsTerminating)
+                return;
             [NSNotificationCenter.defaultCenter postNotificationName:MacLCStatsOverlayToggleNotification object:nil];
         });
     }
@@ -491,6 +508,8 @@ static VLCMain *sharedInstance = nil;
         const double delay = (panelDelay != NULL ? atof(panelDelay) : 6.0) + 3.0;
         NSString * const prefix = @(debugSnapshot);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (getIntf() == NULL || self->_interfaceIsTerminating)
+                return;
             for (NSWindow * const window in NSApp.windows) {
                 NSView * const view = window.contentView.superview ?: window.contentView;
                 if (!window.isVisible || view == nil || NSWidth(view.bounds) < 200.0)
@@ -536,6 +555,8 @@ static VLCMain *sharedInstance = nil;
         const double delay = debugPanelDelay != NULL ? atof(debugPanelDelay) : 6.0;
         NSString * const panel = @(debugPanel);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (getIntf() == NULL || self->_interfaceIsTerminating)
+                return;
             NSView * const anchor = MacLCShellHost.shared.window.contentView;
             if (anchor == nil)
                 return;
@@ -565,6 +586,8 @@ static VLCMain *sharedInstance = nil;
             address = [address substringFromIndex:5];
         }
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (getIntf() == NULL || self->_interfaceIsTerminating)
+                return;
             [MacLCWebVideoPanelController.sharedController
                 showPanelWithAddress:address.length > 0 ? address : nil
                     playWhenResolved:playWhenResolved];
@@ -579,6 +602,8 @@ static VLCMain *sharedInstance = nil;
         NSArray<NSString *> * const addresses = [@(debugAddonsInstall)
             componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (getIntf() == NULL || self->_interfaceIsTerminating)
+                return;
             for (NSString * const address in addresses) {
                 if (address.length == 0)
                     continue;

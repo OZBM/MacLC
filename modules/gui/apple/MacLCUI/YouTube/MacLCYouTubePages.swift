@@ -490,6 +490,7 @@ public struct MacLCYouTubeChannelView: View {
                     .padding(.horizontal, sideInset)
                 tabContent
                     .padding(.horizontal, sideInset)
+                    .maclcTabContent(id: tab)
             }
             .padding(.bottom, 28)
             .frame(maxWidth: 1200, alignment: .leading)
@@ -611,14 +612,14 @@ public struct MacLCYouTubeChannelView: View {
     }
 
     private var tabPicker: some View {
-        Picker("Channel Section", selection: $tab) {
-            Text("Videos").tag(YouTubeChannelTab.videos)
-            Text("Live").tag(YouTubeChannelTab.live)
-            Text("Playlists").tag(YouTubeChannelTab.playlists)
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .frame(maxWidth: isCompact ? .infinity : 360)
+        MacLCGlassTabBar(
+            items: [
+                .init(value: YouTubeChannelTab.videos, title: "Videos"),
+                .init(value: YouTubeChannelTab.live, title: "Live"),
+                .init(value: YouTubeChannelTab.playlists, title: "Playlists"),
+            ],
+            selection: $tab
+        )
     }
 
     @ViewBuilder

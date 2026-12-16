@@ -76,7 +76,9 @@ final class MacLCShellHost: NSObject {
 
     @objc func showSection(_ rawValue: Int) {
         if let section = MacLCSection(rawValue: rawValue) {
-            app.section = section
+            withAnimation(.snappy(duration: 0.20)) {
+                app.section = section
+            }
         }
         showWindow()
     }

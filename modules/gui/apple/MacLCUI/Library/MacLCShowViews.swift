@@ -310,17 +310,35 @@ public struct MacLCShowDetailView: View {
         #endif
     }
 
-    private var selectedSeasonIndex: Int {
-        guard let selectedSeasonID,
-              let index = seasons.firstIndex(where: { $0.id == selectedSeasonID }) else {
+    private var selectedSeasonGroup: MediaGroup? {
+        if let selectedSeasonID,
+           let match = seasons.first(where: { $0.id == selectedSeasonID }) {
+            return match
+        }
+        return seasons.first
+    }
+
+    private func seasonNumber(from group: MediaGroup) -> Int? {
+        let titleLower = group.title.lowercased()
+        if titleLower.contains("special") {
             return 0
         }
-        return index
+        for candidate in [group.title, group.id] {
+            let lowered = candidate.lowercased()
+            if let range = lowered.range(of: #"(?:season[\s_-]*|-s)(\d+)"#, options: .regularExpression) {
+                let digits = lowered[range].reversed().prefix(while: \.isNumber).reversed()
+                if let parsed = Int(String(digits)) {
+                    return parsed
+                }
+            }
+        }
+        return nil
     }
 
     private var seasonEpisodes: [MediaItem] {
-        guard seasons.count > 1 else { return episodes }
-        let targetSeason = selectedSeasonIndex + 1
+        guard seasons.count > 1, let activeSeason = selectedSeasonGroup else { return episodes }
+        let targetSeason = seasonNumber(from: activeSeason)
+            ?? (seasons.firstIndex(where: { $0.id == activeSeason.id }).map { $0 + 1 } ?? 1)
         let matched = episodes.enumerated().compactMap { offset, item -> MediaItem? in
             let itemSeason = resolvedSeasonNumber(for: item, index: offset)
             return itemSeason == targetSeason ? item : nil
@@ -680,17 +698,25 @@ public struct MacLCShowDetailView: View {
     }
 
     private func resolvedSeasonNumber(for item: MediaItem, index: Int) -> Int {
-        if let detailSeason = videoLibrary?.details(for: item)?.seasonNumber, detailSeason > 0 {
+        if let detailSeason = videoLibrary?.details(for: item)?.seasonNumber, detailSeason >= 0 {
             return detailSeason
         }
-        if let subtitle = item.subtitle {
-            let lowered = subtitle.lowercased()
+        let candidates = [item.subtitle, item.title, item.url?.path(percentEncoded: false)].compactMap { $0 }
+        for text in candidates {
+            let lowered = text.lowercased()
             if let range = lowered.range(of: "season ") {
                 let digits = lowered[range.upperBound...].prefix(while: \.isNumber)
-                if let parsed = Int(digits), parsed > 0 { return parsed }
+                if let parsed = Int(digits) { return parsed }
+            }
+            if let range = lowered.range(of: #"s(\d{1,2})\s*e\d{1,3}"#, options: .regularExpression) {
+                let digits = lowered[range].dropFirst().prefix(while: \.isNumber)
+                if let parsed = Int(digits) { return parsed }
+            }
+            if lowered.contains("/specials/") || lowered == "specials" {
+                return 0
             }
         }
-        return seasons.count > 1 ? ((index / max(episodes.count / max(seasons.count, 1), 1)) + 1) : 1
+        return 1
     }
 
     private func resolvedEpisodeNumber(for item: MediaItem, index: Int) -> Int {

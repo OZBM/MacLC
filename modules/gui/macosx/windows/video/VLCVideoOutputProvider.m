@@ -119,7 +119,15 @@ static void WindowDisable(vlc_window_t *p_wnd)
             var_DelCallback(p_vout, "video-on-top", WindowFloatOnTop, p_wnd);
         }
 
+        VLCVoutView *videoView = nil;
+        if (p_wnd->handle.nsobject != NULL) {
+            videoView = (__bridge_transfer VLCVoutView *)p_wnd->handle.nsobject;
+            p_wnd->handle.nsobject = NULL;
+            [videoView setVoutWindow:NULL];
+        }
+
         dispatch_async(dispatch_get_main_queue(), ^{
+            (void)videoView;
             if (getIntf() == NULL) {
                 return;
             }
@@ -647,6 +655,7 @@ static int WindowFloatOnTop(vlc_object_t *obj,
         }
     }
 
+    [videoWindow.videoViewController.voutView setVoutWindow:NULL];
     [videoWindow.videoViewController.voutView releaseVoutThread];
 
     // set active video to no BEFORE closing the window and exiting fullscreen

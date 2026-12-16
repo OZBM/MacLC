@@ -13,7 +13,8 @@
 
 <p align="center">
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="Descargar MacLC para Mac" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download%20for%20Mac&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
-  <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="Donar a MacLC" src="https://img.shields.io/badge/Donate-PayPal%20or%20card-2f343c?style=for-the-badge&logo=githubsponsors&logoColor=ff8a3d"></a>
+  <a href="https://buymeacoffee.com/ozakbm"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-2f343c?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00"></a>
+  <a href="https://github.com/sponsors/OZBM"><img alt="Patrocinar en GitHub" src="https://img.shields.io/badge/Sponsor-GitHub-2f343c?style=for-the-badge&logo=githubsponsors&logoColor=ea4aaa"></a>
 </p>
 
 <p align="center">
@@ -207,7 +208,7 @@ Una ventana, una barra lateral y un campo de búsqueda. Cada fila indica qué ha
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="Descargar MacLC" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
 </p>
 
-1. Descarga `maclc-2.0.dmg` (58,1 MB) desde [la última versión](https://github.com/OZBM/MacLC/releases/latest).
+1. Descarga `maclc-2.6.dmg` (61,4 MB) desde [la última versión](https://github.com/OZBM/MacLC/releases/latest).
 2. Ábrelo y arrastra **MacLC** a **Aplicaciones**.
 3. Abre MacLC. La primera vez, macOS lo detiene: haz clic en **OK**, abre **Ajustes del Sistema › Privacidad y seguridad**, baja hasta **Seguridad** y haz clic en **Abrir igualmente** junto a "Se bloqueó MacLC". Confirma con Touch ID o con tu contraseña. Solo haces esto una vez por versión.
 
@@ -223,10 +224,10 @@ En lugar de **Abrir igualmente**, puedes quitar la marca de "descargado de inter
 xattr -dr com.apple.quarantine /Applications/MacLC.app
 ```
 
-Comprueba que tu copia sea exactamente la publicada (el valor esperado está en la página de la versión; para la 2.0 es `d4db26d875a18f4dec796f2dbad0bcec1e4a8a5126f9f5b921df8ba6f2c4d95f`):
+Comprueba que tu copia sea exactamente la publicada (el valor esperado está en la página de la versión; para la 2.6 es `a3adc40b7cbc3b350d8d4087baf7a04e9597b9c064fdc1e971b2721dae8d13fb`):
 
 ```bash
-shasum -a 256 ~/Downloads/maclc-2.0.dmg
+shasum -a 256 ~/Downloads/maclc-2.6.dmg
 ```
 
 Si alguna vez macOS dice que MacLC "está dañado y no se puede abrir", la descarga está incompleta: elimínala y descárgala de nuevo. No omitas ese mensaje.
@@ -251,10 +252,11 @@ MacLC es un proyecto personal: sin anuncios, sin suscripción y sin datos que ve
   <img src=".github/readme/donation-milestones-light.svg" width="100%" alt="Lo que desbloquean las donaciones: 99 euros, adiós a Abrir igualmente (notarización de Apple); 400 euros, Play on TV fuera de beta; 900 euros, una segunda pantalla HDR para pruebas; 1600 euros, una revisión completa de accesibilidad; 2500 euros, una app que se actualiza sola.">
 </picture>
 
-**Cada aportación incluye un deseo.** Dime qué debería hacer MacLC después, o apoya un deseo que ya esté en la lista: los deseos con más apoyos van primero. Paga con PayPal o con tarjeta en [la página de donaciones](https://www.hazenstudio.com/maclc/donate/), donde el total recaudado se muestra en vivo. Desde la 2.0 también puedes donar sin salir de la app: **MacLC › Support MacLC…**, o el corazón al pie de la barra lateral.
+Apoya a MacLC a través de [Buy Me a Coffee](https://buymeacoffee.com/ozakbm) o [GitHub Sponsors](https://github.com/sponsors/OZBM), y sigue el total recaudado y los objetivos en vivo en [la página de donaciones](https://www.hazenstudio.com/maclc/donate/). También puedes acceder desde la app: **MacLC › Support MacLC…**, o **Support MacLC** en la barra lateral.
 
 <p align="center">
-  <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="Dona y pide un deseo" src="https://img.shields.io/badge/Donate%20and%20make%20a%20wish-%E2%82%AC5%20%C2%B7%20%E2%82%AC15%20%C2%B7%20%E2%82%AC30%20%C2%B7%20%E2%82%AC99-e8640c?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+  <a href="https://buymeacoffee.com/ozakbm"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-e8640c?style=for-the-badge&logo=buymeacoffee&logoColor=white"></a>
+  <a href="https://github.com/sponsors/OZBM"><img alt="Patrocinar en GitHub" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-OZBM-2f343c?style=for-the-badge&logo=githubsponsors&logoColor=ea4aaa"></a>
 </p>
 
 **¿Sin dinero? Esto ayuda igual:**
@@ -386,7 +388,7 @@ Configura con `build-deps/prefix/lib/pkgconfig` y `build-deps/pkgconfig` primero
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/releases-dark.svg">
-  <img src=".github/readme/releases-light.svg" width="100%" alt="Cronología: once versiones desde la 1.0 el 22 de septiembre de 2026 hasta la 1.9 el 19 de noviembre de 2026.">
+  <img src=".github/readme/releases-light.svg" width="100%" alt="Cronología: catorce versiones desde la 1.0 el 22 de septiembre de 2026 hasta la 2.6 el 16 de diciembre de 2026.">
 </picture>
 
 Los cambios de cada versión están en [Releases](https://github.com/OZBM/MacLC/releases). Para enterarte de la próxima, haz clic en el botón **Watch** de GitHub en la parte superior de esta página y luego en **Custom › Releases**.

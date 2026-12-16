@@ -117,14 +117,15 @@ final class MacLCWatchBrowseModel {
             }
         }
 
-        catalogTitles.removeAll()
+        let expectedIDs = Set(toFetch.map(\.id))
         failedCatalogIDs.removeAll()
         lastError = nil
-        genreShelfTitles.removeAll()
         genreShelfFailed.removeAll()
         genreShelfRequested.removeAll()
 
         guard !toFetch.isEmpty else {
+            catalogTitles.removeAll()
+            genreShelfTitles.removeAll()
             isLoadingCatalogs = false
             return
         }
@@ -158,6 +159,9 @@ final class MacLCWatchBrowseModel {
                     }
                 }
             }
+        }
+        if !Task.isCancelled {
+            catalogTitles = catalogTitles.filter { expectedIDs.contains($0.key) }
         }
     }
 
@@ -404,11 +408,11 @@ struct MacLCWatchBrowseView: View {
     }
 
     private var isActiveSection: Bool {
-        app.section == section || (app.section.group != .watch)
+        app.section == section
     }
 
     private var searchTaskID: String {
-        "\(app.section.rawValue)|\(trimmedSearch)"
+        isActiveSection ? trimmedSearch : ""
     }
 
     var body: some View {

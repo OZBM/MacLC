@@ -627,7 +627,7 @@ public struct MacLCResumePromptBanner: View {
                 }
             }
             .padding(14)
-            .maclcGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .maclcGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: true)
             .padding(12)
             .task(id: offer.id) {
                 remainingSeconds = 10

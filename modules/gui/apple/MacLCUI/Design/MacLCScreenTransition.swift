@@ -29,7 +29,8 @@ import SwiftUI
 private struct MacLCEntranceFrame {
     var opacity = 1.0
     var scale = 1.0
-    var offset = 0.0
+    var offsetX = 0.0
+    var offsetY = 0.0
 }
 
 private struct MacLCScreenEntrance: ViewModifier {
@@ -39,22 +40,73 @@ private struct MacLCScreenEntrance: ViewModifier {
     func body(content: Content) -> some View {
         content
             .keyframeAnimator(initialValue: MacLCEntranceFrame(), trigger: appearances) { view, frame in
-                view.opacity(frame.opacity).scaleEffect(frame.scale).offset(y: frame.offset)
+                view.opacity(frame.opacity).scaleEffect(frame.scale).offset(y: frame.offsetY)
             } keyframes: { _ in
                 KeyframeTrack(\.opacity) {
-                    MoveKeyframe(0)
-                    CubicKeyframe(1, duration: 0.32)
+                    MoveKeyframe(reduceMotion ? 0.45 : 0.55)
+                    CubicKeyframe(1, duration: 0.13)
                 }
                 KeyframeTrack(\.scale) {
-                    MoveKeyframe(reduceMotion ? 1 : 0.97)
-                    SpringKeyframe(1, duration: 0.45, spring: .smooth)
+                    MoveKeyframe(reduceMotion ? 1 : 0.992)
+                    SpringKeyframe(1, duration: 0.20, spring: .snappy(duration: 0.20, extraBounce: 0))
                 }
-                KeyframeTrack(\.offset) {
-                    MoveKeyframe(reduceMotion ? 0 : 14)
-                    SpringKeyframe(0, duration: 0.45, spring: .smooth)
+                KeyframeTrack(\.offsetY) {
+                    MoveKeyframe(reduceMotion ? 0 : 5)
+                    SpringKeyframe(0, duration: 0.20, spring: .snappy(duration: 0.20, extraBounce: 0))
                 }
             }
             .onAppear { appearances += 1 }
+    }
+}
+
+private struct MacLCPushedEntrance: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appearances = 0
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: MacLCEntranceFrame(), trigger: appearances) { view, frame in
+                view.opacity(frame.opacity).scaleEffect(frame.scale).offset(x: frame.offsetX)
+            } keyframes: { _ in
+                KeyframeTrack(\.opacity) {
+                    MoveKeyframe(0.45)
+                    CubicKeyframe(1, duration: 0.14)
+                }
+                KeyframeTrack(\.scale) {
+                    MoveKeyframe(reduceMotion ? 1 : 0.992)
+                    SpringKeyframe(1, duration: 0.22, spring: .snappy(duration: 0.22, extraBounce: 0))
+                }
+                KeyframeTrack(\.offsetX) {
+                    MoveKeyframe(reduceMotion ? 0 : 8)
+                    SpringKeyframe(0, duration: 0.22, spring: .snappy(duration: 0.22, extraBounce: 0))
+                }
+            }
+            .onAppear { appearances += 1 }
+    }
+}
+
+private struct MacLCTabContentTransition<ID: Equatable & Sendable>: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let trigger: ID
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: MacLCEntranceFrame(), trigger: trigger) { view, frame in
+                view.opacity(frame.opacity).scaleEffect(frame.scale).offset(y: frame.offsetY)
+            } keyframes: { _ in
+                KeyframeTrack(\.opacity) {
+                    MoveKeyframe(0.6)
+                    CubicKeyframe(1, duration: 0.11)
+                }
+                KeyframeTrack(\.scale) {
+                    MoveKeyframe(reduceMotion ? 1 : 0.995)
+                    SpringKeyframe(1, duration: 0.18, spring: .snappy(duration: 0.18, extraBounce: 0))
+                }
+                KeyframeTrack(\.offsetY) {
+                    MoveKeyframe(reduceMotion ? 0 : 3)
+                    SpringKeyframe(0, duration: 0.18, spring: .snappy(duration: 0.18, extraBounce: 0))
+                }
+            }
     }
 }
 
@@ -63,7 +115,7 @@ private struct MacLCPushedScreen: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(MacLCScreenEntrance())
+            .modifier(MacLCPushedEntrance())
             #if os(macOS)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
@@ -82,6 +134,11 @@ extension View {
     /// Fades and settles the screen in each time it appears.
     public func maclcScreenEntrance() -> some View {
         modifier(MacLCScreenEntrance())
+    }
+
+    /// Crisp spring settle when switching between internal tabs or panes.
+    public func maclcTabContent<ID: Equatable & Sendable>(id: ID) -> some View {
+        modifier(MacLCTabContentTransition(trigger: id))
     }
 
     /// For a page pushed in a NavigationStack: the entrance, and Back (⌘[) on the Mac.

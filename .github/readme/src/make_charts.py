@@ -128,24 +128,28 @@ def timeline_chart(t):
            ("1.7", date(2026, 11, 17), "Liquid Glass, add-ons"),
            ("1.8", date(2026, 11, 17), "stats for nerds, motion"),
            ("1.9", date(2026, 11, 19), "SwiftUI Watch"),
-           ("2.0", date(2026, 11, 29), "colour sidebar, Support")]
+           ("2.0", date(2026, 11, 29), "colour sidebar, Support"),
+           ("2.5", date(2026, 12, 6), "smooth scroll, goals"),
+           ("2.6", date(2026, 12, 16), "fluid tabs, Liquid Glass")]
     latest = rel[-1][0]
     W, H = 960, 290
     L, R, Yt = 76, 930, 182
-    d0, d1 = date(2026, 9, 20), date(2026, 11, 29)
+    d0, d1 = date(2026, 9, 20), date(2026, 12, 16)
     X = lambda d: L + (d - d0).days / (d1 - d0).days * (R - L)
-    out = [text(24, 40, "12 releases in 10 weeks", 22, t["ink"], weight=600),
+    out = [text(24, 40, "14 releases in 12 weeks", 22, t["ink"], weight=600),
            text(24, 64, "Every version since the first beta, with what it brought.", 14, t["ink2"])]
     out.append(f'<line x1="{L}" y1="{Yt}" x2="{R}" y2="{Yt}" stroke="{t["track"]}" stroke-width="2"/>')
-    for m, lab in ((date(2026, 10, 1), "Oct"), (date(2026, 11, 1), "Nov")):
+    for m, lab in ((date(2026, 10, 1), "Oct"), (date(2026, 11, 1), "Nov"), (date(2026, 12, 1), "Dec")):
         out.append(f'<line x1="{X(m):.1f}" y1="{Yt - 6}" x2="{X(m):.1f}" y2="{Yt + 6}" stroke="{t["axis"]}" stroke-width="1"/>')
     out.append(text(X(date(2026, 9, 21)), Yt + 84, "Sep 2026", 12, t["ink3"], "start"))
     out.append(text(X(date(2026, 10, 1)), Yt + 84, "Oct", 12, t["ink3"], "middle"))
     out.append(text(X(date(2026, 11, 1)), Yt + 84, "Nov", 12, t["ink3"], "middle"))
+    out.append(text(X(date(2026, 12, 1)), Yt + 84, "Dec", 12, t["ink3"], "middle"))
     # label rows chosen by hand so nothing collides: (row, anchor, dx); row <0 above the axis, >0 below
     slots = {"1.0": (-1, "end", 4), "1.1": (1, "start", -6), "1.1.1": (-2, "start", 4), "1.2": (-1, "middle", 0),
              "1.3": (1, "start", -6), "1.4": (-1, "start", -6), "1.5": (-1, "end", 6), "1.6": (1, "end", 10),
-             "1.7": (-1, "end", 6), "1.8": (1, "end", 10), "1.9": (-2, "end", 6), "2.0": (1, "end", 10)}
+             "1.7": (-1, "end", 6), "1.8": (1, "end", 10), "1.9": (-2, "end", 6), "2.0": (-1, "middle", 0),
+             "2.5": (1, "middle", 0), "2.6": (-1, "end", 6)}
     for v, d, what in rel:
         x = X(d)
         row, anchor, dx = slots[v]
@@ -161,7 +165,7 @@ def timeline_chart(t):
         else:
             out.append(text(lx, base, v, 15, t["ink"], anchor, 600))
             out.append(text(lx, base + 17, what, 12, t["ink2"], anchor))
-    return svg(W, H, "\n".join(out), "Timeline: MacLC 1.0 on 22 September 2026 to 2.0 on 29 November 2026, twelve releases (1.7 and 1.8 on the same day).")
+    return svg(W, H, "\n".join(out), "Timeline: MacLC 1.0 on 22 September 2026 to 2.6 on 16 December 2026, fourteen releases.")
 
 
 def motion_demo(t):

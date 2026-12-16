@@ -44,21 +44,66 @@ public final class EffectsStore {
     private var revision = 0
 
     @ObservationIgnored public let backend: any EffectsBackend
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var isRestoring = false
+
+    private static let customEQKey = "MacLCCustomEQPresets"
+    private static let audioProfilesKey = "MacLCAudioEffectProfiles"
+    private static let selectedAudioProfileKey = "MacLCSelectedAudioProfileID"
+    private static let videoProfilesKey = "MacLCVideoEffectProfiles"
+    private static let selectedVideoProfileKey = "MacLCSelectedVideoProfileID"
 
     /// Saved custom equalizer curves keyed by display name.
-    public var customEqualizerPresets: [EqualizerPreset] = []
+    public var customEqualizerPresets: [EqualizerPreset] = [] {
+        didSet { persist(customEqualizerPresets, forKey: Self.customEQKey) }
+    }
 
     /// Saved Audio Effects profiles (snapshot of option values).
-    public var audioProfiles: [EffectProfile] = []
-    public var selectedAudioProfileID: String = EffectProfile.defaultID
+    public var audioProfiles: [EffectProfile] = [] {
+        didSet { persist(audioProfiles, forKey: Self.audioProfilesKey) }
+    }
+    public var selectedAudioProfileID: String = EffectProfile.defaultID {
+        didSet { if !isRestoring { defaults.set(selectedAudioProfileID, forKey: Self.selectedAudioProfileKey) } }
+    }
 
     /// Saved Video Effects profiles (snapshot of option values).
-    public var videoProfiles: [EffectProfile] = []
-    public var selectedVideoProfileID: String = EffectProfile.defaultID
+    public var videoProfiles: [EffectProfile] = [] {
+        didSet { persist(videoProfiles, forKey: Self.videoProfilesKey) }
+    }
+    public var selectedVideoProfileID: String = EffectProfile.defaultID {
+        didSet { if !isRestoring { defaults.set(selectedVideoProfileID, forKey: Self.selectedVideoProfileKey) } }
+    }
 
-    public init(backend: any EffectsBackend) {
+    public init(backend: any EffectsBackend, defaults: UserDefaults = .standard) {
         self.backend = backend
+        self.defaults = defaults
+        isRestoring = true
+        if let presets: [EqualizerPreset] = Self.load(forKey: Self.customEQKey, from: defaults) {
+            self.customEqualizerPresets = presets
+        }
+        if let profiles: [EffectProfile] = Self.load(forKey: Self.audioProfilesKey, from: defaults) {
+            self.audioProfiles = profiles
+        }
+        if let savedAudioID = defaults.string(forKey: Self.selectedAudioProfileKey), !savedAudioID.isEmpty {
+            self.selectedAudioProfileID = savedAudioID
+        }
+        if let profiles: [EffectProfile] = Self.load(forKey: Self.videoProfilesKey, from: defaults) {
+            self.videoProfiles = profiles
+        }
+        if let savedVideoID = defaults.string(forKey: Self.selectedVideoProfileKey), !savedVideoID.isEmpty {
+            self.selectedVideoProfileID = savedVideoID
+        }
+        isRestoring = false
         backend.attach(self)
+    }
+
+    private func persist<T: Encodable>(_ value: T, forKey key: String) {
+        guard !isRestoring, let data = try? JSONEncoder().encode(value) else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    private static func load<T: Decodable>(forKey key: String, from defaults: UserDefaults) -> T? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
     }
 
     public func option(_ name: String) -> SettingValue? {
@@ -307,7 +352,7 @@ public struct SoundModePreset: Identifiable, Hashable, Sendable {
     }
 }
 
-public struct EqualizerPreset: Identifiable, Hashable, Sendable {
+nonisolated public struct EqualizerPreset: Identifiable, Hashable, Sendable, Codable {
     public let id: String
     public let title: String
     public let preamp: Double
@@ -345,7 +390,7 @@ public struct EqualizerPreset: Identifiable, Hashable, Sendable {
     ]
 }
 
-public struct EffectProfile: Identifiable, Hashable, Sendable {
+nonisolated public struct EffectProfile: Identifiable, Hashable, Sendable, Codable {
     public static let defaultID = "default"
     public let id: String
     public var name: String
@@ -527,13 +572,14 @@ public struct MacLCEffectsView: View {
     public var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("Category", selection: $tab) {
-                    ForEach(MacLCEffectsTab.allCases) { item in
-                        Text(item.rawValue).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                MacLCGlassTabBar(
+                    items: [
+                        .init(value: .audio, title: "Audio", symbol: "speaker.wave.2"),
+                        .init(value: .video, title: "Video", symbol: "slider.horizontal.below.rectangle"),
+                        .init(value: .sync, title: "Sync", symbol: "arrow.triangle.2.circlepath"),
+                    ],
+                    selection: $tab
+                )
                 .padding(.horizontal)
                 .padding(.vertical, 10)
 
@@ -550,6 +596,7 @@ public struct MacLCEffectsView: View {
                     }
                 }
                 .environment(activeEffects)
+                .maclcTabContent(id: tab)
             }
             .navigationTitle("Effects")
             #if os(iOS)

@@ -424,7 +424,7 @@ public enum MacLCSettingsCatalog {
                 SettingDescriptor(
                     id: "MacLCSupportPromptEnabled",
                     title: "Suggest supporting MacLC occasionally",
-                    help: "Occasionally show a small pill at the start of a film offering a way to support MacLC.",
+                    help: "Occasionally show a quiet card on a title page offering a way to support MacLC.",
                     kind: .toggle
                 ),
             ]),

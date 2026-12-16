@@ -172,7 +172,7 @@ struct MacLCPlayerControls: View {
             .foregroundStyle(.white.opacity(0.8))
         }
         .padding(16)
-        .maclcGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .maclcGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: true)
     }
 }
 
@@ -462,7 +462,7 @@ public struct MacLCMiniPlayer: View {
         .padding(.vertical, 6)
         #if os(macOS)
         .frame(maxWidth: 640)
-        .maclcGlassCapsule()
+        .maclcGlassCapsule(interactive: true)
         #endif
         .contentShape(Rectangle())
         .onTapGesture { app.openPlayer() }

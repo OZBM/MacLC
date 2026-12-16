@@ -155,13 +155,10 @@ public struct MacLCAboutView: View {
                 .padding(.top, 20)
                 .padding(.bottom, 12)
 
-            Picker("About section", selection: $selectedTab) {
-                ForEach(SectionTab.allCases) { tab in
-                    Text(tab.rawValue).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            MacLCGlassTabBar(
+                items: SectionTab.allCases.map { .init(value: $0, title: $0.rawValue) },
+                selection: $selectedTab
+            )
             .padding(.horizontal, MacLCMetrics.sideInset)
             .padding(.bottom, 12)
 
@@ -184,6 +181,7 @@ public struct MacLCAboutView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .id(selectedTab)  // each tab opens at its top
+            .maclcTabContent(id: selectedTab)
         }
         .navigationTitle("About \(info.appName)")
         .toolbar {
@@ -252,18 +250,33 @@ public struct MacLCAboutView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
-            VStack(alignment: .leading, spacing: 10) {
-                Link(destination: info.websiteURL) {
-                    Label("Visit hazenstudio.com", systemImage: "globe")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .maclcGlassButton()
+            MacLCGlassGroup(spacing: 10) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Link(destination: URL(string: "https://buymeacoffee.com/ozakbm")!) {
+                        Label("Buy Me a Coffee", systemImage: "cup.and.saucer.fill")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .maclcGlassButton(prominent: true)
+                    .tint(.pink)
 
-                Link(destination: info.licenceURL) {
-                    Label("Read the GNU GPL licence", systemImage: "doc.text")
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Link(destination: URL(string: "https://github.com/sponsors/OZBM")!) {
+                        Label("Sponsor on GitHub", systemImage: "heart.circle")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .maclcGlassButton()
+
+                    Link(destination: info.websiteURL) {
+                        Label("Visit hazenstudio.com", systemImage: "globe")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .maclcGlassButton()
+
+                    Link(destination: info.licenceURL) {
+                        Label("Read the GNU GPL licence", systemImage: "doc.text")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .maclcGlassButton()
                 }
-                .maclcGlassButton()
             }
 
             Divider()

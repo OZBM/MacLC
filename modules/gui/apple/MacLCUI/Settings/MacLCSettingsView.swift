@@ -97,7 +97,7 @@ extension MacLCDemoBackend: HDRTelemetryBackend {
 
 // MARK: - Settings Destination
 
-private enum SettingsDestination: Hashable {
+private nonisolated enum SettingsDestination: Hashable, Sendable {
     case section(String)
     case libraryFolders
 }
@@ -245,6 +245,7 @@ public struct MacLCSettingsView: View {
 
             detailPane
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .maclcTabContent(id: selection)
         }
     }
 

@@ -102,6 +102,80 @@ import Testing
         let reloaded = PlayerStore(backend: MacLCDemoBackend(), defaults: defaults)
         #expect(reloaded.subtitleStyle == store.subtitleStyle)
     }
+
+    @Test func effectsStorePersistsPresetsAndProfiles() {
+        let suite = "MacLCEffectsPersistenceTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = EffectsStore(backend: MacLCDemoBackend(), defaults: defaults)
+        let customPreset = EqualizerPreset(id: "warm", title: "Warm", preamp: 8.5,
+                                           bands: [2, 1.5, 1, 0, 0, -1, -1.5, 0, 1, 2])
+        let audioProfile = EffectProfile(id: "night-talk", name: "Night Talk",
+                                         options: ["compressor-ratio": .double(4.5), "sound-mode-enabled": .bool(true)],
+                                         equalizer: Equalizer())
+        let videoProfile = EffectProfile(id: "cinema-grade", name: "Cinema Grade",
+                                         options: ["sharpen-sigma": .double(0.2)],
+                                         videoAdjust: VideoAdjust())
+        store.customEqualizerPresets = [customPreset]
+        store.audioProfiles = [audioProfile]
+        store.selectedAudioProfileID = audioProfile.id
+        store.videoProfiles = [videoProfile]
+        store.selectedVideoProfileID = videoProfile.id
+
+        let reloaded = EffectsStore(backend: MacLCDemoBackend(), defaults: defaults)
+        #expect(reloaded.customEqualizerPresets == [customPreset])
+        #expect(reloaded.audioProfiles == [audioProfile])
+        #expect(reloaded.selectedAudioProfileID == audioProfile.id)
+        #expect(reloaded.videoProfiles == [videoProfile])
+        #expect(reloaded.selectedVideoProfileID == videoProfile.id)
+    }
+
+    @Test func browseBookmarksKeepCustomNameAndNetworkURLs() {
+        let suite = "MacLCBrowseBookmarkTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let backend = MacLCFileLibraryBackend(defaults: defaults, documents: URL(fileURLWithPath: "/tmp"))
+        let libraryStore = LibraryStore(backend: backend)
+        let browseStore = BrowseStore(backend: backend)
+
+        let smbURL = URL(string: "smb://nas.local/Movies")!
+        backend.addBookmark(smbURL, name: "Living Room NAS")
+        let match = browseStore.locations.first { $0.kind == .bookmark && $0.url == smbURL }
+        #expect(match != nil)
+        #expect(match?.name == "Living Room NAS")
+        #expect(!libraryStore.folders.contains(smbURL))
+
+        if let match {
+            backend.removeBookmark(match)
+        }
+        #expect(!browseStore.locations.contains { $0.kind == .bookmark && $0.url == smbURL })
+    }
+
+    @Test func libraryLocationCachesPathClassification() throws {
+        let suite = "MacLCLibraryLocationCacheTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let tempRoot = FileManager.default.temporaryDirectory.appending(path: "maclc-loc-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let location = MacLCLibraryLocation(defaults: defaults)
+        try location.choose(tempRoot)
+
+        let movieURL = tempRoot.appending(path: "Movies/Arrival (2016)/Arrival.mkv")
+        let episodeURL = tempRoot.appending(path: "TV Shows/Severance/Season 01/S01E01.mkv")
+        let otherURL = tempRoot.appending(path: "Downloads/clip.mp4")
+
+        #expect(location.kind(of: movieURL) == .movie)
+        #expect(location.kind(of: movieURL) == .movie)
+        #expect(location.kind(of: episodeURL) == .episode(show: "Severance"))
+        #expect(location.kind(of: otherURL) == nil)
+    }
 }
 
 @MainActor @Suite struct MacLCSettingsArgumentTests {

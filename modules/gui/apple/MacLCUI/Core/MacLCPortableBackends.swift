@@ -34,9 +34,17 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
     weak var browse: BrowseStore?
     private let defaults: UserDefaults
     private let foldersKey = "MacLCLibraryFolders"
+    private let browseBookmarksKey = "MacLCBrowseBookmarks"
     private let favoritesKey = "MacLCFavorites"
     private let playlistsKey = "MacLCPlaylists"   // [id: [title, item ids...]]
     private let documents: URL
+
+    private nonisolated struct SavedBookmark: Codable, Sendable {
+        var id: String
+        var name: String
+        var urlString: String
+        var bookmarkData: Data?
+    }
 
     public init(defaults: UserDefaults = .standard,
                 documents: URL = URL.documentsDirectory) {
@@ -203,23 +211,56 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
 
     // MARK: BrowseBackend
 
-    public func attach(_ store: BrowseStore) {
-        browse = store
-        store.locations = [BrowseLocation(id: "documents", kind: .local, name: "On This Device", url: documents,
-                                          symbol: "internaldrive")]
-            + bookmarkedFolders.map { BrowseLocation(id: $0.absoluteString, kind: .bookmark, name: $0.lastPathComponent,
-                                                     url: $0, symbol: "folder") }
+    private var savedBrowseBookmarks: [SavedBookmark] {
+        get {
+            defaults.data(forKey: browseBookmarksKey)
+                .flatMap { try? JSONDecoder().decode([SavedBookmark].self, from: $0) } ?? []
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) {
+                defaults.set(data, forKey: browseBookmarksKey)
+            }
+        }
     }
 
-    public func children(of location: BrowseLocation) async throws -> [MediaItem] {
-        guard let url = location.url else { return [] }
+    public func attach(_ store: BrowseStore) {
+        browse = store
+        var locations: [BrowseLocation] = [
+            BrowseLocation(id: "documents", kind: .local, name: "On This Device", url: documents,
+                           symbol: "internaldrive")
+        ]
+        var seenURLs = Set<String>()
+        for saved in savedBrowseBookmarks {
+            let resolvedURL: URL?
+            if let data = saved.bookmarkData {
+                var stale = false
+                resolvedURL = (try? URL(resolvingBookmarkData: data, options: Self.bookmarkResolution,
+                                        bookmarkDataIsStale: &stale)) ?? URL(string: saved.urlString)
+            } else {
+                resolvedURL = URL(string: saved.urlString)
+            }
+            guard let resolvedURL else { continue }
+            seenURLs.insert(resolvedURL.standardizedFileURL.absoluteString)
+            let symbol = resolvedURL.isFileURL ? "folder" : "server.rack"
+            locations.append(BrowseLocation(id: saved.id, kind: .bookmark, name: saved.name,
+                                            url: resolvedURL, symbol: symbol))
+        }
+        for folder in bookmarkedFolders where seenURLs.insert(folder.standardizedFileURL.absoluteString).inserted {
+            locations.append(BrowseLocation(id: folder.absoluteString, kind: .bookmark,
+                                            name: folder.lastPathComponent, url: folder, symbol: "folder"))
+        }
+        store.locations = locations
+    }
+
+    @concurrent nonisolated private static func listDirectory(_ url: URL, favorites: Set<String>) async throws -> [MediaItem] {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let favorites = Set(defaults.stringArray(forKey: favoritesKey) ?? [])
-        return try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey],
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey]
+        return try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: keys,
                                                            options: [.skipsHiddenFiles])
             .compactMap { child in
-                if (try? child.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                let values = try? child.resourceValues(forKeys: Set(keys))
+                if values?.isDirectory == true && values?.isPackage != true {
                     return MediaItem(id: child.absoluteString, title: child.lastPathComponent, url: child, kind: .folder)
                 }
                 return Self.item(for: child, favorites: favorites)
@@ -227,12 +268,44 @@ public final class MacLCFileLibraryBackend: LibraryBackend, BrowseBackend {
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
+    public func children(of location: BrowseLocation) async throws -> [MediaItem] {
+        guard let url = location.url else { return [] }
+        let favorites = Set(defaults.stringArray(forKey: favoritesKey) ?? [])
+        return try await Self.listDirectory(url, favorites: favorites)
+    }
+
     public func addBookmark(_ url: URL, name: String) {
-        addFolder(url)
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = trimmedName.isEmpty
+            ? (url.lastPathComponent.isEmpty ? (url.host ?? url.absoluteString) : url.lastPathComponent)
+            : trimmedName
+        var list = savedBrowseBookmarks
+        let canonical = url.standardizedFileURL.absoluteString
+        list.removeAll { URL(string: $0.urlString)?.standardizedFileURL.absoluteString == canonical }
+        var bookmarkData: Data?
+        if url.isFileURL {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            bookmarkData = try? url.bookmarkData(options: Self.bookmarkCreation)
+        }
+        list.append(SavedBookmark(id: "bookmark:\(canonical)", name: resolvedName,
+                                  urlString: url.absoluteString, bookmarkData: bookmarkData))
+        savedBrowseBookmarks = list
         if let browse { attach(browse) }
     }
+
     public func removeBookmark(_ location: BrowseLocation) {
-        if let url = location.url { removeFolder(url) }
+        let targetCanonical = location.url?.standardizedFileURL.absoluteString
+        var list = savedBrowseBookmarks
+        let before = list.count
+        list.removeAll { saved in
+            saved.id == location.id || (targetCanonical != nil && URL(string: saved.urlString)?.standardizedFileURL.absoluteString == targetCanonical)
+        }
+        if list.count != before {
+            savedBrowseBookmarks = list
+        } else if let url = location.url, url.isFileURL {
+            removeFolder(url)
+        }
         if let browse { attach(browse) }
     }
 }

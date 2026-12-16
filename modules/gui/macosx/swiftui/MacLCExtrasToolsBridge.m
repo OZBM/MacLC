@@ -387,6 +387,7 @@ static const struct vlc_player_cbs kMacLCConvertPlayerCallbacks = {
     // Effects & HDR coalescing
     BOOL _effectsChangePending;
     BOOL _hdrChangePending;
+    BOOL _terminating;
 
     // Disc scan
     dispatch_queue_t _deviceScanQueue;
@@ -478,6 +479,13 @@ static const struct vlc_player_cbs kMacLCConvertPlayerCallbacks = {
 
 - (void)shutdownForTermination
 {
+    _terminating = YES;
+    for (id obs in _observers)
+        [NSNotificationCenter.defaultCenter removeObserver:obs];
+    [_observers removeAllObjects];
+    for (id obs in _workspaceObservers)
+        [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:obs];
+    [_workspaceObservers removeAllObjects];
     [self stopLogging];
     [self unregisterErrorCallback];
     if (_activeConvertJob != nil) {
@@ -686,11 +694,13 @@ static const struct vlc_player_cbs kMacLCConvertPlayerCallbacks = {
 
 - (void)scheduleEffectsChange
 {
-    if (_effectsChangePending)
+    if (_terminating || _effectsChangePending || getIntf() == NULL)
         return;
     _effectsChangePending = YES;
     dispatch_async(dispatch_get_main_queue(), ^{
         self->_effectsChangePending = NO;
+        if (self->_terminating || getIntf() == NULL)
+            return;
         if (self.effectsDidChange)
             self.effectsDidChange();
     });
@@ -790,7 +800,7 @@ static const struct vlc_player_cbs kMacLCConvertPlayerCallbacks = {
 
 - (nullable MacLCBridgeEffectValue *)effectOptionForName:(NSString *)name
 {
-    if (name.length == 0)
+    if (_terminating || getIntf() == NULL || name.length == 0)
         return nil;
 
     NSUserDefaults * const defaults = NSUserDefaults.standardUserDefaults;
@@ -1481,11 +1491,13 @@ static const struct vlc_player_cbs kMacLCConvertPlayerCallbacks = {
 
 - (void)scheduleHDRChange
 {
-    if (_hdrChangePending)
+    if (_terminating || _hdrChangePending || getIntf() == NULL)
         return;
     _hdrChangePending = YES;
     dispatch_async(dispatch_get_main_queue(), ^{
         self->_hdrChangePending = NO;
+        if (self->_terminating || getIntf() == NULL)
+            return;
         if (self.hdrTelemetryDidChange)
             self.hdrTelemetryDidChange([self currentHDRTelemetry]);
     });

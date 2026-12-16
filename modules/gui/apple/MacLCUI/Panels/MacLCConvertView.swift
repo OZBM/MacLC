@@ -259,8 +259,12 @@ public struct MacLCConvertView: View {
     @State private var sapAnnouncement = false
     @State private var sapChannelName = ""
 
-    @State private var importingSource = false
-    @State private var importingFolder = false
+    private enum ActiveImporter {
+        case source
+        case destinationFolder
+    }
+
+    @State private var activeImporter: ActiveImporter?
     @State private var showingCustomize = false
     @State private var validationMessage: String?
 
@@ -325,19 +329,25 @@ public struct MacLCConvertView: View {
             }
         }
         .fileImporter(
-            isPresented: $importingSource,
-            allowedContentTypes: [.audiovisualContent, .movie, .audio, .data]
+            isPresented: Binding(
+                get: { activeImporter != nil },
+                set: { if !$0 { activeImporter = nil } }
+            ),
+            allowedContentTypes: activeImporter == .destinationFolder
+                ? [.folder]
+                : [.audiovisualContent, .movie, .audio, .data]
         ) { result in
+            let kind = activeImporter
+            activeImporter = nil
             if case .success(let url) = result {
-                selectSource(url)
-            }
-        }
-        .fileImporter(
-            isPresented: $importingFolder,
-            allowedContentTypes: [.folder]
-        ) { result in
-            if case .success(let folder) = result {
-                destinationFolderURL = folder
+                switch kind {
+                case .source:
+                    selectSource(url)
+                case .destinationFolder:
+                    destinationFolderURL = url
+                case nil:
+                    break
+                }
             }
         }
         .dropDestination(for: URL.self) { items, _ in
@@ -414,7 +424,7 @@ public struct MacLCConvertView: View {
 
             HStack(spacing: 12) {
                 Button {
-                    importingSource = true
+                    activeImporter = .source
                 } label: {
                     Label("Choose file…", systemImage: "folder")
                 }
@@ -477,7 +487,7 @@ public struct MacLCConvertView: View {
                 }
                 TextField("File name", text: $outputFilename)
                 Button {
-                    importingFolder = true
+                    activeImporter = .destinationFolder
                 } label: {
                     Label("Choose folder…", systemImage: "folder.badge.plus")
                 }

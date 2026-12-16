@@ -29,23 +29,20 @@ private nonisolated struct WhatsNewItem: Identifiable, Sendable {
     var id: String { title }
 }
 
-/// MacLC 2.0. The tiles are the sidebar's, so the sheet speaks its language.
-private let whatsNew2: [WhatsNewItem] = [
-    WhatsNewItem(symbol: "square.grid.2x2.fill", tint: .systemIndigo,
-                 title: "A sidebar in colour",
-                 detail: "Every section has its own tile, and the same thing has the same colour everywhere: films in purple, TV in teal, YouTube in red."),
-    WhatsNewItem(symbol: "play.rectangle.on.rectangle.fill", tint: .systemOrange,
-                 title: "Timeline previews",
-                 detail: "Hover the timeline to see the scene before you jump, for every video on your Mac."),
-    WhatsNewItem(symbol: "play.tv.fill", tint: .systemTeal,
-                 title: "Watch, rebuilt",
-                 detail: "Home, Movies, TV Shows and title pages are rebuilt in SwiftUI, and scrolling keeps up with ProMotion displays."),
-    WhatsNewItem(symbol: "bolt.fill", tint: .systemGreen,
-                 title: "Steadier playback",
-                 detail: "Films opened from the Finder start sooner, the controls no longer redo their layout every second, and pausing Music or Spotify never holds up the picture."),
+/// MacLC 2.6. The tiles are the sidebar's, so the sheet speaks its language.
+private let whatsNewItems: [WhatsNewItem] = [
+    WhatsNewItem(symbol: "bolt.fill", tint: .systemIndigo,
+                 title: "Instant tab switching",
+                 detail: "Switching between sidebar sections, Watch shelves, YouTube feeds and library tabs is faster, cached on frame one, and glides in with snappy springs."),
+    WhatsNewItem(symbol: "sparkles.rectangle.stack.fill", tint: .systemTeal,
+                 title: "Deeper Liquid Glass",
+                 detail: "Morphing Liquid Glass tab bars, interactive mini player and floating controls across About, Effects, Media Information, Play Queue, Watch and YouTube."),
+    WhatsNewItem(symbol: "wrench.and.screwdriver.fill", tint: .systemGreen,
+                 title: "Stability and bug fixes",
+                 detail: "Fixes fullscreen exit and quit crashes, saves your custom equalizer and effects profiles across launches, and improves Browse bookmarks, TV seasons and Convert."),
     WhatsNewItem(symbol: "heart.fill", tint: .systemPink,
                  title: "Support MacLC",
-                 detail: "Give with PayPal without leaving the app, see what gifts unlock, and add a wish for what comes next."),
+                 detail: "Support development through Buy Me a Coffee or GitHub Sponsors and follow what gifts unlock."),
 ]
 
 private struct WhatsNewSheet: View {
@@ -68,7 +65,7 @@ private struct WhatsNewSheet: View {
                     .multilineTextAlignment(.center)
             }
             VStack(alignment: .leading, spacing: 16) {
-                ForEach(Array(whatsNew2.enumerated()), id: \.element.id) { index, item in
+                ForEach(Array(whatsNewItems.enumerated()), id: \.element.id) { index, item in
                     HStack(alignment: .top, spacing: 14) {
                         Image(nsImage: MacLCGlyphTile(item.symbol, item.tint, 34, nil))
                             .accessibilityHidden(true)
@@ -86,26 +83,29 @@ private struct WhatsNewSheet: View {
                     .offset(y: index < shown || reduceMotion ? 0 : 8)
                 }
             }
-            HStack {
-                Button("Support MacLC…", action: support)
-                    .controlSize(.large)
-                Spacer()
-                Button("Continue", action: close)
-                    .keyboardShortcut(.defaultAction)
-                    .controlSize(.large)
-                    .buttonStyle(.borderedProminent)
+            MacLCGlassGroup(spacing: 12) {
+                HStack {
+                    Button("Support MacLC…", action: support)
+                        .controlSize(.large)
+                        .maclcGlassButton()
+                    Spacer()
+                    Button("Continue", action: close)
+                        .keyboardShortcut(.defaultAction)
+                        .controlSize(.large)
+                        .maclcGlassButton(prominent: true)
+                }
             }
         }
         .padding(32)
         .frame(width: 520)
         .task {
             // The rows arrive one after the other, once.
-            for index in whatsNew2.indices {
-                withAnimation(reduceMotion ? .easeOut(duration: 0.2)
-                                           : .spring(response: 0.45, dampingFraction: 0.85)) {
+            for index in whatsNewItems.indices {
+                withAnimation(reduceMotion ? .easeOut(duration: 0.16)
+                                           : .snappy(duration: 0.32)) {
                     shown = index + 1
                 }
-                if !reduceMotion { try? await Task.sleep(for: .milliseconds(70)) }
+                if !reduceMotion { try? await Task.sleep(for: .milliseconds(55)) }
             }
         }
     }
@@ -115,32 +115,37 @@ private struct WhatsNewSheet: View {
 final class WhatsNewCenter: NSObject {
     private static let shownKey = "MacLCWhatsNewShownVersion"
 
-    /// Shows the sheet on `window` once per version that has one (2.0), or
+    /// Shows the sheet on `window` once per version that has one (2.6), or
     /// whenever MACLC_WHATS_NEW=1. Answers whether it showed.
     @discardableResult
     @objc static func presentIfNeeded(in window: NSWindow?) -> Bool {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let forced = ProcessInfo.processInfo.environment["MACLC_WHATS_NEW"] == "1"
-        guard let window, forced || (version.hasPrefix("2.0")
+        guard let window, forced || (version.hasPrefix("2.6")
               && UserDefaults.standard.string(forKey: shownKey) != version) else { return false }
         UserDefaults.standard.set(version, forKey: shownKey)
 
         let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView],
                             backing: .buffered, defer: true)
+        var openSupportAfterDismiss = false
         let close: () -> Void = { [weak panel, weak window] in
             guard let panel else { return }
             window?.endSheet(panel)
         }
         panel.contentViewController = NSHostingController(rootView: WhatsNewSheet(
-            version: version.isEmpty ? "2.0" : version,
+            version: version.isEmpty ? "2.6" : version,
             close: close,
             support: {
+                openSupportAfterDismiss = true
                 close()
-                SupportCenter.presentSheet(in: window, completion: nil)
             }))
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
-        window.beginSheet(panel)
+        window.beginSheet(panel) { [weak window] _ in
+            if openSupportAfterDismiss {
+                SupportCenter.presentSheet(in: window, completion: nil)
+            }
+        }
         return true
     }
 }

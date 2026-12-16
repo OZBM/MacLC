@@ -285,7 +285,7 @@ struct MacLCWatchContinueCard: View {
                                 .font(.title3.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 44, height: 44)
-                                .maclcGlass(in: Circle())
+                                .maclcGlass(in: Circle(), interactive: true)
                         }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous))

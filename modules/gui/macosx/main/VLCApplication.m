@@ -132,7 +132,8 @@
 - (void)terminate:(id)sender
 {
     [self activate];
-    libvlc_Quit(vlc_object_instance(_intf));
+    if (_intf != NULL)
+        libvlc_Quit(vlc_object_instance(_intf));
 
     /* A stuck input or video output can keep the core from ever finishing
      * its teardown: past this deadline, end the process anyway so Quit always

@@ -13,7 +13,8 @@
 
 <p align="center">
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="Mac用 MacLC をダウンロード" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download%20for%20Mac&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
-  <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="MacLC に寄付する" src="https://img.shields.io/badge/Donate-PayPal%20or%20card-2f343c?style=for-the-badge&logo=githubsponsors&logoColor=ff8a3d"></a>
+  <a href="https://buymeacoffee.com/ozakbm"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-2f343c?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00"></a>
+  <a href="https://github.com/sponsors/OZBM"><img alt="GitHub Sponsors で支援" src="https://img.shields.io/badge/Sponsor-GitHub-2f343c?style=for-the-badge&logo=githubsponsors&logoColor=ea4aaa"></a>
 </p>
 
 <p align="center">
@@ -207,7 +208,7 @@ MacLCに映画、番組、ストリームは一切同梱されていません。
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="MacLC をダウンロード" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
 </p>
 
-1. [最新リリース](https://github.com/OZBM/MacLC/releases/latest)から `maclc-2.0.dmg`（58.1 MB）をダウンロードします。
+1. [最新リリース](https://github.com/OZBM/MacLC/releases/latest)から `maclc-2.6.dmg`（61.4 MB）をダウンロードします。
 2. ファイルを開き、**MacLC** を **アプリケーション** にドラッグします。
 3. MacLCを開きます。初回はmacOSによって停止されるため、**完了** をクリックしてから **システム設定 › プライバシーとセキュリティ** を開き、**セキュリティ** までスクロールして「MacLC はブロックされました」の横にある **このまま開く** をクリックします。Touch IDまたはパスワードで確認してください。この操作はバージョンごとに1回だけです。
 
@@ -223,10 +224,10 @@ MacLCに映画、番組、ストリームは一切同梱されていません。
 xattr -dr com.apple.quarantine /Applications/MacLC.app
 ```
 
-お手元のファイルが公開されているものと完全に一致するか確認します（期待値はリリースページに記載されています。2.0 では `d4db26d875a18f4dec796f2dbad0bcec1e4a8a5126f9f5b921df8ba6f2c4d95f` です）：
+お手元のファイルが公開されているものと完全に一致するか確認します（期待値はリリースページに記載されています。2.6 では `a3adc40b7cbc3b350d8d4087baf7a04e9597b9c064fdc1e971b2721dae8d13fb` です）：
 
 ```bash
-shasum -a 256 ~/Downloads/maclc-2.0.dmg
+shasum -a 256 ~/Downloads/maclc-2.6.dmg
 ```
 
 もしmacOSにMacLCは「壊れているため開けません」と表示された場合は、ダウンロードが不完全です。削除してもう一度ダウンロードしてください。そのメッセージは回避しないでください。
@@ -251,10 +252,11 @@ MacLCは個人プロジェクトです。広告もサブスクリプションも
   <img src=".github/readme/donation-milestones-light.svg" width="100%" alt="寄付で実現すること：99ユーロで「このまま開く」が不要に（Apple の公証）、400ユーロで Play on TV の正式版化、900ユーロでテスト用の2台目のHDR画面、1,600ユーロでアクセシビリティの全面対応、2,500ユーロで自動アップデート機能。">
 </picture>
 
-**すべての寄付に「リクエスト権」が付いてきます。** MacLCに次に実現してほしいことを伝えるか、すでにリストにあるリクエストを後押ししてください。賛同者の多いものから優先して取り組みます。[寄付ページ](https://www.hazenstudio.com/maclc/donate/)ではPayPalまたはカードで支払うことができ、集まった総額もリアルタイムで表示されています。2.0からはアプリ内からも寄付できます。メニューの **MacLC › Support MacLC…**、またはサイドバー下部のハートから。
+MacLC は [Buy Me a Coffee](https://buymeacoffee.com/ozakbm) または [GitHub Sponsors](https://github.com/sponsors/OZBM) で支援できます。集まった総額やマイルストーンは[寄付ページ](https://www.hazenstudio.com/maclc/donate/)でリアルタイムに確認できます。アプリ内からも **MacLC › Support MacLC…** またはサイドバーの **Support MacLC** から開けます。
 
 <p align="center">
-  <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="寄付してリクエストを送る" src="https://img.shields.io/badge/Donate%20and%20make%20a%20wish-%E2%82%AC5%20%C2%B7%20%E2%82%AC15%20%C2%B7%20%E2%82%AC30%20%C2%B7%20%E2%82%AC99-e8640c?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+  <a href="https://buymeacoffee.com/ozakbm"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-e8640c?style=for-the-badge&logo=buymeacoffee&logoColor=white"></a>
+  <a href="https://github.com/sponsors/OZBM"><img alt="GitHub Sponsors で支援" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-OZBM-2f343c?style=for-the-badge&logo=githubsponsors&logoColor=ea4aaa"></a>
 </p>
 
 **お金をかけなくても、同じくらい助けになります：**
@@ -386,7 +388,7 @@ configure時は `PKG_CONFIG_PATH` の先頭に `build-deps/prefix/lib/pkgconfig`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/releases-dark.svg">
-  <img src=".github/readme/releases-light.svg" width="100%" alt="タイムライン：2026年9月22日の 1.0 から 2026年11月19日の 1.9 まで、11回のリリース。">
+  <img src=".github/readme/releases-light.svg" width="100%" alt="タイムライン：2026年9月22日の 1.0 から 2026年12月16日の 2.6 まで、14回のリリース。">
 </picture>
 
 各バージョンでの変更点は [Releases](https://github.com/OZBM/MacLC/releases) にあります。次のリリースの通知を受け取るには、このページ上部のGitHubの **Watch** ボタンをクリックし、**Custom › Releases** を選択してください。

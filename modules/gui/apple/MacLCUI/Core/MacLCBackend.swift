@@ -132,7 +132,7 @@ public struct MacLCBackend {
     }
 }
 
-public struct VideoAdjust: Hashable, Sendable {
+nonisolated public struct VideoAdjust: Hashable, Sendable, Codable {
     public var brightness = 1.0   // 0...2
     public var contrast = 1.0     // 0...2
     public var saturation = 1.0   // 0...3
@@ -141,7 +141,7 @@ public struct VideoAdjust: Hashable, Sendable {
     public init() {}
 }
 
-public struct Equalizer: Hashable, Sendable {
+nonisolated public struct Equalizer: Hashable, Sendable, Codable {
     public static let frequencies = [60, 170, 310, 600, 1_000, 3_000, 6_000, 12_000, 14_000, 16_000]
     public var preamp = 12.0              // dB, -20...20
     public var bands = Array(repeating: 0.0, count: 10)  // dB, -20...20

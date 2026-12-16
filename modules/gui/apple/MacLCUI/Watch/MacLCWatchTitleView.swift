@@ -974,6 +974,7 @@ public struct MacLCWatchTitleView: View {
                 }
                 .padding(.horizontal, sideInset)
                 .id("season-\(selectedSeason)")
+                .maclcTabContent(id: selectedSeason)
             }
         }
     }
@@ -1619,14 +1620,18 @@ struct MacLCSupportAskCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Button("Not Now", action: dismiss)
-                .maclcGlassButton()
-            Button("Support MacLC", action: support)
-                .maclcGlassButton(prominent: true)
-                .tint(.pink)
+            MacLCGlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button("Not Now", action: dismiss)
+                        .maclcGlassButton()
+                    Button("Support MacLC", action: support)
+                        .maclcGlassButton(prominent: true)
+                        .tint(.pink)
+                }
+            }
         }
         .padding(16)
-        .maclcGlass(in: RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous))
+        .maclcGlass(in: RoundedRectangle(cornerRadius: MacLCMetrics.corner, style: .continuous), interactive: true)
     }
 }
 

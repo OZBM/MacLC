@@ -115,9 +115,15 @@ struct MacLCYouTubeSectionFeedView: View {
     @State private var isLoadingMore = false
     @State private var error: YouTubeError?
     @State private var reloadToken = 0
+    @Namespace private var chipNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The last page of each feed, shown at once when the feed's view is
     /// rebuilt (switching sections) while the fresh page loads.
     private static var lastPages: [String: YouTubePage] = [:]
+
+    private static func cacheKey(section: MacLCSection, chip: HomeChip?, isSignedIn: Bool) -> String {
+        "\(section)|\(String(describing: chip))|\(isSignedIn)"
+    }
 
     private var isCompact: Bool {
         #if os(iOS)
@@ -189,19 +195,28 @@ struct MacLCYouTubeSectionFeedView: View {
             MacLCGlassGroup(spacing: 8) {
                 HStack(spacing: 8) {
                     ForEach(homeChips, id: \.self) { chip in
+                        let isSelected = activeHomeChip == chip
                         Button {
                             guard activeHomeChip != chip else { return }
-                            selectedChip = chip
+                            withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .snappy(duration: 0.20, extraBounce: 0)) {
+                                selectedChip = chip
+                            }
                             limit = 30
-                            videos = []
-                            mayHaveMore = false
+                            let key = Self.cacheKey(section: section, chip: chip, isSignedIn: store.isSignedIn)
+                            if let cached = Self.lastPages[key] {
+                                show(cached)
+                            } else {
+                                videos = []
+                                mayHaveMore = false
+                            }
                             error = nil
                         } label: {
                             Text(chip.title)
-                                .font(.subheadline.weight(.medium))
+                                .font(.subheadline.weight(isSelected ? .semibold : .medium))
                         }
-                        .maclcGlassButton(prominent: activeHomeChip == chip)
+                        .maclcGlassButton(prominent: isSelected)
                         .buttonBorderShape(.capsule)
+                        .maclcGlassID(isSelected ? "activeChip" : chip.title, in: chipNamespace)
                     }
                 }
                 .padding(.horizontal, sideInset)
@@ -465,7 +480,7 @@ struct MacLCYouTubeSectionFeedView: View {
         if requiresSignIn && !store.isSignedIn { return }
 
         let appending = limit > 30 && !currentListIsEmpty
-        let cacheKey = "\(section)|\(String(describing: activeHomeChip))|\(store.isSignedIn)"
+        let cacheKey = Self.cacheKey(section: section, chip: activeHomeChip, isSignedIn: store.isSignedIn)
         if !appending, currentListIsEmpty, let cached = Self.lastPages[cacheKey] {
             show(cached)
         } else if !appending {

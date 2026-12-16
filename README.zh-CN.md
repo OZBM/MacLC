@@ -13,7 +13,8 @@
 
 <p align="center">
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="下载 Mac 版 MacLC" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download%20for%20Mac&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
-  <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="向 MacLC 捐款" src="https://img.shields.io/badge/Donate-PayPal%20or%20card-2f343c?style=for-the-badge&logo=githubsponsors&logoColor=ff8a3d"></a>
+  <a href="https://buymeacoffee.com/ozakbm"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-2f343c?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00"></a>
+  <a href="https://github.com/sponsors/OZBM"><img alt="在 GitHub 上赞助" src="https://img.shields.io/badge/Sponsor-GitHub-2f343c?style=for-the-badge&logo=githubsponsors&logoColor=ea4aaa"></a>
 </p>
 
 <p align="center">
@@ -207,7 +208,7 @@ MacLC 不附带任何电影、剧集或流媒体源。扩展插件均为第三�
   <a href="https://github.com/OZBM/MacLC/releases/latest"><img alt="下载 MacLC" src="https://img.shields.io/github/v/release/OZBM/MacLC?display_name=tag&label=Download&style=for-the-badge&logo=apple&logoColor=white&color=e8640c"></a>
 </p>
 
-1. 从[最新发布页面](https://github.com/OZBM/MacLC/releases/latest)下载 `maclc-2.0.dmg`（58.1 MB）。
+1. 从[最新发布页面](https://github.com/OZBM/MacLC/releases/latest)下载 `maclc-2.6.dmg`（61.4 MB）。
 2. 打开它，将 **MacLC** 拖入**应用程序**。
 3. 打开 MacLC。首次打开时 macOS 会拦截：点击**完成**，然后打开**系统设置 › 隐私与安全性**，滚动到**安全性**，点击“已阻止使用 MacLC”旁边的**仍要打开**，再用 Touch ID 或密码确认。每个版本只需操作这一次。
 
@@ -223,10 +224,10 @@ MacLC 不附带任何电影、剧集或流媒体源。扩展插件均为第三�
 xattr -dr com.apple.quarantine /Applications/MacLC.app
 ```
 
-核对你下载的文件与发布版本完全一致（预期值见发布页面；2.0 版本为 `d4db26d875a18f4dec796f2dbad0bcec1e4a8a5126f9f5b921df8ba6f2c4d95f`）：
+核对你下载的文件与发布版本完全一致（预期值见发布页面；2.6 版本为 `a3adc40b7cbc3b350d8d4087baf7a04e9597b9c064fdc1e971b2721dae8d13fb`）：
 
 ```bash
-shasum -a 256 ~/Downloads/maclc-2.0.dmg
+shasum -a 256 ~/Downloads/maclc-2.6.dmg
 ```
 
 如果 macOS 提示 MacLC“已损坏，无法打开”，说明下载不完整：请将其删除并重新下载，切勿绕过该提示。
@@ -251,10 +252,11 @@ MacLC 是一个个人项目：无广告、无订阅、没有数据可卖。捐�
   <img src=".github/readme/donation-milestones-light.svg" width="100%" alt="捐款解锁目标：99 欧元，告别“仍要打开”（完成 Apple 公证）；400 欧元，Play on TV 结束测试转正；900 欧元，购入第二块 HDR 屏幕用于测试；1,600 欧元，全面适配辅助功能；2,500 欧元，支持应用自动更新。">
 </picture>
 
-**每份心意都附带一个心愿。** 告诉我你希望 MacLC 接下来做什么，或者支持列表中已有的心愿：支持人数最多的心愿优先开发。可在[捐款页面](https://www.hazenstudio.com/maclc/donate/)使用 PayPal 或银行卡支付，页面实时显示已筹总额。从 2.0 起，也可以直接在应用内捐款：菜单 **MacLC › Support MacLC…**，或侧边栏底部的爱心按钮。
+你可以通过 [Buy Me a Coffee](https://buymeacoffee.com/ozakbm) 或 [GitHub Sponsors](https://github.com/sponsors/OZBM) 支持 MacLC，并在[捐款页面](https://www.hazenstudio.com/maclc/donate/)实时查看已筹总额与目标进度。也可以直接在应用内打开支持页面：菜单 **MacLC › Support MacLC…**，或侧边栏的 **Support MacLC**。
 
 <p align="center">
-  <a href="https://www.hazenstudio.com/maclc/donate/"><img alt="捐款并许下心愿" src="https://img.shields.io/badge/Donate%20and%20make%20a%20wish-%E2%82%AC5%20%C2%B7%20%E2%82%AC15%20%C2%B7%20%E2%82%AC30%20%C2%B7%20%E2%82%AC99-e8640c?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+  <a href="https://buymeacoffee.com/ozakbm"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-e8640c?style=for-the-badge&logo=buymeacoffee&logoColor=white"></a>
+  <a href="https://github.com/sponsors/OZBM"><img alt="在 GitHub 上赞助" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-OZBM-2f343c?style=for-the-badge&logo=githubsponsors&logoColor=ea4aaa"></a>
 </p>
 
 **手头不便？以下方式同样很有帮助：**
@@ -386,7 +388,7 @@ extras/package/macosx/make-release.sh --samples ~/Movies/maclc-samples
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/releases-dark.svg">
-  <img src=".github/readme/releases-light.svg" width="100%" alt="时间线：从 2026 年 9 月 22 日的 1.0 到 2026 年 11 月 19 日的 1.9，共十一个版本。">
+  <img src=".github/readme/releases-light.svg" width="100%" alt="时间线：从 2026 年 9 月 22 日的 1.0 到 2026 年 12 月 16 日的 2.6，共十四个版本。">
 </picture>
 
 每个版本的更新内容见 [Releases](https://github.com/OZBM/MacLC/releases)。若想获知下一版本的消息，请点击本页顶部的 GitHub **Watch** 按钮，然后选择 **Custom › Releases**。

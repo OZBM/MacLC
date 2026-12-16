@@ -257,6 +257,7 @@ public struct MacLCMediaInfoView: View {
 
     @State private var selectedTab: Tab = .general
     @State private var draft = MediaMetadata()
+    @State private var baseline = MediaMetadata()
     @State private var importingArtwork = false
     @State private var copiedLocation = false
     @State private var expandedStreams: Set<CodecStreamInfo.ID> = []
@@ -270,7 +271,7 @@ public struct MacLCMediaInfoView: View {
     }
 
     private var hasUnsavedChanges: Bool {
-        draft != store.metadata
+        draft != baseline
     }
 
     private var errorPresented: Binding<Bool> {
@@ -282,13 +283,10 @@ public struct MacLCMediaInfoView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            Picker("Section", selection: $selectedTab) {
-                ForEach(availableTabs) { tab in
-                    Text(tab.rawValue).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            MacLCGlassTabBar(
+                items: availableTabs.map { .init(value: $0, title: $0.rawValue) },
+                selection: $selectedTab
+            )
             .padding(.horizontal, MacLCMetrics.sideInset)
             .padding(.vertical, 10)
 
@@ -304,6 +302,7 @@ public struct MacLCMediaInfoView: View {
                     statisticsTab
                 }
             }
+            .maclcTabContent(id: selectedTab)
         }
         .navigationTitle(draft.title.isEmpty ? "Media information" : draft.title)
         .toolbar {
@@ -313,7 +312,7 @@ public struct MacLCMediaInfoView: View {
             if selectedTab == .general {
                 if hasUnsavedChanges {
                     ToolbarItem(placement: .automatic) {
-                        Button("Revert") { draft = store.metadata }
+                        Button("Revert") { draft = baseline }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -336,17 +335,30 @@ public struct MacLCMediaInfoView: View {
         }
         .onAppear {
             store.load(item: item)
+            baseline = store.metadata
             draft = store.metadata
             expandedStreams = Set(store.streams.map(\.id))
             if store.statisticsAvailable {
                 store.startStatisticsUpdates()
             }
         }
+        .onChange(of: item?.id) { _, _ in
+            store.load(item: item)
+            baseline = store.metadata
+            draft = store.metadata
+        }
         .onDisappear {
             store.stopStatisticsUpdates()
         }
         .onChange(of: store.metadata) { _, updated in
-            draft = updated
+            let wasClean = (draft == baseline)
+            let previousArtwork = baseline.artworkURL
+            baseline = updated
+            if wasClean {
+                draft = updated
+            } else if draft.artworkURL == previousArtwork {
+                draft.artworkURL = updated.artworkURL
+            }
         }
         .onChange(of: store.streams) { _, updated in
             expandedStreams.formUnion(updated.map(\.id))
@@ -562,6 +574,9 @@ public struct MacLCMediaInfoView: View {
 
     private func save() {
         store.saveMetadata(draft)
+        if store.lastError == nil {
+            baseline = draft
+        }
     }
 
     private func bindingForStream(_ id: CodecStreamInfo.ID) -> Binding<Bool> {

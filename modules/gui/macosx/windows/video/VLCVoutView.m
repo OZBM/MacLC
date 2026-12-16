@@ -73,6 +73,10 @@
 - (void)dealloc
 {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+    if (p_scrollTimer != nil) {
+        [p_scrollTimer invalidate];
+        p_scrollTimer = nil;
+    }
     [_hotkeysController cancelComparing];
 
     vlc_mutex_lock(&_mutex);
@@ -129,6 +133,10 @@
                                                       name:NSWindowDidResignKeyNotification
                                                     object:self.window];
     }
+    if (newWindow == nil && p_scrollTimer != nil) {
+        [p_scrollTimer invalidate];
+        p_scrollTimer = nil;
+    }
     [_hotkeysController cancelComparing];
 }
 
@@ -161,10 +169,11 @@
     // dispatch the event async to prevent potential deadlock 
     // with video output's RenderPicture's display lock
     dispatch_async(_eventQueue, ^{
-        if (self->_wnd == NULL) {
-            return;
+        vlc_mutex_lock(&self->_mutex);
+        if (self->_wnd != NULL) {
+            vlc_window_ReportSize(self->_wnd, bounds.size.width, bounds.size.height);
         }
-        vlc_window_ReportSize(self->_wnd, bounds.size.width, bounds.size.height);
+        vlc_mutex_unlock(&self->_mutex);
     });
     [super layout];
 }

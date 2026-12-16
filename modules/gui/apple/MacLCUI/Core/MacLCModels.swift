@@ -213,7 +213,7 @@ nonisolated public struct SettingSection: Identifiable, Hashable, Sendable {
     }
 }
 
-nonisolated public enum SettingValue: Hashable, Sendable {
+nonisolated public enum SettingValue: Hashable, Sendable, Codable {
     case bool(Bool), int(Int), double(Double), string(String)
 }
 

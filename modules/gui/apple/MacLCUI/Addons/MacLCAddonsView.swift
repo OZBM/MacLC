@@ -138,15 +138,14 @@ public struct MacLCAddonsView: View {
                 sectionHeader("Discover", count: nil)
                 Spacer()
                 if store.catalogs.count > 1 {
-                    Picker("Catalog", selection: $catalogID) {
-                        ForEach(store.catalogs) { Text($0.name).tag($0.id) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    MacLCGlassTabBar(
+                        items: store.catalogs.map { .init(value: $0.id, title: $0.name) },
+                        selection: $catalogID
+                    )
                 }
             }
             discoverContent
+                .maclcTabContent(id: catalogID)
         }
     }
 

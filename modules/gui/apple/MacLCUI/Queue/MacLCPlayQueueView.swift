@@ -79,20 +79,24 @@ public struct MacLCPlayQueueView: View {
     }
 
     private nonisolated struct IndexedItem: Identifiable, Sendable {
+        let key: String
         let index: Int
         let item: MediaItem
-        var id: Int { index }
+        var id: String { key }
     }
 
     private var indexedDisplayedItems: [IndexedItem] {
         let query = app.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var occurrences: [String: Int] = [:]
         return queue.items.enumerated().compactMap { index, item in
+            let count = occurrences[item.id, default: 0]
+            occurrences[item.id] = count + 1
             guard query.isEmpty
                     || item.title.localizedStandardContains(query)
                     || (item.displaySubtitle?.localizedStandardContains(query) ?? false) else {
                 return nil
             }
-            return IndexedItem(index: index, item: item)
+            return IndexedItem(key: "\(item.id)#\(count)", index: index, item: item)
         }
     }
 
@@ -133,6 +137,7 @@ public struct MacLCPlayQueueView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .maclcTabContent(id: selectedTab)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if selectedTab == .queue {
@@ -203,13 +208,10 @@ public struct MacLCPlayQueueView: View {
     private var headerBar: some View {
         VStack(spacing: 8) {
             if availableTabs.count > 1 {
-                Picker("Queue view", selection: $selectedTab) {
-                    ForEach(availableTabs, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                MacLCGlassTabBar(
+                    items: availableTabs.map { .init(value: $0, title: $0.rawValue) },
+                    selection: $selectedTab
+                )
                 .accessibilityLabel("Queue view")
             }
 
@@ -341,9 +343,10 @@ public struct MacLCPlayQueueView: View {
         ScrollViewReader { proxy in
             queueList
                 .onChange(of: queue.currentIndex) { _, newIndex in
-                    if let newIndex, queue.items.indices.contains(newIndex) {
-                        withAnimation {
-                            proxy.scrollTo(newIndex, anchor: .center)
+                    if let newIndex,
+                       let match = indexedDisplayedItems.first(where: { $0.index == newIndex }) {
+                        withAnimation(.snappy(duration: 0.22)) {
+                            proxy.scrollTo(match.key, anchor: .center)
                         }
                     }
                 }
@@ -357,7 +360,7 @@ public struct MacLCPlayQueueView: View {
         return List(selection: $selection) {
             ForEach(indexedDisplayedItems) { entry in
                 queueRowView(index: entry.index, item: entry.item)
-                    .tag(entry.id)
+                    .tag(entry.index)
             }
             .onMove(perform: moveAction)
             .onDelete { offsets in

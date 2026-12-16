@@ -57,6 +57,16 @@ extension View {
         maclcGlass(in: Capsule(), interactive: interactive)
     }
 
+    /// Associates a floating glass shape with a morphing namespace on macOS and iOS.
+    @ViewBuilder
+    public func maclcGlassID<ID: Hashable & Sendable>(_ id: ID, in namespace: Namespace.ID) -> some View {
+        #if os(visionOS)
+        self
+        #else
+        glassEffectID(id, in: namespace)
+        #endif
+    }
+
     /// The glass button style; `prominent` for the one primary action of a view.
     @ViewBuilder
     public func maclcGlassButton(prominent: Bool = false) -> some View {
@@ -108,6 +118,81 @@ public struct MacLCGlassGroup<Content: View>: View {
         #else
         GlassEffectContainer(spacing: spacing) { content }
         #endif
+    }
+}
+
+/// Morphing Liquid Glass tab bar for sub-tabs inside screens and panels.
+public struct MacLCGlassTabBar<TabValue: Hashable & Sendable>: View {
+    public struct Item: Identifiable, Sendable {
+        public let value: TabValue
+        public let title: String
+        public let symbol: String?
+        public var id: TabValue { value }
+
+        public init(value: TabValue, title: String, symbol: String? = nil) {
+            self.value = value
+            self.title = title
+            self.symbol = symbol
+        }
+    }
+
+    let items: [Item]
+    @Binding var selection: TabValue
+    @Namespace private var glassNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(items: [Item], selection: Binding<TabValue>) {
+        self.items = items
+        self._selection = selection
+    }
+
+    public var body: some View {
+        MacLCGlassGroup(spacing: 6) {
+            HStack(spacing: 4) {
+                ForEach(items) { item in
+                    let isSelected = selection == item.value
+                    Button {
+                        guard selection != item.value else { return }
+                        withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .snappy(duration: 0.22, extraBounce: 0)) {
+                            selection = item.value
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            if let symbol = item.symbol {
+                                Image(systemName: symbol)
+                                    .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                            }
+                            Text(item.title)
+                                .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(isSelected ? .primary : .secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .frame(minHeight: MacLCMetrics.hitTarget)
+                        .contentShape(Capsule())
+                        .background {
+                            if isSelected {
+                                #if os(visionOS)
+                                Capsule()
+                                    .fill(.regularMaterial)
+                                    .matchedGeometryEffect(id: "selectedTab", in: glassNamespace)
+                                #else
+                                Color.clear
+                                    .maclcGlassCapsule(interactive: true)
+                                    .maclcGlassID("selectedTab", in: glassNamespace)
+                                #endif
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .maclcHover()
+                    .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+            .padding(3)
+        }
+        .background(.quaternary.opacity(0.45), in: Capsule())
     }
 }
 

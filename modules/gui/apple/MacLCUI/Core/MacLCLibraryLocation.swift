@@ -47,6 +47,10 @@ public final class MacLCLibraryLocation: NSObject {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private nonisolated(unsafe) var activeScopedURL: URL?
+    @ObservationIgnored private var cachedStandardizedRootComponents: [String]?
+    @ObservationIgnored private var cachedResolvedRootComponents: [String]?
+    @ObservationIgnored private var kindCache: [URL: Kind?] = [:]
+    @ObservationIgnored private var underShowsCache: [URL: Bool] = [:]
 
     #if os(macOS)
     private static let bookmarkCreation: URL.BookmarkCreationOptions = [.withSecurityScope]
@@ -81,6 +85,7 @@ public final class MacLCLibraryLocation: NSObject {
             activeScopedURL = resolved
         }
         url = resolved
+        updateCachedRootComponents(for: resolved)
         defaults.set(Self.cleanPath(resolved), forKey: Self.pathKey)
 
         if isStale, let refreshed = try? resolved.bookmarkData(options: Self.bookmarkCreation) {
@@ -117,6 +122,19 @@ public final class MacLCLibraryLocation: NSObject {
         activeScopedURL = didStartScope ? url : nil
         adoptedScope = true
         self.url = url
+        updateCachedRootComponents(for: url)
+    }
+
+    private func updateCachedRootComponents(for root: URL?) {
+        kindCache.removeAll(keepingCapacity: true)
+        underShowsCache.removeAll(keepingCapacity: true)
+        guard let root, root.isFileURL else {
+            cachedStandardizedRootComponents = nil
+            cachedResolvedRootComponents = nil
+            return
+        }
+        cachedStandardizedRootComponents = root.standardizedFileURL.pathComponents
+        cachedResolvedRootComponents = root.resolvingSymlinksInPath().standardizedFileURL.pathComponents
     }
 
     /// Folder for a movie: `<root>/Movies/<Title> (<Year>)`, omitting `(<Year>)` when no 4-digit year exists.
@@ -170,21 +188,39 @@ public final class MacLCLibraryLocation: NSObject {
     /// Classifies a file URL by where it sits under the library root (`Movies/...` or `TV Shows/<Show>/...`).
     public func kind(of fileURL: URL) -> Kind? {
         guard let root = url, root.isFileURL, fileURL.isFileURL else { return nil }
-        let rootComponents = root.resolvingSymlinksInPath().standardizedFileURL.pathComponents
-        let fileComponents = fileURL.resolvingSymlinksInPath().standardizedFileURL.pathComponents
-        guard fileComponents.count > rootComponents.count,
-              fileComponents.starts(with: rootComponents) else {
-            return nil
+        if let cached = kindCache[fileURL] {
+            return cached
         }
+        let result = computeKind(of: fileURL, root: root)
+        if kindCache.count > 4096 {
+            kindCache.removeAll(keepingCapacity: true)
+        }
+        kindCache[fileURL] = result
+        return result
+    }
 
-        let relative = Array(fileComponents.dropFirst(rootComponents.count))
+    private func computeKind(of fileURL: URL, root: URL) -> Kind? {
+        let stdRoot = cachedStandardizedRootComponents ?? root.standardizedFileURL.pathComponents
+        let stdFile = fileURL.standardizedFileURL.pathComponents
+        let relative: ArraySlice<String>
+        if stdFile.count > stdRoot.count, stdFile.starts(with: stdRoot) {
+            relative = stdFile.dropFirst(stdRoot.count)
+        } else {
+            let resolvedRoot = cachedResolvedRootComponents ?? root.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+            let resolvedFile = fileURL.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+            guard resolvedFile.count > resolvedRoot.count,
+                  resolvedFile.starts(with: resolvedRoot) else {
+                return nil
+            }
+            relative = resolvedFile.dropFirst(resolvedRoot.count)
+        }
         guard let topFolder = relative.first else { return nil }
 
         if topFolder == Self.moviesFolderName, relative.count >= 2 {
             return .movie
         }
         if topFolder == Self.showsFolderName, relative.count >= 3 {
-            return .episode(show: relative[1])
+            return .episode(show: relative[relative.index(after: relative.startIndex)])
         }
         return nil
     }
@@ -192,9 +228,24 @@ public final class MacLCLibraryLocation: NSObject {
     /// Whether `fileURL` sits anywhere inside `<root>/TV Shows`.
     func isUnderTVShows(_ fileURL: URL) -> Bool {
         guard let root = url, root.isFileURL, fileURL.isFileURL else { return false }
-        let rootComponents = root.resolvingSymlinksInPath().standardizedFileURL.pathComponents + [Self.showsFolderName]
-        let fileComponents = fileURL.resolvingSymlinksInPath().standardizedFileURL.pathComponents
-        return fileComponents.count > rootComponents.count && fileComponents.starts(with: rootComponents)
+        if let cached = underShowsCache[fileURL] {
+            return cached
+        }
+        let stdShows = (cachedStandardizedRootComponents ?? root.standardizedFileURL.pathComponents) + [Self.showsFolderName]
+        let stdFile = fileURL.standardizedFileURL.pathComponents
+        let result: Bool
+        if stdFile.count > stdShows.count, stdFile.starts(with: stdShows) {
+            result = true
+        } else {
+            let resolvedShows = (cachedResolvedRootComponents ?? root.resolvingSymlinksInPath().standardizedFileURL.pathComponents) + [Self.showsFolderName]
+            let resolvedFile = fileURL.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+            result = resolvedFile.count > resolvedShows.count && resolvedFile.starts(with: resolvedShows)
+        }
+        if underShowsCache.count > 4096 {
+            underShowsCache.removeAll(keepingCapacity: true)
+        }
+        underShowsCache[fileURL] = result
+        return result
     }
 
     // MARK: - Helpers

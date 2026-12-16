@@ -25,7 +25,7 @@ import Foundation
 /// Asks now and then when a film or series page opens, never at every one: not
 /// in the first three days nor the first three pages, then at most once a week
 /// and every fourth page, and even then only two times in five; three times in
-/// all, ever. Never for a year after a gift made in the app, never when
+/// all, ever. Never for a year after Buy Me a Coffee or GitHub Sponsors was opened from the app, never when
 /// switched off in Settings.
 nonisolated enum SupportNudge {
     static let enabledKey = "MacLCSupportPromptEnabled"

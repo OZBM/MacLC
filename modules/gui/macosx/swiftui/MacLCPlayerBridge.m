@@ -79,6 +79,7 @@
     NSMutableArray<id> *_observers;
     BOOL _playerChangePending;
     BOOL _queueChangePending;
+    BOOL _terminating;
 }
 
 - (VLCPlayQueueController *)queue { return VLCMain.sharedInstance.playQueueController; }
@@ -110,8 +111,18 @@
         for (NSString *name in queueNames)
             [_observers addObject:[center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
                                                   usingBlock:^(NSNotification *note) { [weakSelf scheduleQueueChange]; }]];
+        [_observers addObject:[center addObserverForName:NSApplicationWillTerminateNotification object:nil queue:NSOperationQueue.mainQueue
+                                              usingBlock:^(NSNotification * __unused note) { [weakSelf handleTermination]; }]];
     }
     return self;
+}
+
+- (void)handleTermination
+{
+    _terminating = YES;
+    for (id observer in _observers)
+        [NSNotificationCenter.defaultCenter removeObserver:observer];
+    [_observers removeAllObjects];
 }
 
 - (void)dealloc
@@ -124,11 +135,13 @@
  * sends a dozen); one callback per run loop turn is enough. */
 - (void)schedulePlayerChange
 {
-    if (_playerChangePending)
+    if (_terminating || _playerChangePending || getIntf() == NULL)
         return;
     _playerChangePending = YES;
     dispatch_async(dispatch_get_main_queue(), ^{
         self->_playerChangePending = NO;
+        if (self->_terminating || getIntf() == NULL)
+            return;
         if (self.playerDidChange)
             self.playerDidChange();
     });
@@ -136,11 +149,13 @@
 
 - (void)scheduleQueueChange
 {
-    if (_queueChangePending)
+    if (_terminating || _queueChangePending || getIntf() == NULL)
         return;
     _queueChangePending = YES;
     dispatch_async(dispatch_get_main_queue(), ^{
         self->_queueChangePending = NO;
+        if (self->_terminating || getIntf() == NULL)
+            return;
         if (self.queueDidChange)
             self.queueDidChange();
     });

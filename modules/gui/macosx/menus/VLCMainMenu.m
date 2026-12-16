@@ -172,6 +172,18 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
     [self releaseRepresentedObjects:[NSApp mainMenu]];
 }
 
+- (void)applicationWillTerminate:(NSNotification *)notification
+{
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    self.fileMenu.delegate = nil;
+    self.controlsMenu.delegate = nil;
+    self.audioMenu.delegate = nil;
+    self.videoMenu.delegate = nil;
+    self.subtitlesMenu.delegate = nil;
+    _subtitlePositionMenu.delegate = nil;
+    _secondSubtitlePositionMenu.delegate = nil;
+}
+
 - (void)awakeFromNib
 {
     _playQueueController = VLCMain.sharedInstance.playQueueController;
@@ -305,6 +317,10 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
     [self updateLibraryPlayQueueMode];
 
     NSNotificationCenter *notificationCenter = NSNotificationCenter.defaultCenter;
+    [notificationCenter addObserver:self
+                           selector:@selector(applicationWillTerminate:)
+                               name:NSApplicationWillTerminateNotification
+                             object:nil];
     [notificationCenter addObserver:self
                            selector:@selector(refreshVoutDeviceMenu:)
                                name:NSApplicationDidChangeScreenParametersNotification
@@ -825,6 +841,9 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (void)mediaItemChanged:(NSNotification *)notification
 {
+    if (getIntf() == NULL) {
+        return;
+    }
     _secondarySubtitleTrackID = nil;
     [self updateTrackHandlingMenus:notification];
     [self updateRateControls:notification];
@@ -840,6 +859,9 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (void)rebuildAoutMenu
 {
+    if (getIntf() == NULL) {
+        return;
+    }
     audio_output_t *p_aout = [_playerController mainAudioOutput];
     if (!p_aout) {
         return;
@@ -860,12 +882,18 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (void)voutListChanged:(NSNotification *)aNotification
 {
+    if (getIntf() == NULL) {
+        return;
+    }
     [self rebuildVoutMenu];
     [self updateVideoSubmenuEnablement];
 }
 
 - (void)rebuildVoutMenu
 {
+    if (getIntf() == NULL) {
+        return;
+    }
     vout_thread_t *p_vout = [_playerController videoOutputThreadForKeyWindow];
     if (!p_vout) {
         return;
@@ -904,6 +932,11 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (void)refreshVoutDeviceMenu:(NSNotification *)notification
 {
+    intf_thread_t * const p_intf = getIntf();
+    if (p_intf == NULL) {
+        return;
+    }
+
     NSMenu *submenu = _screenMenu;
     [submenu removeAllItems];
 
@@ -928,12 +961,15 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
         [menuItem setEnabled: YES];
         [menuItem setTarget: self];
     }
-    [[submenu itemWithTag: var_InheritInteger(getIntf(), "macosx-vdev")] setState: NSControlStateValueOn];
+    [[submenu itemWithTag: var_InheritInteger(p_intf, "macosx-vdev")] setState: NSControlStateValueOn];
     [self updateVideoSubmenuEnablement];
 }
 
 - (void)updateSubtitlesMenu:(NSNotification *)notification
 {
+    if (getIntf() == NULL) {
+        return;
+    }
     const BOOL enabled = [self validateUserInterfaceItem:self.openSubtitleFile];
     const NSUInteger subtitleTrackCount = _playerController.subtitleTracks.count;
     const BOOL hasSubtitleTracks = subtitleTrackCount > 0;
@@ -1699,6 +1735,9 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (void)updateSubtitlePositionMenuStates
 {
+    if (getIntf() == NULL) {
+        return;
+    }
     const int64_t currentMargin = config_GetInt("sub-margin");
     for (NSMenuItem * const item in _subtitlePositionMenu.itemArray) {
         item.state = (item.tag == currentMargin) ? NSControlStateValueOn : NSControlStateValueOff;
@@ -2008,9 +2047,7 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (IBAction)openDonate:(id)sender
 {
-    NSURL *url = [NSURL URLWithString: MacLCWebsiteURLString];
-
-    [NSWorkspace.sharedWorkspace openURL: url];
+    [self showSupport:sender];
 }
 
 - (IBAction)showDetachedAudioWindow:(id)sender
@@ -2391,6 +2428,9 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
+    if (getIntf() == NULL) {
+        return;
+    }
     if (menu == _subtitlesMenu) {
         [self updateSubtitlesMenu:nil];
     } else if (menu == _subtitlePositionMenu || menu == _secondSubtitlePositionMenu) {
@@ -2400,6 +2440,9 @@ static NSString *SubtitleTrackID(VLCTrackMetaData *track)
 
 - (void)menuWillOpen:(NSMenu *)menu
 {
+    if (getIntf() == NULL) {
+        return;
+    }
     [_rendererMenuController startRendererDiscoveries];
     [_rendererMenuController updateRendererMenuItemEnablement];
 
