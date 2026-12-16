@@ -83,6 +83,43 @@ final class MacLCShellHost: NSObject {
         showWindow()
     }
 
+    // The macOS plugin plays in a separate window without the portable
+    // track popover. Present the same controls and share the same store.
+    private var subtitlePanel: NSPanel?
+
+    @objc func showSubtitleOptions() {
+        if subtitlePanel == nil {
+            let view = MacLCSubtitleOptionsView().environment(app.player)
+            let panel = NSPanel(contentViewController: NSHostingController(rootView: view))
+            panel.title = String(localized: "Subtitle Options")
+            panel.isReleasedWhenClosed = false
+            panel.isFloatingPanel = true
+            panel.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+            panel.center()
+            subtitlePanel = panel
+        }
+        subtitlePanel?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Keep the native presets and the shared style in sync, including on relaunch.
+    @objc func syncSubtitleStyle(textScale: Int, persist: Bool) {
+        var style = app.player.subtitleStyle
+        style.textScale = textScale
+        style.primaryAtTop = MacLCConfigGetInt("primary-sub-alignment", -1) == SubtitleAlignment.top.rawValue
+        style.primaryMargin = Int(MacLCConfigGetInt("sub-margin", 0))
+        style.secondaryAlignment = SubtitleAlignment(
+            rawValue: Int(MacLCConfigGetInt("secondary-sub-alignment", -1))) ?? .aboveFirst
+        style.secondaryMargin = Int(MacLCConfigGetInt("secondary-sub-margin", 100))
+        style.color = Int(MacLCConfigGetInt("freetype-color", 0xFFFFFF))
+        style.outline = Int(MacLCConfigGetInt("freetype-outline-thickness", 4))
+        style.backgroundOpacity = Int(MacLCConfigGetInt("freetype-background-opacity", 0))
+        if persist {
+            app.player.rememberSubtitleStyle(style)
+        } else {
+            app.player.subtitleStyle = style
+        }
+    }
+
     @objc func focusSearch() {
         showWindow()
         guard let window else { return }

@@ -80,8 +80,8 @@ static int SubMarginCallback( vlc_object_t *, char const *,
                               vlc_value_t, vlc_value_t, void * );
 static int SecondarySubMarginCallback( vlc_object_t *, char const *,
                                        vlc_value_t, vlc_value_t, void * );
-static int SecondarySubAlignmentCallback( vlc_object_t *, char const *,
-                                          vlc_value_t, vlc_value_t, void * );
+static int SubAlignmentCallback( vlc_object_t *, char const *,
+                                 vlc_value_t, vlc_value_t, void * );
 static int ViewpointCallback( vlc_object_t *, char const *,
                               vlc_value_t, vlc_value_t, void * );
 static int Stereo3DCallback( vlc_object_t *, char const *,
@@ -342,13 +342,17 @@ void vout_CreateVars( vout_thread_t *p_vout )
     var_Create( p_vout, "sub-margin",
                 VLC_VAR_INTEGER | VLC_VAR_DOINHERIT | VLC_VAR_ISCOMMAND );
 
+    var_Create( p_vout, "primary-sub-alignment",
+                VLC_VAR_INTEGER | VLC_VAR_DOINHERIT | VLC_VAR_ISCOMMAND );
+    var_AddCallback( p_vout, "primary-sub-alignment", SubAlignmentCallback, NULL );
+
     /* Add secondary-sub-margin variable (dual subtitles) */
     var_Create( p_vout, "secondary-sub-margin",
                 VLC_VAR_INTEGER | VLC_VAR_DOINHERIT | VLC_VAR_ISCOMMAND );
     var_AddCallback( p_vout, "secondary-sub-margin", SecondarySubMarginCallback, NULL );
     var_Create( p_vout, "secondary-sub-alignment",
                 VLC_VAR_INTEGER | VLC_VAR_DOINHERIT | VLC_VAR_ISCOMMAND );
-    var_AddCallback( p_vout, "secondary-sub-alignment", SecondarySubAlignmentCallback, NULL );
+    var_AddCallback( p_vout, "secondary-sub-alignment", SubAlignmentCallback, NULL );
 
     /* Mouse coordinates */
     var_Create( p_vout, "mouse-button-down", VLC_VAR_INTEGER );
@@ -407,6 +411,7 @@ void vout_IntfReinit( vout_thread_t *p_vout )
     /* !Warn those will trigger also vlc_player_vout_OSDCallback and
         cause unwanted OSD on vout start. Filter out it there. */
     var_TriggerCallback( p_vout, "sub-margin" );
+    var_TriggerCallback( p_vout, "primary-sub-alignment" );
     var_TriggerCallback( p_vout, "secondary-sub-margin" );
     var_TriggerCallback( p_vout, "secondary-sub-alignment" );
 
@@ -418,8 +423,9 @@ void vout_IntfDeinit(vlc_object_t *obj)
 {
     var_DelCallback(obj, "viewpoint", ViewpointCallback, NULL);
     var_DelCallback(obj, "sub-margin", SubMarginCallback, NULL);
+    var_DelCallback(obj, "primary-sub-alignment", SubAlignmentCallback, NULL);
     var_DelCallback(obj, "secondary-sub-margin", SecondarySubMarginCallback, NULL);
-    var_DelCallback(obj, "secondary-sub-alignment", SecondarySubAlignmentCallback, NULL);
+    var_DelCallback(obj, "secondary-sub-alignment", SubAlignmentCallback, NULL);
     var_DelCallback(obj, "sub-filter", SubFilterCallback, NULL);
     var_DelCallback(obj, "sub-source", SubSourceCallback, NULL);
     var_DelCallback(obj, "video-filter", VideoFilterCallback, NULL);
@@ -834,13 +840,15 @@ static int SecondarySubMarginCallback( vlc_object_t *p_this, char const *psz_cmd
     return VLC_SUCCESS;
 }
 
-static int SecondarySubAlignmentCallback( vlc_object_t *p_this, char const *psz_cmd,
+static int SubAlignmentCallback( vlc_object_t *p_this, char const *psz_cmd,
                               vlc_value_t oldval, vlc_value_t newval, void *p_data)
 {
     vout_thread_t *p_vout = (vout_thread_t *)p_this;
-    VLC_UNUSED(psz_cmd); VLC_UNUSED(oldval); VLC_UNUSED(p_data);
+    VLC_UNUSED(oldval); VLC_UNUSED(p_data);
 
-    vout_ChangeSpuSecondaryAlignment(p_vout, newval.i_int);
+    const enum vlc_vout_order order = !strcmp(psz_cmd, "primary-sub-alignment")
+                                    ? VLC_VOUT_ORDER_PRIMARY : VLC_VOUT_ORDER_SECONDARY;
+    vout_ChangeSpuChannelAlignment(p_vout, order, newval.i_int);
     return VLC_SUCCESS;
 }
 

@@ -46,12 +46,16 @@ public struct MacLCSubtitleOptionsView: View {
 
         Form {
             Section("First Subtitle") {
+                Picker("Position", selection: styleBinding(\.primaryAtTop)) {
+                    Text("Bottom").tag(false)
+                    Text("Top").tag(true)
+                }
                 EffectSliderRow(
-                    title: "Height",
-                    value: intSliderBinding(\.margin, in: 0...300),
+                    title: style.primaryAtTop ? "Top Inset" : "Height",
+                    value: intSliderBinding(\.primaryMargin, in: 0...300),
                     range: 0...300,
                     step: 10,
-                    formattedValue: "\(style.margin) px"
+                    formattedValue: "\(style.primaryMargin) px"
                 )
             }
 

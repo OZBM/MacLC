@@ -84,6 +84,7 @@ struct subtitle_position_cache
     struct {
         unsigned original_width;
         unsigned original_height;
+        unsigned scale_height;
         unsigned visible_width;
         unsigned visible_height;
         bool b_in_window;
@@ -119,10 +120,11 @@ struct spu_private_t {
         int height;
     } crop;                                                  /**< cropping */
 
-    int margin;                        /**< force position of a subpicture */
+    int primary_alignment;         /**< Override for relative primary subtitles */
+    int margin;                    /**< Vertical offset in display pixels */
     /**
      * Move the secondary subtitles vertically.
-     * Note: Primary sub margin is applied to all sub tracks and is absolute.
+     * Bottom offsets are shared by both tracks. A top inset is primary only.
      * Secondary sub margin is not absolute to enable overlap detection.
      */
     int secondary_margin;
@@ -684,7 +686,7 @@ static struct subtitle_position_cache *subtitles_positions_FindRelativeRegion(
 static void subtitles_positions_AddRelativeRegion(subtitles_positions_vector *subs,
                                           const subpicture_t *subpic,
                                           const subpicture_region_t *region,
-                                          const spu_area_t *area,
+                                          const spu_area_t *area, unsigned scale_height,
                                           struct subtitle_position_cache *write)
 {
     if (area->width <= 0 && area->height <= 0)
@@ -707,6 +709,7 @@ static void subtitles_positions_AddRelativeRegion(subtitles_positions_vector *su
     // Set cache invalidation key values
     write->key.original_width = subpic->i_original_picture_width;
     write->key.original_height = subpic->i_original_picture_height;
+    write->key.scale_height = scale_height;
     write->key.visible_width = region->fmt.i_visible_width;
     write->key.visible_height = region->fmt.i_visible_height;
     write->key.b_in_window = region->b_in_window;
@@ -990,6 +993,7 @@ static struct subpicture_region_rendered *SpuRenderRegion(spu_t *spu,
                             subpicture_t *subpic,
                             enum vlc_vout_order channel_order,
                             subpicture_region_t *region,
+                            const struct subtitle_position_cache *cached,
                             const spu_scale_t scale_size, bool apply_scale,
                             const vlc_fourcc_t *chroma_list,
                             const unsigned output_x, const unsigned output_y,
@@ -1022,25 +1026,53 @@ static struct subpicture_region_rendered *SpuRenderRegion(spu_t *spu,
     /* Compute the margin which is expressed in destination pixel unit
      * The margin is applied only to subtitle and when no forced crop is
      * requested (dvd menu).
-     * Note: Margin will also be applied to secondary subtitles if they exist
-     * to ensure that overlap does not occur. */
+     * The normal bottom offset moves both tracks together. A top inset
+     * moves only relative primary cues, never the OSD or authored positions. */
+    const bool primary = channel_order == VLC_VOUT_ORDER_PRIMARY &&
+                         subpic->b_subtitle && !region->b_absolute;
+    const bool top = sys->primary_alignment >= 0 &&
+                     (sys->primary_alignment & SUBPICTURE_ALIGN_TOP);
     int y_margin = 0;
-    if (!crop_requested && subpic->b_subtitle)
+    if (!crop_requested && subpic->b_subtitle && !top)
         y_margin = apply_scale ? spu_invscale_h(sys->margin, scale_size) : sys->margin;
+
+    /* A track-specific offset is included in overlap detection and the
+     * cached position. Recompute it on resize to keep the inset in pixels. */
+    if (cached && cached->key.scale_height != scale_size.h &&
+        (top || channel_order == VLC_VOUT_ORDER_SECONDARY))
+        cached = NULL;
 
     /* Place the picture
      * We compute the position in the rendered size */
 
     int i_align;
-    if (channel_order == VLC_VOUT_ORDER_SECONDARY && sys->secondary_alignment >= 0)
+    if (primary && sys->primary_alignment >= 0)
+        i_align = sys->primary_alignment;
+    else if (channel_order == VLC_VOUT_ORDER_SECONDARY && sys->secondary_alignment >= 0)
         i_align = sys->secondary_alignment;
     else
         i_align = region->i_align;
 
-    SpuRegionPlace(&x_offset, &y_offset,
-                   subpic, region, i_align);
+    /* Keep the decoder's relative coordinates intact so switching the
+     * alignment back never uses cached absolute x/y as decoder offsets. */
+    if (cached)
+    {
+        x_offset = cached->x;
+        y_offset = cached->y;
+    }
+    else
+        SpuRegionPlace(&x_offset, &y_offset, subpic, region, i_align);
 
-    if (channel_order == VLC_VOUT_ORDER_SECONDARY)
+    if (!cached && primary && top && !crop_requested)
+    {
+        /* Window-relative text already carries the decoder's bottom
+         * padding. Anchor the top inset to the window edge instead of
+         * adding that padding again. Keep the cue intact for Bottom. */
+        if (region->b_in_window)
+            y_offset = 0;
+        y_offset += spu_invscale_h(sys->margin, scale_size);
+    }
+    else if (!cached && channel_order == VLC_VOUT_ORDER_SECONDARY)
     {
         int secondary_margin =
             apply_scale ? spu_invscale_h(sys->secondary_margin, scale_size) : sys->secondary_margin;
@@ -1067,7 +1099,7 @@ static struct subpicture_region_rendered *SpuRenderRegion(spu_t *spu,
                                 apply_scale ? scale_size : spu_scale_unit());
 
     /* Handle overlapping subtitles when possible */
-    if (subpic->b_subtitle && !region->b_absolute)
+    if (!cached && subpic->b_subtitle && !region->b_absolute)
         SpuAreaFixOverlap(dst_area, subtitle_area, subtitle_area_count,
                           i_align);
 
@@ -1428,10 +1460,7 @@ static vlc_render_subpicture *SpuRenderSubpictures(spu_t *spu,
         const unsigned i_original_width = subpic->i_original_picture_width;
         const unsigned i_original_height = subpic->i_original_picture_height;
 
-        /* Render all regions
-         * We always transform non absolute subtitle into absolute one on the
-         * first rendering to allow good subtitle overlap support.
-         */
+        /* Cache relative subtitle positions after resolving overlaps. */
         vlc_spu_regions_foreach(region, &subpic->regions) {
             spu_area_t area;
 
@@ -1499,30 +1528,13 @@ static vlc_render_subpicture *SpuRenderSubpictures(spu_t *spu,
             /* Check scale validity */
             assert(scale.w != 0 && scale.h != 0);
 
-            bool cached_is_in_window;
-            int cached_alignment;
-            subpicture_t forced_subpic = *subpic;
             struct subtitle_position_cache *cache_pos = NULL;
             if (subpic->b_subtitle && !region->b_absolute)
-            {
-                cache_pos =
-                    subtitles_positions_FindRelativeRegion(&sys->subs_pos, subpic, region);
-                if (cache_pos != NULL)
-                {
-                    region->i_x = cache_pos->x;
-                    region->i_y = cache_pos->y;
-                    cached_is_in_window = region->b_in_window;
-                    cached_alignment = region->i_align;
-                    region->i_align = SUBPICTURE_ALIGN_TOP | SUBPICTURE_ALIGN_LEFT;
-                    region->b_absolute = true;
-                    region->b_in_window = true;
-                }
-            }
+                cache_pos = subtitles_positions_FindRelativeRegion(&sys->subs_pos, subpic, region);
 
-            /* */
             output_last_ptr = SpuRenderRegion(spu, &area,
-                            &forced_subpic, entry->channel_order,
-                            region, scale, !external_scale,
+                            subpic, entry->channel_order,
+                            region, cache_pos, scale, !external_scale,
                             chroma_list,
                             output_x, output_y, output_width, output_height,
                             subtitle_area, subtitle_area_count,
@@ -1536,15 +1548,6 @@ static vlc_render_subpicture *SpuRenderSubpictures(spu_t *spu,
                 output_last_ptr->place.y += video_position->y;
             }
 
-            if (cache_pos != NULL)
-            {
-                region->b_absolute = false;
-                region->b_in_window = cached_is_in_window;
-                region->i_align = cached_alignment;
-                assert(area.x == cache_pos->x);
-                assert(area.y == cache_pos->y);
-            }
-
             vlc_vector_push(&output->regions, output_last_ptr);
 
             if (subpic->b_subtitle) {
@@ -1554,7 +1557,8 @@ static vlc_render_subpicture *SpuRenderSubpictures(spu_t *spu,
                 {
                     if (!external_scale)
                         area = spu_area_unscaled(area, scale);
-                    subtitles_positions_AddRelativeRegion(&sys->subs_pos, subpic, region, &area, cache_pos);
+                    subtitles_positions_AddRelativeRegion(&sys->subs_pos, subpic, region,
+                                                          &area, scale.h, cache_pos);
                 }
             }
         }
@@ -1964,6 +1968,7 @@ spu_t *spu_Create(vlc_object_t *object, vout_thread_t *vout)
     /* Initialize private fields */
     vlc_mutex_init(&sys->lock);
 
+    sys->primary_alignment = var_InheritInteger(spu, "primary-sub-alignment");
     sys->margin = var_InheritInteger(spu, "sub-margin");
     sys->secondary_margin = var_InheritInteger(spu, "secondary-sub-margin");
 
@@ -2489,12 +2494,20 @@ void spu_ChangeFilters(spu_t *spu, const char *filters)
     vlc_mutex_unlock(&sys->lock);
 }
 
-void spu_ChangeSecondaryAlignment(spu_t *spu, int alignment)
+void spu_ChangeChannelOrderAlignment(spu_t *spu, enum vlc_vout_order order,
+                                     int alignment)
 {
     spu_private_t *sys = container_of(spu, spu_private_t, spu);
 
     vlc_mutex_lock(&sys->lock);
-    sys->secondary_alignment = alignment;
+    int *current = order == VLC_VOUT_ORDER_PRIMARY ? &sys->primary_alignment
+                                                   : &sys->secondary_alignment;
+    if (*current != alignment)
+    {
+        *current = alignment;
+        /* Reposition even a cue that was already on screen. */
+        vlc_vector_clear(&sys->subs_pos);
+    }
     vlc_mutex_unlock(&sys->lock);
 }
 
@@ -2507,9 +2520,14 @@ void spu_ChangeChannelOrderMargin(spu_t *spu, enum vlc_vout_order order,
     switch (order)
     {
         case VLC_VOUT_ORDER_PRIMARY:
+            if (sys->margin != margin && sys->primary_alignment >= 0 &&
+                (sys->primary_alignment & SUBPICTURE_ALIGN_TOP))
+                vlc_vector_clear(&sys->subs_pos);
             sys->margin = margin;
             break;
         case VLC_VOUT_ORDER_SECONDARY:
+            if (sys->secondary_margin != margin)
+                vlc_vector_clear(&sys->subs_pos);
             sys->secondary_margin = margin;
             break;
         default:
