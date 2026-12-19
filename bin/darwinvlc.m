@@ -291,11 +291,8 @@ int main(int i_argc, const char *ppsz_argv[])
     if (lang_pref) {
         if (CFGetTypeID(lang_pref) == CFStringGetTypeID()) {
             char *lang = FromCFString(lang_pref, kCFStringEncodingUTF8);
-            if (strncmp(lang, "auto", 4)) {
-                char tmp[11];
-                snprintf(tmp, 11, "LANG=%s", lang);
-                putenv(tmp);
-            }
+            if (lang != NULL && strcmp(lang, "auto") != 0)
+                setenv("LANG", lang, 1);
             free(lang);
         }
         CFRelease(lang_pref);

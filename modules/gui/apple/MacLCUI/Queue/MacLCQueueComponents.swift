@@ -156,11 +156,11 @@ extension MacLCDemoBackend: ResumePromptBackend {
 extension QueueSortKey {
     public var title: String {
         switch self {
-        case .title: "Title"
-        case .artist: "Artist"
-        case .album: "Album"
-        case .duration: "Duration"
-        case .url: "URL"
+        case .title: String(localized: "Title")
+        case .artist: String(localized: "Artist")
+        case .album: String(localized: "Album")
+        case .duration: String(localized: "Duration")
+        case .url: String(localized: "URL")
         }
     }
 }
@@ -168,9 +168,9 @@ extension QueueSortKey {
 extension RepeatMode {
     public var title: String {
         switch self {
-        case .off: "Off"
-        case .all: "All"
-        case .one: "One"
+        case .off: String(localized: "Off")
+        case .all: String(localized: "All")
+        case .one: String(localized: "One")
         }
     }
 

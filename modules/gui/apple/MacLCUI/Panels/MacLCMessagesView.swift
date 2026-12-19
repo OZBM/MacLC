@@ -46,10 +46,10 @@ public enum LogVerbosity: Int, CaseIterable, Identifiable, Comparable, Sendable 
 
     public var title: String {
         switch self {
-        case .error: "Error"
-        case .warning: "Warning"
-        case .info: "Info"
-        case .debug: "Debug"
+        case .error: String(localized: "Error")
+        case .warning: String(localized: "Warning")
+        case .info: String(localized: "Info")
+        case .debug: String(localized: "Debug")
         }
     }
 

@@ -795,7 +795,14 @@ EXTRA_DIST += \
 	gui/macosx/Resources/sv.lproj/InfoPlist.strings \
 	gui/macosx/Resources/tr.lproj/InfoPlist.strings \
 	gui/macosx/Resources/uk.lproj/InfoPlist.strings \
-	gui/macosx/Resources/zh-Hans.lproj/InfoPlist.strings
+	gui/macosx/Resources/zh-Hans.lproj/AppKit.strings \
+	gui/macosx/Resources/zh-Hans.lproj/InfoPlist.strings \
+	gui/macosx/Resources/zh-Hans.lproj/Localizable.strings \
+	gui/macosx/Resources/zh-Hans.lproj/Settings.strings \
+	gui/macosx/Resources/zh-Hant.lproj/AppKit.strings \
+	gui/macosx/Resources/zh-Hant.lproj/InfoPlist.strings \
+	gui/macosx/Resources/zh-Hant.lproj/Localizable.strings \
+	gui/macosx/Resources/zh-Hant.lproj/Settings.strings
 
 if ENABLE_MACOSX_UI
 dist_libmacosx_plugin_la_DATA = $(libmacosx_plugin_la_RES)

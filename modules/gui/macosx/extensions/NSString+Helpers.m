@@ -49,6 +49,24 @@ NSString *const kVLCMediaVideoTSFolder = @"VIDEO_TS";
 NSString *const kVLCMediaBDMVFolder = @"BDMV";
 NSString *const kVLCMediaUnknown = @"Unknown";
 
+NSString *MacLCAppKitTranslation(const char *key, const char *fallback)
+{
+    return [NSBundle.mainBundle localizedStringForKey:toNSStr(key) value:toNSStr(fallback) table:@"AppKit"];
+}
+
+NSString *MacLCLocalizedString(const char *key)
+{
+    if (key == NULL || *key == '\0')
+        return @"";
+
+    return VLCSubstituteBrandNames(MacLCAppKitTranslation(key, vlc_gettext(key)));
+}
+
+NSString *MacLCLocalizedPlural(const char *key, const char *plural, unsigned long count)
+{
+    return MacLCAppKitTranslation(count == 1 ? key : plural, vlc_ngettext(key, plural, count));
+}
+
 @implementation NSString (Helpers)
 
 + (BOOL)equalOrBothNil:(nullable NSString *)firstString

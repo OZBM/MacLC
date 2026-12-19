@@ -1,0 +1,11 @@
+/* Localized versions of Info.plist keys */
+
+"NSCameraUsageDescription" = "MacLC 需要取用相機，才能播放擷取的視訊。";
+"NSMicrophoneUsageDescription" = "MacLC 需要取用麥克風，才能播放擷取的音訊。";
+"NSAppleEventsUsageDescription" = "MacLC 需要暫停和繼續其他媒體播放器的播放。";
+"NSDesktopFolderUsageDescription" = "MacLC 需要取用「桌面」資料夾，才能開啟其中的媒體檔案。";
+"NSDocumentsFolderUsageDescription" = "MacLC 需要取用「文件」資料夾，才能開啟其中的媒體檔案。";
+"NSDownloadsFolderUsageDescription" = "MacLC 需要取用「下載項目」資料夾，才能開啟其中的媒體檔案。";
+"NSNetworkVolumesUsageDescription" = "MacLC 需要取用網路卷宗，才能開啟其中的媒體檔案。";
+"NSRemovableVolumesUsageDescription" = "MacLC 需要取用卸除式卷宗，才能開啟其中的媒體檔案。";
+"NSLocalNetworkUsageDescription" = "MacLC 會在區域網路中尋找媒體伺服器、共享資料夾和 Chromecast 裝置。";

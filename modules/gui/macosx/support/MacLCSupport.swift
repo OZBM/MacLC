@@ -86,11 +86,11 @@ private nonisolated struct SupportMilestone: Sendable {
     let title: String
 
     static let all = [
-        SupportMilestone(euros: 99, title: "No more “Open Anyway”: Apple notarisation"),
-        SupportMilestone(euros: 400, title: "Play on TV out of beta"),
-        SupportMilestone(euros: 900, title: "A second HDR screen for testing"),
-        SupportMilestone(euros: 1_600, title: "A full accessibility pass"),
-        SupportMilestone(euros: 2_500, title: "An app that updates itself"),
+        SupportMilestone(euros: 99, title: String(localized: "No more “Open Anyway”: Apple notarisation")),
+        SupportMilestone(euros: 400, title: String(localized: "Play on TV out of beta")),
+        SupportMilestone(euros: 900, title: String(localized: "A second HDR screen for testing")),
+        SupportMilestone(euros: 1_600, title: String(localized: "A full accessibility pass")),
+        SupportMilestone(euros: 2_500, title: String(localized: "An app that updates itself")),
     ]
 
     static func next(after raisedCents: Int) -> SupportMilestone? {

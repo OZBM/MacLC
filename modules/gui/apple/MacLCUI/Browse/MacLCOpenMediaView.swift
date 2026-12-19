@@ -180,11 +180,11 @@ public struct MacLCOpenMediaView: View {
 
         public var title: String {
             switch self {
-            case .file: "File"
-            case .network: "Network"
+            case .file: String(localized: "File")
+            case .network: String(localized: "Network")
             #if os(macOS)
-            case .disc: "Disc"
-            case .capture: "Capture"
+            case .disc: String(localized: "Disc")
+            case .capture: String(localized: "Capture")
             #endif
             }
         }

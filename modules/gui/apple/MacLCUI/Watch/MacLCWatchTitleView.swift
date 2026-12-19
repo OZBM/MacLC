@@ -636,15 +636,15 @@ public struct MacLCWatchTitleView: View {
                 }
 
                 if let directors = meta?.directors, !directors.isEmpty {
-                    peopleGroup(label: "Directed by", names: directors, role: .director)
+                    peopleGroup(label: String(localized: "Directed by"), names: directors, role: .director)
                 }
 
                 if let writers = meta?.writers, !writers.isEmpty {
-                    peopleGroup(label: "Written by", names: writers, role: .writer)
+                    peopleGroup(label: String(localized: "Written by"), names: writers, role: .writer)
                 }
 
                 if let cast = meta?.cast, !cast.isEmpty {
-                    peopleGroup(label: "Starring", names: cast, role: .actor)
+                    peopleGroup(label: String(localized: "Starring"), names: cast, role: .actor)
                 }
             }
         }
@@ -1267,7 +1267,7 @@ private struct MacLCWatchSceneViewer: View {
                 HStack {
                     navigationButton(
                         symbol: "chevron.left",
-                        label: "Previous Scene",
+                        label: String(localized: "Previous Scene"),
                         enabled: canGoPrevious,
                         shortcut: .leftArrow,
                         action: goPrevious
@@ -1275,7 +1275,7 @@ private struct MacLCWatchSceneViewer: View {
                     Spacer()
                     navigationButton(
                         symbol: "chevron.right",
-                        label: "Next Scene",
+                        label: String(localized: "Next Scene"),
                         enabled: canGoNext,
                         shortcut: .rightArrow,
                         action: goNext

@@ -32,17 +32,17 @@ private nonisolated struct WhatsNewItem: Identifiable, Sendable {
 /// MacLC 2.6. The tiles are the sidebar's, so the sheet speaks its language.
 private let whatsNewItems: [WhatsNewItem] = [
     WhatsNewItem(symbol: "bolt.fill", tint: .systemIndigo,
-                 title: "Instant tab switching",
-                 detail: "Switching between sidebar sections, Watch shelves, YouTube feeds and library tabs is faster, cached on frame one, and glides in with snappy springs."),
+                 title: String(localized: "Instant tab switching"),
+                 detail: String(localized: "Switching between sidebar sections, Watch shelves, YouTube feeds and library tabs is faster, cached on frame one, and glides in with snappy springs.")),
     WhatsNewItem(symbol: "sparkles.rectangle.stack.fill", tint: .systemTeal,
-                 title: "Deeper Liquid Glass",
-                 detail: "Morphing Liquid Glass tab bars, interactive mini player and floating controls across About, Effects, Media Information, Play Queue, Watch and YouTube."),
+                 title: String(localized: "Deeper Liquid Glass"),
+                 detail: String(localized: "Morphing Liquid Glass tab bars, interactive mini player and floating controls across About, Effects, Media Information, Play Queue, Watch and YouTube.")),
     WhatsNewItem(symbol: "wrench.and.screwdriver.fill", tint: .systemGreen,
-                 title: "Stability and bug fixes",
-                 detail: "Fixes fullscreen exit and quit crashes, saves your custom equalizer and effects profiles across launches, and improves Browse bookmarks, TV seasons and Convert."),
+                 title: String(localized: "Stability and bug fixes"),
+                 detail: String(localized: "Fixes fullscreen exit and quit crashes, saves your custom equalizer and effects profiles across launches, and improves Browse bookmarks, TV seasons and Convert.")),
     WhatsNewItem(symbol: "heart.fill", tint: .systemPink,
-                 title: "Support MacLC",
-                 detail: "Support development through Buy Me a Coffee or GitHub Sponsors and follow what gifts unlock."),
+                 title: String(localized: "Support MacLC"),
+                 detail: String(localized: "Support development through Buy Me a Coffee or GitHub Sponsors and follow what gifts unlock.")),
 ]
 
 private struct WhatsNewSheet: View {

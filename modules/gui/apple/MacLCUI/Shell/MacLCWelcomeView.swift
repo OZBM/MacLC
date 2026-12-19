@@ -50,7 +50,7 @@ public struct MacLCWelcomeView: View {
 
     private var defaultLocationTitle: String {
         #if os(macOS)
-        return "Use Movies › MacLC"
+        return String(localized: "Use Movies › MacLC")
         #elseif os(visionOS)
         return "Use On My \(UIDevice.current.model)"
         #else

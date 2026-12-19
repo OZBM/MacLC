@@ -69,8 +69,8 @@ final class MacLCPluginAddonsBackend: AddonsBackend {
     func fetchAddon(at address: String) async throws -> AddonInfo {
         guard let transportURL = MacLCAddonStore.transportURL(forAddress: address) else {
             throw AddonError(
-                title: "That address doesn't look right",
-                detail: "Paste the add-on's install link: it usually ends in manifest.json or starts with stremio://."
+                title: String(localized: "That address doesn't look right"),
+                detail: String(localized: "Paste the add-on's install link: it usually ends in manifest.json or starts with stremio://.")
             )
         }
         let pending = PendingRequest<AddonInfo>()
@@ -176,27 +176,27 @@ final class MacLCPluginAddonsBackend: AddonsBackend {
         if let nsError = error as NSError? {
             if let host = MacLCAddonsUnresolvedHost(nsError) {
                 return AddonError(
-                    title: "Couldn't reach \(host)",
-                    detail: "Check the address and your internet connection, then try again."
+                    title: String(localized: "Couldn't reach \(host)"),
+                    detail: String(localized: "Check the address and your internet connection, then try again.")
                 )
             }
             if nsError.domain == MacLCAddonsErrorDomain {
                 switch nsError.code {
                 case MacLCAddonsError.badAddress.rawValue:
                     return AddonError(
-                        title: "That address doesn't look right",
-                        detail: "Paste the add-on's install link: it usually ends in manifest.json or starts with stremio://."
+                        title: String(localized: "That address doesn't look right"),
+                        detail: String(localized: "Paste the add-on's install link: it usually ends in manifest.json or starts with stremio://.")
                     )
                 case MacLCAddonsError.httpStatus.rawValue:
                     let status = (nsError.userInfo["status"] as? NSNumber)?.intValue ?? 0
                     return AddonError(
                         title: status > 0 ? "The server answered with error \(status)" : "The server isn't responding",
-                        detail: "Check the address or try again in a moment."
+                        detail: String(localized: "Check the address or try again in a moment.")
                     )
                 case MacLCAddonsError.notAnAddon.rawValue, MacLCAddonsError.badResponse.rawValue:
                     return AddonError(
-                        title: "Not a MacLC add-on",
-                        detail: "This address didn't return a valid add-on manifest."
+                        title: String(localized: "Not a MacLC add-on"),
+                        detail: String(localized: "This address didn't return a valid add-on manifest.")
                     )
                 default:
                     break
@@ -205,18 +205,18 @@ final class MacLCPluginAddonsBackend: AddonsBackend {
             if nsError.domain == NSURLErrorDomain {
                 if nsError.code == NSURLErrorTimedOut {
                     return AddonError(
-                        title: "The server took too long to respond",
-                        detail: "Check your internet connection and try again."
+                        title: String(localized: "The server took too long to respond"),
+                        detail: String(localized: "Check your internet connection and try again.")
                     )
                 }
                 return AddonError(
-                    title: "Couldn't reach the add-on",
-                    detail: "Check your internet connection and try again."
+                    title: String(localized: "Couldn't reach the add-on"),
+                    detail: String(localized: "Check your internet connection and try again.")
                 )
             }
         }
         return AddonError(
-            title: "Couldn't read this add-on",
+            title: String(localized: "Couldn't read this add-on"),
             detail: error?.localizedDescription ?? "This address didn't return a valid add-on manifest."
         )
     }
