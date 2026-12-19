@@ -620,7 +620,7 @@
 "Not Set" = "未设置";
 "Nothing is playing" = "没有播放任何内容";
 "Nothing is playing, so there is no frame rate to work from yet." = "没有任何内容正在播放，因此还没有可用的帧速率。";
-"Nothing playing" = "没有在玩";
+"Nothing playing" = "未在播放";
 "Number of clones" = "克隆数量";
 "Off" = "关";
 "Off. The display scales videos smaller than the window." = "关闭。显示屏将视频缩放得小于窗口。";
@@ -690,7 +690,7 @@
 "Play on This Mac" = "在这台 Mac 上播放";
 "Play Queue" = "播放队列";
 "Play Queue is Empty" = "播放队列为空";
-"Play SDR video in HDR" = "播放 HDR 中的 SDR 视频";
+"Play SDR video in HDR" = "以 HDR 播放 SDR 视频";
 "Play SDR Video in HDR" = "以 HDR 播放 SDR 视频";
 "Playback" = "播放";
 "Playback of \"%@\" will continue at %@" = "“%@”的回放将从 %@ 继续";
@@ -701,14 +701,14 @@
 "Playback speed depends on how many other people are sharing it at that moment." = "播放速度取决于当时有多少其他人正在分享它。";
 "Playback time" = "播放时间";
 "Played buffers" = "已播放的缓冲";
-"Player" = "玩家";
+"Player" = "播放器";
 "Playing" = "播放";
 "Playing %@ %@" = "播放 %@ %@";
 "Playing %@ as %@ · %@." = "将 %@ 播放为 %@ · %@。";
 "Playing %u fps as %u fps." = "将 %u fps 播放为 %u fps。";
 "Playing %u fps as %u fps. Click for the switch and its settings, or hold Option and click to switch it off." = "将 %u fps 播放为 %u fps。点按开关及其设置，或按住 Option 并点按将其关闭。";
-"Playing in %@" = "玩%@";
-"Playing in %@. Click for HDR options." = "在%@中播放。点按 HDR 选项。";
+"Playing in %@" = "正在以 %@ 播放";
+"Playing in %@. Click for HDR options." = "正在以 %@ 播放。点按查看 HDR 选项。";
 "Playing in HDR with %@. Click for options, Option-click to turn off." = "与%@一起在 HDR 中播放。点按查看选项，按住 Option 键点按以关闭。";
 "Playing on %@" = "正在 %@ 上播放";
 "Playing on AirPlay" = "正在通过 AirPlay 播放";

@@ -388,7 +388,7 @@
 "Labels" = "標籤";
 "Language" = "語言";
 "Larger items" = "較大的物品";
-"Last played" = "上次玩過";
+"Last played" = "上次播放";
 "Late frames" = "晚幀";
 "Left: %lld px" = "左：%lld 畫素";
 "Less" = "少";
@@ -548,7 +548,7 @@
 "Open media…" = "開放媒體……";
 "Open Network URL…" = "開啟網路網址…";
 "Open or connect" = "開啟或連線";
-"Open player" = "開放玩家";
+"Open player" = "開啟播放器";
 "Open Playlist" = "開啟播放列表";
 "Open RTP/UDP Stream" = "開啟 RTP/UDP 串流";
 "Open RTP/UDP Stream…" = "開啟 RTP/UDP 流…";
@@ -592,7 +592,7 @@
 "Play Queue" = "播放佇列";
 "Play queue" = "播放佇列";
 "Play queue options" = "播放佇列選項";
-"Play season" = "打賽季";
+"Play season" = "播放本季";
 "Play selected" = "播放所選內容";
 "Play Trailer" = "播放預告片";
 "Play Trailer %lld" = "播放預告片 %lld";

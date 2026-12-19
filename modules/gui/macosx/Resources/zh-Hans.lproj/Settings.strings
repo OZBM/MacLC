@@ -299,7 +299,7 @@
 "Place a playback control menu icon in the macOS menu bar." = "在 macOS 菜单栏中放置播放控制菜单图标。";
 "Play queue and notifications" = "播放队列和通知";
 "Play queue tracks in randomized sequence by default." = "默认情况下以随机顺序播放队列曲目。";
-"Play SDR video in HDR" = "播放 HDR 中的 SDR 视频";
+"Play SDR video in HDR" = "以 HDR 播放 SDR 视频";
 "Play/Pause" = "播放/暂停";
 "Playback" = "播放";
 "Playback behavior" = "播放行为";
