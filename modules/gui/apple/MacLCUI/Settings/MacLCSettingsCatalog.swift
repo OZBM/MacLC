@@ -42,7 +42,31 @@ public enum MacLCSettingsCatalog {
         subtitlesSection,
         inputAndCodecsSection,
         shortcutsSection,
-    ]
+    ].map { section in
+        var localizedSection = section
+        localizedSection.title = localized(section.title)
+        localizedSection.groups = section.groups.map { group in
+            var localizedGroup = group
+            localizedGroup.title = group.title.map(localized)
+            localizedGroup.settings = group.settings.map { setting in
+                var localizedSetting = setting
+                localizedSetting.title = localized(setting.title)
+                localizedSetting.help = setting.help.map(localized)
+                if case let .choice(choices) = setting.kind {
+                    localizedSetting.kind = .choice(choices.map { choice in
+                        .init(value: choice.value, label: localized(choice.label))
+                    })
+                }
+                return localizedSetting
+            }
+            return localizedGroup
+        }
+        return localizedSection
+    }
+
+    nonisolated private static func localized(_ key: String) -> String {
+        Bundle.main.localizedString(forKey: key, value: nil, table: "Settings")
+    }
 
     /// Default value for every option in `sections`, used when a backend has no
     /// explicit stored value yet or when resetting a single shortcut.
@@ -258,6 +282,14 @@ public enum MacLCSettingsCatalog {
 
     // MARK: - General
 
+    private static var interfaceLanguageHelp: String {
+        #if os(macOS)
+        "Choose the display language for menus, labels, and dialogs. Reopen MacLC to apply the change."
+        #else
+        "Choose the display language for menus, labels, and dialogs."
+        #endif
+    }
+
     public static let generalSection = SettingSection(
         id: "general",
         title: "General",
@@ -267,7 +299,7 @@ public enum MacLCSettingsCatalog {
                 SettingDescriptor(
                     id: "language",
                     title: "Interface language",
-                    help: "Choose the display language for menus, labels, and dialogs.",
+                    help: interfaceLanguageHelp,
                     kind: .choice([
                         .init(value: "auto", label: "System default"),
                         .init(value: "en", label: "English"),
@@ -279,7 +311,7 @@ public enum MacLCSettingsCatalog {
                         .init(value: "it", label: "Italiano"),
                         .init(value: "ja", label: "日本語"),
                         .init(value: "zh_CN", label: "简体中文"),
-                        .init(value: "zh_TW", label: "正體中文"),
+                        .init(value: "zh_TW", label: "繁體中文"),
                         .init(value: "nl", label: "Nederlands"),
                         .init(value: "pt_PT", label: "Português"),
                         .init(value: "pt_BR", label: "Português Brasileiro"),

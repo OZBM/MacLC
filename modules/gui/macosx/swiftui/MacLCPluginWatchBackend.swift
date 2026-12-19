@@ -163,8 +163,8 @@ final class MacLCPluginWatchBackend: WatchBackend {
     func titles(in catalog: WatchCatalog, genre: String?, skip: Int) async throws -> [WatchTitle] {
         guard let native = nativeCatalog(for: catalog) else {
             throw WatchError(
-                title: "Catalog unavailable",
-                detail: "This catalog is no longer available from your installed add-ons."
+                title: String(localized: "Catalog unavailable"),
+                detail: String(localized: "This catalog is no longer available from your installed add-ons.")
             )
         }
         let pending = PendingWatchRequest<[WatchTitle]>()
@@ -898,27 +898,27 @@ final class MacLCPluginWatchBackend: WatchBackend {
         if let nsError = error as NSError? {
             if let host = MacLCAddonsUnresolvedHost(nsError) {
                 return WatchError(
-                    title: "Couldn't reach \(host)",
-                    detail: "Check your internet connection and try again."
+                    title: String(localized: "Couldn't reach \(host)"),
+                    detail: String(localized: "Check your internet connection and try again.")
                 )
             }
             if nsError.domain == MacLCAddonsErrorDomain {
                 switch nsError.code {
                 case MacLCAddonsError.badAddress.rawValue:
                     return WatchError(
-                        title: "That address doesn't look right",
-                        detail: "Check the add-on's address in Settings and try again."
+                        title: String(localized: "That address doesn't look right"),
+                        detail: String(localized: "Check the add-on's address in Settings and try again.")
                     )
                 case MacLCAddonsError.httpStatus.rawValue:
                     let status = (nsError.userInfo["status"] as? NSNumber)?.intValue ?? 0
                     return WatchError(
                         title: status > 0 ? "The server answered with error \(status)" : "The server isn't responding",
-                        detail: "Try again in a moment."
+                        detail: String(localized: "Try again in a moment.")
                     )
                 case MacLCAddonsError.notAnAddon.rawValue, MacLCAddonsError.badResponse.rawValue:
                     return WatchError(
-                        title: "Couldn't read the add-on's response",
-                        detail: "This add-on returned data MacLC couldn't understand."
+                        title: String(localized: "Couldn't read the add-on's response"),
+                        detail: String(localized: "This add-on returned data MacLC couldn't understand.")
                     )
                 default:
                     break
@@ -928,24 +928,24 @@ final class MacLCPluginWatchBackend: WatchBackend {
                 switch nsError.code {
                 case NSURLErrorTimedOut:
                     return WatchError(
-                        title: "The server took too long to respond",
-                        detail: "Check your internet connection and try again."
+                        title: String(localized: "The server took too long to respond"),
+                        detail: String(localized: "Check your internet connection and try again.")
                     )
                 case NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost:
                     return WatchError(
-                        title: "No internet connection",
-                        detail: "Connect to the internet and try again."
+                        title: String(localized: "No internet connection"),
+                        detail: String(localized: "Connect to the internet and try again.")
                     )
                 default:
                     return WatchError(
-                        title: "Couldn't reach the add-on",
-                        detail: "Check your internet connection and try again."
+                        title: String(localized: "Couldn't reach the add-on"),
+                        detail: String(localized: "Check your internet connection and try again.")
                     )
                 }
             }
         }
         return WatchError(
-            title: "Couldn't load this right now",
+            title: String(localized: "Couldn't load this right now"),
             detail: error?.localizedDescription ?? "Try again in a moment."
         )
     }

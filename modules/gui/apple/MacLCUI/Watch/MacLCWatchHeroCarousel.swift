@@ -274,11 +274,11 @@ struct MacLCWatchHeroView: View {
 
     private var chevrons: some View {
         HStack {
-            chevronButton("chevron.left", label: "Previous featured title") {
+            chevronButton("chevron.left", label: String(localized: "Previous featured title")) {
                 advance(by: -1)
             }
             Spacer()
-            chevronButton("chevron.right", label: "Next featured title") {
+            chevronButton("chevron.right", label: String(localized: "Next featured title")) {
                 advance(by: 1)
             }
         }

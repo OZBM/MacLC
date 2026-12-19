@@ -11,6 +11,8 @@ endif
 pseudo-bundle:
 	$(MKDIR_P) $(top_builddir)/bin/Contents/Resources/
 	$(LN_S) -nf $(abs_top_builddir)/modules/gui/macosx/UI $(top_builddir)/bin/Contents/Resources/Base.lproj
+	$(LN_S) -nf $(abs_top_srcdir)/modules/gui/macosx/Resources/zh-Hans.lproj $(top_builddir)/bin/Contents/Resources/zh-Hans.lproj
+	$(LN_S) -nf $(abs_top_srcdir)/modules/gui/macosx/Resources/zh-Hant.lproj $(top_builddir)/bin/Contents/Resources/zh-Hant.lproj
 	$(LN_S) -nf $(abs_top_builddir)/modules/gui/macosx/Resources/Assets.car $(top_builddir)/bin/Contents/Resources/Assets.car
 	$(LN_S) -nf $(abs_top_builddir)/share/macosx/Info.plist $(top_builddir)/bin/Contents/Info.plist
 	test -z "$(CONTRIB_DIR)" || $(LN_S) -nf $(CONTRIB_DIR)/Frameworks
@@ -26,7 +28,8 @@ macos-install:
 # MacLC.app for packaging and giving it to your friends
 # use package-macosx to get a nice dmg
 # (Info.plist is listed so edits to share/Info.plist.in reach the bundle.)
-MacLC.app: macos-install $(top_builddir)/share/macosx/Info.plist
+MacLC.app: macos-install $(top_builddir)/share/macosx/Info.plist \
+	$(wildcard $(srcdir)/modules/gui/macosx/Resources/zh-Han[st].lproj/*.strings)
 	rm -Rf $@
 	## Copy Contents
 	cp -R "$(macos_destdir)$(datadir)/macosx/" $@

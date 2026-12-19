@@ -130,9 +130,9 @@ private enum GroupSortKey: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .title: "Title"
-        case .itemCount: "Item count"
-        case .duration: "Duration"
+        case .title: String(localized: "Title")
+        case .itemCount: String(localized: "Item count")
+        case .duration: String(localized: "Duration")
         }
     }
 }

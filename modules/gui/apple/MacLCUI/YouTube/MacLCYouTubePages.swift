@@ -429,7 +429,7 @@ public struct MacLCYouTubeVideoView: View {
         } catch {
             guard !Task.isCancelled else { return }
             isLoadingDetails = false
-            detailsError = YouTubeError(kind: .failed, title: "Couldn't Load Details", detail: error.localizedDescription)
+            detailsError = YouTubeError(kind: .failed, title: String(localized: "Couldn't Load Details"), detail: error.localizedDescription)
         }
     }
 }
@@ -614,9 +614,9 @@ public struct MacLCYouTubeChannelView: View {
     private var tabPicker: some View {
         MacLCGlassTabBar(
             items: [
-                .init(value: YouTubeChannelTab.videos, title: "Videos"),
-                .init(value: YouTubeChannelTab.live, title: "Live"),
-                .init(value: YouTubeChannelTab.playlists, title: "Playlists"),
+                .init(value: YouTubeChannelTab.videos, title: String(localized: "Videos")),
+                .init(value: YouTubeChannelTab.live, title: String(localized: "Live")),
+                .init(value: YouTubeChannelTab.playlists, title: String(localized: "Playlists")),
             ],
             selection: $tab
         )

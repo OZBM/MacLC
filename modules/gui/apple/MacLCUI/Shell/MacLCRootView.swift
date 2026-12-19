@@ -80,7 +80,7 @@ public struct MacLCRootView: View {
                 ForEach(MacLCSection.Group.allCases, id: \.self) { group in
                     let members = sections.filter { $0.group == group }
                     if !members.isEmpty {
-                        TabSection(group.rawValue) {
+                        TabSection(group.title) {
                             ForEach(members) { section in tab(section) }
                         }
                     }
@@ -176,7 +176,7 @@ public struct MacLCRootView: View {
         let head = Self.compactGroupHeads.first { $0.group == group } ?? .watchHome
         let current = app.compactScope[group] ?? head
         return Menu {
-            Picker(group.rawValue, selection: Binding(
+            Picker(group.title, selection: Binding(
                 get: { app.compactScope[group] ?? head },
                 set: { app.compactScope[group] = $0 })) {
                 ForEach(sections.filter { $0.group == group }) { section in
@@ -186,7 +186,7 @@ public struct MacLCRootView: View {
         } label: {
             Label(current.title, systemImage: "line.3.horizontal.decrease")
         }
-        .accessibilityLabel("Show \(group.rawValue) section")
+        .accessibilityLabel("Show \(group.title) section")
     }
     #endif
 }

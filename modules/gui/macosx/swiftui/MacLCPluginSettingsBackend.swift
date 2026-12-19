@@ -40,6 +40,9 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
     func sections() -> [SettingSection] { catalog }
 
     func value(for id: String) -> SettingValue? {
+        if id == "language" {
+            return .string(UserDefaults.standard.string(forKey: id) ?? "auto")
+        }
         guard let kind = kinds[id] else { return nil }
         if let (list, module) = Self.moduleSwitch(id) {
             return .bool(Self.modules(in: list).contains(module))
@@ -57,6 +60,10 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
     }
 
     func setValue(_ value: SettingValue, for id: String) {
+        if id == "language", case .string(let language) = value {
+            setInterfaceLanguage(language)
+            return
+        }
         if let (list, module) = Self.moduleSwitch(id), case .bool(let on) = value {
             var modules = Self.modules(in: list).filter { $0 != module }
             if on { modules.append(module) }
@@ -77,7 +84,29 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
         MacLCConfigSave()
     }
 
-    func resetAll() { MacLCConfigResetAll() }
+    func resetAll() {
+        if UserDefaults.standard.string(forKey: "language") != nil {
+            setInterfaceLanguage("auto")
+        }
+        MacLCConfigResetAll()
+    }
+
+    private func setInterfaceLanguage(_ language: String) {
+        let defaults = UserDefaults.standard
+        if language == "auto" {
+            defaults.removeObject(forKey: "language")
+            defaults.removeObject(forKey: "AppleLanguages")
+            return
+        }
+
+        let locale: String = switch language {
+        case "zh_CN": "zh-Hans"
+        case "zh_TW": "zh-Hant"
+        default: language.replacingOccurrences(of: "_", with: "-")
+        }
+        defaults.set(language, forKey: "language")
+        defaults.set([locale], forKey: "AppleLanguages")
+    }
 
     private static let moduleLists = ["audio-filter", "video-filter", "sub-source", "control", "extraintf"]
 

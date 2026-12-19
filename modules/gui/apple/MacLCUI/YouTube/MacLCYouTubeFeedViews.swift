@@ -92,7 +92,7 @@ struct MacLCYouTubeSectionFeedView: View {
 
         var title: String {
             switch self {
-            case .forYou: "For You"
+            case .forYou: String(localized: "For You")
             case .category(let cat): cat.title
             }
         }

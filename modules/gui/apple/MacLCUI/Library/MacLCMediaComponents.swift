@@ -33,7 +33,7 @@ import AppKit
 public enum MacLCViewMode: String, CaseIterable, Sendable {
     case grid, list
     public var symbol: String { self == .grid ? "square.grid.2x2" : "list.bullet" }
-    public var title: String { self == .grid ? "Grid" : "List" }
+    public var title: String { self == .grid ? String(localized: "Grid") : String(localized: "List") }
 }
 
 /// An adaptive grid of cards; columns follow the width on every platform.

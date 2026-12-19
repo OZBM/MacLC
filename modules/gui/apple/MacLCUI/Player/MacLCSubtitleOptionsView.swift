@@ -47,7 +47,7 @@ public struct MacLCSubtitleOptionsView: View {
         Form {
             Section("First Subtitle") {
                 EffectSliderRow(
-                    title: "Height",
+                    title: String(localized: "Height"),
                     value: intSliderBinding(\.margin, in: 0...300),
                     range: 0...300,
                     step: 10,
@@ -63,7 +63,7 @@ public struct MacLCSubtitleOptionsView: View {
                 }
 
                 EffectSliderRow(
-                    title: "Height",
+                    title: String(localized: "Height"),
                     value: intSliderBinding(\.secondaryMargin, in: 0...300),
                     range: 0...300,
                     formattedValue: "\(style.secondaryMargin) px"
@@ -72,7 +72,7 @@ public struct MacLCSubtitleOptionsView: View {
 
             Section("Look") {
                 EffectSliderRow(
-                    title: "Size",
+                    title: String(localized: "Size"),
                     value: intSliderBinding(\.textScale, in: 50...300),
                     range: 50...300,
                     formattedValue: "\(style.textScale)%"
@@ -91,7 +91,7 @@ public struct MacLCSubtitleOptionsView: View {
                 }
 
                 EffectSliderRow(
-                    title: "Background",
+                    title: String(localized: "Background"),
                     value: intSliderBinding(\.backgroundOpacity, in: 0...255),
                     range: 0...255,
                     formattedValue: "\(backgroundPercent)%"

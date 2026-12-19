@@ -45,10 +45,10 @@ public enum MacLCVideoSortKey: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .title: "Title"
-        case .dateAdded: "Date added"
-        case .duration: "Duration"
-        case .year: "Year"
+        case .title: String(localized: "Title")
+        case .dateAdded: String(localized: "Date added")
+        case .duration: String(localized: "Duration")
+        case .year: String(localized: "Year")
         }
     }
 }
