@@ -70,7 +70,7 @@ public struct MacLCAddonsView: View {
         }
         // An alert, not a confirmation dialog: on iPhone and iPad the dialog is
         // a popover anchored to the whole screen, pointing at the first row.
-        .alert(removing.map { "Remove “\($0.name)”?" } ?? "",
+        .alert(removing.map { String(localized: "Remove “\($0.name)”?") } ?? "",
                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                presenting: removing) { addon in
             Button("Remove", role: .destructive) {
@@ -440,11 +440,11 @@ struct MacLCAddonInstallSheet: View {
 
     private var title: String {
         switch step {
-        case .address: if case .reconfigure(let addon) = request { "Configure \(addon.name)" } else { "Add an Add-on" }
-        case .reading: "Reading Add-on"
-        case .review(let addon): store.isInstalled(addon) ? "Update Add-on" : "Install Add-on"
-        case .done: "Installed"
-        case .failed: "Couldn't Add It"
+        case .address: if case .reconfigure(let addon) = request { String(localized: "Configure \(addon.name)") } else { String(localized: "Add an Add-on") }
+        case .reading: String(localized: "Reading Add-on")
+        case .review(let addon): store.isInstalled(addon) ? String(localized: "Update Add-on") : String(localized: "Install Add-on")
+        case .done: String(localized: "Installed")
+        case .failed: String(localized: "Couldn't Add It")
         }
     }
 
@@ -649,10 +649,10 @@ struct MacLCAddonInstallSheet: View {
     }
 
     private func nextStep(for addon: AddonInfo) -> String {
-        if addon.requiresConfiguration { return "Set it up on its page to start using it." }
-        if addon.providesStreams { return "Pick a movie or an episode and its streams appear in the list." }
-        if addon.providesCatalogs { return "Its catalogs now show up with your movies and shows." }
-        return "It's now in your installed add-ons."
+        if addon.requiresConfiguration { return String(localized: "Set it up on its page to start using it.") }
+        if addon.providesStreams { return String(localized: "Pick a movie or an episode and its streams appear in the list.") }
+        if addon.providesCatalogs { return String(localized: "Its catalogs now show up with your movies and shows.") }
+        return String(localized: "It's now in your installed add-ons.")
     }
 
     private func failedStep(_ error: AddonError) -> some View {

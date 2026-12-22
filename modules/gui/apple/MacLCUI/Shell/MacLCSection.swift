@@ -23,6 +23,8 @@
  * sidebar reopen on the same section. Outline symbols, no colour (design
  * rule 1 of the multiplatform plan): the system tints them. */
 
+import Foundation
+
 public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
     case home = 0, favorites = 1
     case videos = 3, shows = 4, movies = 5
@@ -44,6 +46,16 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
     public enum Group: String, CaseIterable, Sendable {
         // Sidebar order: Watch first, the app opens on it.
         case watch = "Watch", youtube = "YouTube", library = "Library", locations = "Locations", app = "MacLC"
+
+        public var title: String {
+            switch self {
+            case .watch: String(localized: "Watch")
+            case .youtube: "YouTube"
+            case .library: String(localized: "Library")
+            case .locations: String(localized: "Locations")
+            case .app: "MacLC"
+            }
+        }
     }
 
     public var group: Group {
@@ -60,34 +72,34 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
 
     public var title: String {
         switch self {
-        case .home: "Home"
-        case .favorites: "Favorites"
-        case .videos: "Videos"
-        case .shows: "Shows"
-        case .movies: "Movies"
-        case .music: "Music"
-        case .artists: "Artists"
-        case .albums: "Albums"
-        case .songs: "Songs"
-        case .genres: "Genres"
-        case .playlists: "Playlists"
-        case .groups: "Groups"
-        case .browse: "Browse"
-        case .watchHome: "Watch"
-        case .watchMovies: "Movies"
-        case .watchShows: "TV Shows"
-        case .watchFavorites: "Favorites"
-        case .watchHistory: "History"
-        case .watchAddons: "Add-ons"
-        case .youtubeHome: "YouTube"
-        case .youtubeSubscriptions: "Subscriptions"
-        case .youtubeHistory: "History"
-        case .youtubeWatchLater: "Watch Later"
-        case .youtubeLiked: "Liked"
-        case .youtubePlaylists: "Playlists"
-        case .queue: "Play Queue"
-        case .settings: "Settings"
-        case .support: "Support MacLC"
+        case .home: String(localized: "Home")
+        case .favorites: String(localized: "Favorites")
+        case .videos: String(localized: "Videos")
+        case .shows: String(localized: "Shows")
+        case .movies: String(localized: "Movies")
+        case .music: String(localized: "Music")
+        case .artists: String(localized: "Artists")
+        case .albums: String(localized: "Albums")
+        case .songs: String(localized: "Songs")
+        case .genres: String(localized: "Genres")
+        case .playlists: String(localized: "Playlists")
+        case .groups: String(localized: "Groups")
+        case .browse: String(localized: "Browse")
+        case .watchHome: String(localized: "Watch")
+        case .watchMovies: String(localized: "Movies")
+        case .watchShows: String(localized: "TV Shows")
+        case .watchFavorites: String(localized: "Favorites")
+        case .watchHistory: String(localized: "History")
+        case .watchAddons: String(localized: "Add-ons")
+        case .youtubeHome: String(localized: "YouTube")
+        case .youtubeSubscriptions: String(localized: "Subscriptions")
+        case .youtubeHistory: String(localized: "History")
+        case .youtubeWatchLater: String(localized: "Watch Later")
+        case .youtubeLiked: String(localized: "Liked")
+        case .youtubePlaylists: String(localized: "Playlists")
+        case .queue: String(localized: "Play Queue")
+        case .settings: String(localized: "Settings")
+        case .support: String(localized: "Support MacLC")
         }
     }
 
@@ -123,13 +135,13 @@ public enum MacLCSection: Int, CaseIterable, Identifiable, Hashable, Sendable {
 
     public var searchPrompt: String {
         switch self {
-        case .watchHome, .watchMovies, .watchShows, .watchFavorites, .watchHistory: "Search Movies and TV Shows"
+        case .watchHome, .watchMovies, .watchShows, .watchFavorites, .watchHistory: String(localized: "Search Movies and TV Shows")
         case .youtubeHome, .youtubeSubscriptions, .youtubeHistory, .youtubeWatchLater, .youtubeLiked,
-             .youtubePlaylists: "Search YouTube"
-        case .browse: "Search this location"
-        case .support: "Search"
-        case .watchAddons: "Search add-ons"
-        default: "Search your \(title.lowercased())"
+             .youtubePlaylists: String(localized: "Search YouTube")
+        case .browse: String(localized: "Search this location")
+        case .support: String(localized: "Search")
+        case .watchAddons: String(localized: "Search add-ons")
+        default: String(localized: "Search your \(title.lowercased())")
         }
     }
 

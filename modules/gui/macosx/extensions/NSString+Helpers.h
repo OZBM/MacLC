@@ -69,7 +69,9 @@ extern NSString * const MacLCWebsiteURLString;
  */
 NSString * _Nullable VLCSubstituteBrandNames(NSString * _Nullable input);
 
-#define NSTR(s) ((s) ? VLCSubstituteBrandNames(toNSStr(vlc_gettext(s))) : @"")
+// AppKit can load the bundled translations even in builds without gettext.
+NSString *MacLCLocalizedString(const char * _Nullable key);
+#define NSTR(s) MacLCLocalizedString(s)
 
 /**
  * For marking translatable static strings (like `_()`)
@@ -79,7 +81,8 @@ NSString * _Nullable VLCSubstituteBrandNames(NSString * _Nullable input);
 /**
  * Get a pluralized translation string
  */
-#define _NPS(s, p, n) [NSString stringWithFormat:toNSStr(vlc_ngettext(s, p, n)), (n)]
+NSString *MacLCLocalizedPlural(const char *key, const char *plural, unsigned long count);
+#define _NPS(s, p, n) [NSString stringWithFormat:MacLCLocalizedPlural(s, p, n), (n)]
 
 /**
  * Get a contextualized translation string
@@ -89,7 +92,8 @@ NSString * _Nullable VLCSubstituteBrandNames(NSString * _Nullable input);
  * In this case, this macro should be used with a unique translation
  * context as the first argument.
  */
-#define _PNS(c, s) (toNSStr(vlc_pgettext(c, s)))
+NSString *MacLCAppKitTranslation(const char *key, const char *fallback);
+#define _PNS(c, s) MacLCAppKitTranslation(c ": " s, vlc_pgettext(c, s))
 
 extern NSString *const kVLCMediaAudioCD;
 extern NSString *const kVLCMediaDVD;

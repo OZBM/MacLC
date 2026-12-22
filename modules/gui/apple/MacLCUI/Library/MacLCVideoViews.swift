@@ -45,10 +45,10 @@ public enum MacLCVideoSortKey: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .title: "Title"
-        case .dateAdded: "Date added"
-        case .duration: "Duration"
-        case .year: "Year"
+        case .title: String(localized: "Title")
+        case .dateAdded: String(localized: "Date added")
+        case .duration: String(localized: "Duration")
+        case .year: String(localized: "Year")
         }
     }
 }
@@ -921,7 +921,7 @@ public struct MacLCVideoLibraryView: View {
     }
 
     private func countLabel(_ count: Int, singular: String, plural: String) -> String {
-        count == 1 ? "1 \(singular)" : "\(count) \(plural)"
+        MacLCAudioFormatting.count(count, singular: singular, plural: plural)
     }
 }
 
@@ -1230,7 +1230,7 @@ struct MacLCShowListRow: View {
                 Text(show.title)
                     .font(.body.weight(.medium))
                     .lineLimit(1)
-                Text(show.subtitle ?? "\(show.itemCount) episodes")
+                Text(show.subtitle ?? String(localized: "\(show.itemCount) episodes"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -1805,7 +1805,7 @@ private struct MacLCFolderShowDetailView: View {
         var parts: [String] = []
         let count = episodes.count
         if count > 0 {
-            parts.append(count == 1 ? "1 episode" : "\(count) episodes")
+            parts.append(MacLCAudioFormatting.count(count, singular: "episode", plural: "episodes"))
         }
         let total = episodes.compactMap(\.duration).reduce(.zero, +)
         if total > .zero {

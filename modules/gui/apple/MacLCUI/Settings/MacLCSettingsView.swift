@@ -151,7 +151,7 @@ public struct MacLCSettingsView: View {
     private var showsLibraryFoldersItem: Bool {
         guard library != nil else { return false }
         guard !trimmedQuery.isEmpty else { return true }
-        return "Media library folders".localizedCaseInsensitiveContains(trimmedQuery)
+        return String(localized: "Media library folders").localizedCaseInsensitiveContains(trimmedQuery)
             || "watched directories rescan".localizedCaseInsensitiveContains(trimmedQuery)
     }
 
@@ -388,7 +388,7 @@ public struct MacLCSettingsView: View {
         }
         let matchesLibraryLocation = section.id == "general"
             && !query.isEmpty
-            && "Library Location".localizedCaseInsensitiveContains(query)
+            && String(localized: "Library Location").localizedCaseInsensitiveContains(query)
         guard !filteredGroups.isEmpty || matchesLibraryLocation else { return nil }
         return SettingSection(id: section.id, title: section.title, symbol: section.symbol, groups: filteredGroups)
     }
@@ -419,7 +419,7 @@ private struct MacLCSettingsSectionView: View {
                     if section.id == "general",
                        searchQuery.isEmpty
                            || section.title.localizedCaseInsensitiveContains(searchQuery)
-                           || "Library Location".localizedCaseInsensitiveContains(searchQuery) {
+                           || String(localized: "Library Location").localizedCaseInsensitiveContains(searchQuery) {
                         MacLCLibraryLocationSettingsSection()
                     }
 

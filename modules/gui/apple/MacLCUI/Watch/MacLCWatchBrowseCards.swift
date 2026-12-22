@@ -381,7 +381,7 @@ struct MacLCWatchCollectionCard: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(tint)
                         if !collection.kind.isEmpty {
-                            Text(collection.kind.uppercased())
+                            Text(kindLabel)
                                 .font(.caption2.weight(.semibold))
                                 .kerning(0.5)
                                 .foregroundStyle(tint)
@@ -427,7 +427,7 @@ struct MacLCWatchCollectionCard: View {
             titles = await watch.titles(in: collection)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(collection.kind), \(collection.title), \(collection.subtitle), \(countText)")
+        .accessibilityLabel("\(kindLabel), \(collection.title), \(collection.subtitle), \(countText)")
     }
 
     private func fanView(open: Bool) -> some View {
@@ -452,9 +452,19 @@ struct MacLCWatchCollectionCard: View {
         .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.72), value: open)
     }
 
+    private var kindLabel: String {
+        switch collection.kind.lowercased() {
+        case "theme": String(localized: "THEME")
+        case "award": String(localized: "AWARD")
+        case "studio": String(localized: "STUDIO")
+        case "director": String(localized: "DIRECTOR")
+        default: collection.kind.uppercased()
+        }
+    }
+
     private var countText: String {
         let count = collection.entryCount > 0 ? collection.entryCount : titles.count
-        return "\(count) \(count == 1 ? "title" : "titles")"
+        return maclcWatchTitleCount(count)
     }
 }
 

@@ -92,7 +92,7 @@ struct MacLCYouTubeSectionFeedView: View {
 
         var title: String {
             switch self {
-            case .forYou: "For You"
+            case .forYou: String(localized: "For You")
             case .category(let cat): cat.title
             }
         }
@@ -401,24 +401,24 @@ struct MacLCYouTubeSectionFeedView: View {
 
     private var feedDisplayTitle: String {
         switch section {
-        case .youtubeHome: "Recommendations"
-        case .youtubeSubscriptions: "Subscriptions"
-        case .youtubeHistory: "History"
-        case .youtubeWatchLater: "Watch Later"
-        case .youtubeLiked: "Liked Videos"
-        case .youtubePlaylists: "Playlists"
+        case .youtubeHome: String(localized: "Recommendations")
+        case .youtubeSubscriptions: String(localized: "Subscriptions")
+        case .youtubeHistory: String(localized: "History")
+        case .youtubeWatchLater: String(localized: "Watch Later")
+        case .youtubeLiked: String(localized: "Liked Videos")
+        case .youtubePlaylists: String(localized: "Playlists")
         default: section.title
         }
     }
 
     private var emptyDescription: String {
         switch section {
-        case .youtubeSubscriptions: "Videos from channels you subscribe to appear here."
-        case .youtubeHistory: "Videos you watch on YouTube appear here."
-        case .youtubeWatchLater: "Videos you save to Watch Later appear here."
-        case .youtubeLiked: "Videos you like on YouTube appear here."
-        case .youtubePlaylists: "Your YouTube playlists appear here."
-        default: "Check your connection or try another topic."
+        case .youtubeSubscriptions: String(localized: "Videos from channels you subscribe to appear here.")
+        case .youtubeHistory: String(localized: "Videos you watch on YouTube appear here.")
+        case .youtubeWatchLater: String(localized: "Videos you save to Watch Later appear here.")
+        case .youtubeLiked: String(localized: "Videos you like on YouTube appear here.")
+        case .youtubePlaylists: String(localized: "Your YouTube playlists appear here.")
+        default: String(localized: "Check your connection or try another topic.")
         }
     }
 
@@ -438,16 +438,16 @@ struct MacLCYouTubeSectionFeedView: View {
             let bucket: String
             if let date = video.published {
                 if calendar.isDateInToday(date) {
-                    bucket = "Today"
+                    bucket = String(localized: "Today")
                 } else if calendar.isDateInYesterday(date) {
-                    bucket = "Yesterday"
+                    bucket = String(localized: "Yesterday")
                 } else if let weekAgo = calendar.date(byAdding: .day, value: -7, to: now), date >= weekAgo {
-                    bucket = "This Week"
+                    bucket = String(localized: "This Week")
                 } else {
-                    bucket = "Earlier"
+                    bucket = String(localized: "Earlier")
                 }
             } else {
-                bucket = "Earlier"
+                bucket = String(localized: "Earlier")
             }
 
             if let last = groups.last, last.title == bucket {
@@ -629,7 +629,7 @@ struct MacLCYouTubeSearchView: View {
     private var searchBody: some View {
         if let error, results.isEmpty {
             if error.kind == .signInRequired {
-                MacLCYouTubeSignInPrompt(feedTitle: "Search")
+                MacLCYouTubeSignInPrompt(feedTitle: String(localized: "Search"))
             } else {
                 ContentUnavailableView {
                     Label(error.title, systemImage: "wifi.exclamationmark")
@@ -690,10 +690,10 @@ struct MacLCYouTubeSearchView: View {
 
     private func filterTitle(_ filter: YouTubeSearchFilter) -> String {
         switch filter {
-        case .all: "All"
-        case .videos: "Videos"
-        case .channels: "Channels"
-        case .playlists: "Playlists"
+        case .all: String(localized: "All")
+        case .videos: String(localized: "Videos")
+        case .channels: String(localized: "Channels")
+        case .playlists: String(localized: "Playlists")
         }
     }
 

@@ -40,6 +40,12 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
     func sections() -> [SettingSection] { catalog }
 
     func value(for id: String) -> SettingValue? {
+        if id == "language" {
+            guard let language = MacLCInterfaceLanguage(),
+                  case .choice(let choices) = kinds[id],
+                  choices.contains(where: { $0.value == language }) else { return .string("auto") }
+            return .string(language)
+        }
         guard let kind = kinds[id] else { return nil }
         if let (list, module) = Self.moduleSwitch(id) {
             return .bool(Self.modules(in: list).contains(module))
@@ -51,12 +57,17 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
             let core = Double(MacLCConfigGetInt(id, 0))
             return .int(Int((core / (MacLCSettingsCatalog.coreScale[id] ?? 1)).rounded()))
         case .decimal: return .double(Double(MacLCConfigGetFloat(id, 0)))
+        case .text, .path: return .string(Self.string(id) ?? "")
         // Choices of integer options keep their value as text, like the catalog.
-        case .text, .path, .choice, .hotkey: return .string(Self.string(id) ?? String(MacLCConfigGetInt(id, 0)))
+        case .choice, .hotkey: return .string(Self.string(id) ?? String(MacLCConfigGetInt(id, 0)))
         }
     }
 
     func setValue(_ value: SettingValue, for id: String) {
+        if id == "language", case .string(let language) = value {
+            setInterfaceLanguage(language)
+            return
+        }
         if let (list, module) = Self.moduleSwitch(id), case .bool(let on) = value {
             var modules = Self.modules(in: list).filter { $0 != module }
             if on { modules.append(module) }
@@ -77,7 +88,27 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
         MacLCConfigSave()
     }
 
-    func resetAll() { MacLCConfigResetAll() }
+    func resetAll() {
+        setInterfaceLanguage("auto")
+        MacLCConfigResetAll()
+    }
+
+    private func setInterfaceLanguage(_ language: String) {
+        let defaults = UserDefaults.standard
+        if language == "auto" {
+            defaults.removeObject(forKey: "language")
+            defaults.removeObject(forKey: "AppleLanguages")
+            return
+        }
+
+        let locale: String = switch language {
+        case "zh_CN": "zh-Hans"
+        case "zh_TW": "zh-Hant"
+        default: language.replacingOccurrences(of: "_", with: "-")
+        }
+        defaults.set(language, forKey: "language")
+        defaults.set([locale], forKey: "AppleLanguages")
+    }
 
     private static let moduleLists = ["audio-filter", "video-filter", "sub-source", "control", "extraintf"]
 

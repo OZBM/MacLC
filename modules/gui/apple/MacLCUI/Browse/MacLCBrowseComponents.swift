@@ -37,11 +37,11 @@ extension BrowseLocation.Kind {
 
     var sectionTitle: String {
         switch self {
-        case .local: "On This Device"
-        case .disc: "Discs"
-        case .network: "Network Shares"
-        case .service: "Services"
-        case .bookmark: "Bookmarks"
+        case .local: String(localized: "On This Device")
+        case .disc: String(localized: "Discs")
+        case .network: String(localized: "Network Shares")
+        case .service: String(localized: "Services")
+        case .bookmark: String(localized: "Bookmarks")
         }
     }
 }
@@ -49,11 +49,11 @@ extension BrowseLocation.Kind {
 extension BrowseLocation {
     var kindSubtitle: String {
         switch kind {
-        case .local: url?.path == "/" ? "Local storage" : "Local folder"
-        case .disc: "Disc"
-        case .network: url?.host ?? "Network share"
-        case .service: "Network service"
-        case .bookmark: url?.host ?? (url?.path.isEmpty == false ? url?.path ?? "Bookmark" : "Bookmark")
+        case .local: url?.path == "/" ? String(localized: "Local storage") : String(localized: "Local folder")
+        case .disc: String(localized: "Disc")
+        case .network: url?.host ?? String(localized: "Network share")
+        case .service: String(localized: "Network service")
+        case .bookmark: url?.host ?? (url?.path.isEmpty == false ? url?.path ?? String(localized: "Bookmark") : String(localized: "Bookmark"))
         }
     }
 }
@@ -235,7 +235,7 @@ struct MacLCBrowseFolderCard: View {
                     .font(.callout.weight(.medium))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                Text(item.subtitle ?? "Folder")
+                Text(item.subtitle ?? String(localized: "Folder"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

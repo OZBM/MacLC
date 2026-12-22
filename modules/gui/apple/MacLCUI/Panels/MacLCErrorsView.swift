@@ -183,7 +183,7 @@ public struct MacLCErrorsView: View {
                 if !store.entries.isEmpty {
                     Picker("Filter", selection: $filter) {
                         ForEach(Filter.allCases) { item in
-                            Text(item.rawValue).tag(item)
+                            Text(LocalizedStringKey(item.rawValue)).tag(item)
                         }
                     }
                     .pickerStyle(.menu)
@@ -219,7 +219,7 @@ public struct MacLCErrorsView: View {
                 .font(.title3)
                 .foregroundStyle(entry.severity.tint)
                 .padding(.top, 2)
-                .accessibilityLabel(entry.severity.rawValue)
+                .accessibilityLabel(Text(LocalizedStringKey(entry.severity.rawValue)))
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {

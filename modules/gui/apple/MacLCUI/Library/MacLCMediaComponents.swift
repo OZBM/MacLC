@@ -33,7 +33,7 @@ import AppKit
 public enum MacLCViewMode: String, CaseIterable, Sendable {
     case grid, list
     public var symbol: String { self == .grid ? "square.grid.2x2" : "list.bullet" }
-    public var title: String { self == .grid ? "Grid" : "List" }
+    public var title: String { self == .grid ? String(localized: "Grid") : String(localized: "List") }
 }
 
 /// An adaptive grid of cards; columns follow the width on every platform.
@@ -119,7 +119,7 @@ public struct MacLCGroupCard: View {
                          cornerRadius: group.kind == .artist ? 200 : MacLCMetrics.corner)
                 .aspectRatio(1, contentMode: .fit)
             Text(group.title).font(.callout.weight(.medium)).lineLimit(2)
-            Text(group.subtitle ?? "\(group.itemCount) items").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(group.subtitle ?? String(localized: "\(group.itemCount) items")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .contentShape(Rectangle())
         .maclcHover()

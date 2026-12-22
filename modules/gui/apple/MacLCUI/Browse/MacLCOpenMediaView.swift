@@ -180,11 +180,11 @@ public struct MacLCOpenMediaView: View {
 
         public var title: String {
             switch self {
-            case .file: "File"
-            case .network: "Network"
+            case .file: String(localized: "File")
+            case .network: String(localized: "Network")
             #if os(macOS)
-            case .disc: "Disc"
-            case .capture: "Capture"
+            case .disc: String(localized: "Disc")
+            case .capture: String(localized: "Capture")
             #endif
             }
         }
@@ -561,7 +561,7 @@ public struct MacLCOpenMediaView: View {
         Section("Capture Mode") {
             Picker("Mode", selection: $captureMode) {
                 ForEach(CaptureMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(LocalizedStringKey(mode.rawValue)).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
@@ -686,7 +686,7 @@ public struct MacLCOpenMediaView: View {
 
     private var networkValidationMessage: String? {
         guard !trimmedNetworkURL.isEmpty, validatedNetworkURL == nil else { return nil }
-        return "Enter a valid stream URL including a scheme (such as https:// or rtsp://)."
+        return String(localized: "Enter a valid stream URL including a scheme (such as https:// or rtsp://).")
     }
 
     private var timingValidationError: Bool {
@@ -954,7 +954,7 @@ private struct MacLCOpenUDPSheet: View {
                     .pickerStyle(.segmented)
 
                     Picker("Mode", selection: $mode) {
-                        ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                        ForEach(Mode.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }
@@ -1029,7 +1029,7 @@ private struct MacLCOpenSubtitleSheet: View {
             Form {
                 Section("Subtitle File") {
                     HStack {
-                        Text(subtitleURL?.lastPathComponent ?? "No file selected")
+                        Text(subtitleURL?.lastPathComponent ?? String(localized: "No file selected"))
                             .foregroundStyle(subtitleURL == nil ? .secondary : .primary)
                             .lineLimit(1)
                         Spacer()

@@ -139,19 +139,20 @@ extension MacLCDemoBackend: MusicLibraryBackend {
 enum MacLCAudioFormatting {
     static func count(_ value: Int, singular: String, plural: String) -> String {
         let formatted = value.formatted(.number)
-        return "\(formatted) \(value == 1 ? singular : plural)"
+        let key = "%@ " + (value == 1 ? singular : plural)
+        return String.localizedStringWithFormat(Bundle.main.localizedString(forKey: key, value: nil, table: nil), formatted)
     }
 
     static func summaryDuration(_ duration: Duration) -> String {
         let seconds = Int(duration.seconds)
         guard seconds > 0 else { return "" }
-        if seconds < 60 { return "Less than a minute" }
+        if seconds < 60 { return String(localized: "Less than a minute") }
         let hours = seconds / 3600
         let minutes = (seconds % 3600) / 60
         if hours > 0 {
-            return minutes > 0 ? "\(hours) hr, \(minutes) min" : "\(hours) hr"
+            return minutes > 0 ? String(localized: "\(hours) hr, \(minutes) min") : String(localized: "\(hours) hr")
         }
-        return "\(minutes) min"
+        return String(localized: "\(minutes) min")
     }
 
     static func joinedDetails(_ parts: [String]) -> String {
@@ -549,7 +550,7 @@ public struct MacLCArtistDetailView: View {
 
                 Picker("Show", selection: $tab) {
                     ForEach(ArtistTab.allCases, id: \.self) { choice in
-                        Text(choice.rawValue).tag(choice)
+                        Text(LocalizedStringKey(choice.rawValue)).tag(choice)
                     }
                 }
                 .pickerStyle(.segmented)

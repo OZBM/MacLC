@@ -37,7 +37,7 @@ struct MacLCWatchSpotlightShelf: View {
     var body: some View {
         if loading || !titles.isEmpty {
             MacLCWatchShelf(
-                "From The Edit: \(collection.title)",
+                String(localized: "From The Edit: \(collection.title)"),
                 subtitle: collection.subtitle,
                 items: titles,
                 isLoading: loading,
@@ -78,13 +78,13 @@ struct MacLCWatchBecauseYouWatchedShelf: View {
             // Shown while loading, hidden once nothing new was found.
             if loadedKey != key || !titles.isEmpty {
                 MacLCWatchShelf(
-                    "Because You Watched \(source.entry.title.name)",
-                    subtitle: "More \(source.genre)",
+                    String(localized: "Because You Watched \(source.entry.title.name)"),
+                    subtitle: String(localized: "More \(source.genre)"),
                     items: titles,
                     isLoading: loadedKey != key,
                     placeholderSize: CGSize(width: posterWidth, height: posterWidth / MacLCMetrics.posterAspect),
                     seeAll: .catalog(source.catalog, genre: source.genre,
-                                     heading: "\(source.genre) \(maclcWatchPlural(source.catalog.type))")
+                                     heading: maclcWatchGenreHeading(source.genre, type: source.catalog.type))
                 ) { title in
                     MacLCWatchPoster(title: title, width: posterWidth)
                 }
