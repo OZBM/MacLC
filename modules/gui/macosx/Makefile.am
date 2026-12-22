@@ -232,6 +232,7 @@ libmacosx_plugin_la_SWIFT_deps = \
 	gui/macosx/addons/watch/MacLCWatchPlayback.h \
 	gui/macosx/theme/MacLCGlyphTile.h \
 	gui/macosx/settings/MacLCConfigSafe.h \
+	gui/macosx/settings/MacLCInterfaceLanguage.h \
 	gui/macosx/swiftui/MacLCExtrasLibraryBridge.h \
 	gui/macosx/swiftui/MacLCExtrasToolsBridge.h \
 	gui/macosx/swiftui/MacLCLibraryBridge.h \
@@ -438,6 +439,7 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/preferences/prefs_widgets.h \
 	gui/macosx/preferences/prefs_widgets.m \
 	gui/macosx/settings/MacLCConfigSafe.h \
+	gui/macosx/settings/MacLCInterfaceLanguage.h \
 	gui/macosx/settings/MacLCConfigSafe.m \
 	gui/macosx/shaders/VLCShaderTypes.h \
 	gui/macosx/hdr/MacLCDisplayInfo.h \

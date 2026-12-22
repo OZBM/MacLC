@@ -233,7 +233,7 @@ extension MacLCDemoBackend: VideoLibraryBackend {
 struct MacLCGroupHeaderBar: View {
     var title: String
     var detail: String?
-    var playTitle: String = "Play"
+    var playTitle: String = String(localized: "Play")
     var onPlay: () -> Void
     var onQueue: () -> Void
     var disabled: Bool = false
@@ -372,24 +372,24 @@ public struct MacLCShowDetailView: View {
     }
 
     private var primaryPlayTitle: String {
-        guard let target = nextEpisodeTarget else { return "Play" }
+        guard let target = nextEpisodeTarget else { return String(localized: "Play") }
         let episode = episodes[target.index]
         let seasonNum = resolvedSeasonNumber(for: episode, index: target.index)
         let episodeNum = resolvedEpisodeNumber(for: episode, index: target.index)
         let code = "S\(seasonNum) E\(episodeNum)"
-        return target.resuming ? "Resume \(code)" : "Play \(code)"
+        return target.resuming ? String(localized: "Resume \(code)") : String(localized: "Play \(code)")
     }
 
     private var summaryDetailLine: String {
         var parts: [String] = []
         if seasons.count > 1 {
-            parts.append("\(seasons.count) seasons")
+            parts.append(String(localized: "\(seasons.count) seasons"))
         } else if seasons.count == 1 {
-            parts.append("1 season")
+            parts.append(String(localized: "1 season"))
         }
         let epCount = episodes.isEmpty ? show.itemCount : episodes.count
         if epCount > 0 {
-            parts.append(epCount == 1 ? "1 episode" : "\(epCount) episodes")
+            parts.append(epCount == 1 ? String(localized: "1 episode") : String(localized: "\(epCount) episodes"))
         }
         let totalDuration = episodes.compactMap(\.duration).reduce(.zero, +)
         if totalDuration > .zero {
@@ -687,8 +687,8 @@ public struct MacLCShowDetailView: View {
             return MediaGroup(
                 id: "\(show.id)-season-\(number)",
                 kind: .season,
-                title: number > 0 ? "Season \(number)" : "Episodes",
-                subtitle: members.count == 1 ? "1 episode" : "\(members.count) episodes",
+                title: number > 0 ? String(localized: "Season \(number)") : String(localized: "Episodes"),
+                subtitle: members.count == 1 ? String(localized: "1 episode") : String(localized: "\(members.count) episodes"),
                 artworkURL: members.first?.artworkURL ?? show.artworkURL,
                 itemCount: members.count,
                 duration: total > .zero ? total : nil,
@@ -762,7 +762,7 @@ public struct MacLCSeasonDetailView: View {
         var parts = [show.title]
         let count = episodes.isEmpty ? season.itemCount : episodes.count
         if count > 0 {
-            parts.append(count == 1 ? "1 episode" : "\(count) episodes")
+            parts.append(count == 1 ? String(localized: "1 episode") : String(localized: "\(count) episodes"))
         }
         let duration = episodes.compactMap(\.duration).reduce(.zero, +)
         if duration > .zero {
@@ -819,7 +819,7 @@ public struct MacLCSeasonDetailView: View {
                     MacLCGroupHeaderBar(
                         title: season.title,
                         detail: headerDetail,
-                        playTitle: "Play season",
+                        playTitle: String(localized: "Play season"),
                         onPlay: { app.play(visibleEpisodes) },
                         onQueue: { app.queue.enqueue(visibleEpisodes) },
                         disabled: visibleEpisodes.isEmpty
@@ -881,7 +881,7 @@ public struct MacLCVideoGroupDetailView: View {
         var parts: [String] = []
         let count = items.isEmpty ? group.itemCount : items.count
         if count > 0 {
-            parts.append(count == 1 ? "1 video" : "\(count) videos")
+            parts.append(count == 1 ? String(localized: "1 video") : String(localized: "\(count) videos"))
         }
         let duration = items.compactMap(\.duration).reduce(.zero, +)
         if duration > .zero {

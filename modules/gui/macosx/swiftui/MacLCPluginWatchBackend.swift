@@ -791,34 +791,36 @@ final class MacLCPluginWatchBackend: WatchBackend {
         health: WatchStreamFacts.Health
     ) -> String? {
         if verdict == .poor, let caution = facts.cautions.first, !caution.isEmpty {
-            return caution.hasSuffix(".") ? caution : "\(caution)."
+            let message = Bundle.main.localizedString(forKey: caution, value: nil, table: nil)
+            return message.hasSuffix(".") ? message : String(localized: "\(message).")
         }
 
         let quality: String?
         switch verdict {
-        case .great: quality = "Great picture"
-        case .good: quality = "Good picture"
-        case .okay: quality = "Okay picture"
-        case .poor: quality = "Low quality"
+        case .great: quality = String(localized: "Great picture")
+        case .good: quality = String(localized: "Good picture")
+        case .okay: quality = String(localized: "Okay picture")
+        case .poor: quality = String(localized: "Low quality")
         case .unknown: quality = nil
         }
 
         let playback: String?
         switch health {
-        case .excellent, .good: playback = "plays smoothly"
-        case .fair: playback = "should play steadily"
-        case .weak: playback = "may pause to buffer"
-        case .none: playback = "nobody is sharing it"
+        case .excellent, .good: playback = String(localized: "plays smoothly")
+        case .fair: playback = String(localized: "should play steadily")
+        case .weak: playback = String(localized: "may pause to buffer")
+        case .none: playback = String(localized: "nobody is sharing it")
         case .unknown: playback = nil
         }
 
         switch (quality, playback) {
         case let (q?, p?):
-            return "\(q), \(p)."
+            return String(localized: "\(q), \(p).")
         case let (q?, nil):
-            return "\(q)."
+            return String(localized: "\(q).")
         case let (nil, p?):
-            return p.prefix(1).uppercased() + p.dropFirst() + "."
+            let sentence = p.prefix(1).uppercased() + p.dropFirst()
+            return String(localized: "\(sentence).")
         case (nil, nil):
             return nil
         }

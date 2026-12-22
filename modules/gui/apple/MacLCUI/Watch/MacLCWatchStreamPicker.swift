@@ -151,30 +151,30 @@ public struct MacLCWatchStreamPicker: View {
     }
 
     private var spokenChoiceLabel: String {
-        if spokenLanguageFilter.isEmpty { return "Any" }
-        if spokenLanguageFilter == Self.notStatedLanguageTag { return "Not Stated" }
+        if spokenLanguageFilter.isEmpty { return String(localized: "Any") }
+        if spokenLanguageFilter == Self.notStatedLanguageTag { return String(localized: "Not Stated") }
         return spokenLanguageFilter
     }
 
     private var languageMenuTitle: String {
         if subtitleLanguageFilter.isEmpty {
-            return "Language: \(spokenChoiceLabel)"
+            return String(localized: "Language: \(spokenChoiceLabel)")
         }
-        return "Language: \(spokenChoiceLabel) · Subtitles: \(subtitleLanguageFilter)"
+        return String(localized: "Language: \(spokenChoiceLabel) · Subtitles: \(subtitleLanguageFilter)")
     }
 
     private var languageAccessibilityValue: String {
         if subtitleLanguageFilter.isEmpty {
             return spokenChoiceLabel
         }
-        return "\(spokenChoiceLabel), Subtitles: \(subtitleLanguageFilter)"
+        return String(localized: "\(spokenChoiceLabel), Subtitles: \(subtitleLanguageFilter)")
     }
 
     private var fallbackNoteText: String {
         if spokenLanguageFilter == Self.notStatedLanguageTag {
-            return "No streams without a stated language. Showing all languages."
+            return String(localized: "No streams without a stated language. Showing all languages.")
         }
-        return "No streams in \(spokenLanguageFilter). Showing all languages."
+        return String(localized: "No streams in \(spokenLanguageFilter). Showing all languages.")
     }
 
     private var filteredGroups: [(group: WatchStreamGroup, streams: [WatchStream])] {
@@ -310,7 +310,7 @@ public struct MacLCWatchStreamPicker: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else {
-                    let metaLine = [title.releaseInfo, title.isSeries ? "TV Show" : "Movie"]
+                    let metaLine = [title.releaseInfo, title.isSeries ? String(localized: "TV Show") : String(localized: "Movie")]
                         .compactMap { $0?.isEmpty == false ? $0 : nil }
                         .joined(separator: " · ")
                     if !metaLine.isEmpty {
@@ -383,7 +383,7 @@ public struct MacLCWatchStreamPicker: View {
     private var wideResolutionPicker: some View {
         Picker("Resolution", selection: resolutionFilter) {
             ForEach(MacLCStreamResolutionFilter.allCases) { option in
-                Text(option.rawValue).tag(option)
+                Text(LocalizedStringKey(option.rawValue)).tag(option)
             }
         }
         .pickerStyle(.segmented)
@@ -404,7 +404,7 @@ public struct MacLCWatchStreamPicker: View {
     private var compactResolutionPicker: some View {
         Picker("Resolution", selection: resolutionFilter) {
             ForEach(MacLCStreamResolutionFilter.allCases) { option in
-                Text(option.rawValue).tag(option)
+                Text(LocalizedStringKey(option.rawValue)).tag(option)
             }
         }
         .pickerStyle(.menu)
@@ -466,7 +466,7 @@ public struct MacLCWatchStreamPicker: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } label: {
-                Text("Subtitles: \(subtitleLanguage.isEmpty ? "Off" : MacLCWatchSubtitles.displayName(subtitleLanguage))")
+                Text("Subtitles: \(subtitleLanguage.isEmpty ? String(localized: "Off") : MacLCWatchSubtitles.displayName(subtitleLanguage))")
                     .lineLimit(1)
             }
             .maclcGlassButton()
@@ -538,9 +538,9 @@ public struct MacLCWatchStreamPicker: View {
     private var askingLabel: String {
         let count = streamAddonCount
         if count > 0 {
-            return count == 1 ? "Asking 1 add-on…" : "Asking \(count) add-ons…"
+            return count == 1 ? String(localized: "Asking 1 add-on…") : String(localized: "Asking \(count) add-ons…")
         }
-        return "Asking add-ons…"
+        return String(localized: "Asking add-ons…")
     }
 
     private var placeholderRows: some View {
@@ -943,10 +943,10 @@ private struct MacLCStreamRowCard: View {
 
     private var verdictDisplay: (word: String, symbol: String, color: Color)? {
         switch facts.verdict {
-        case .great: ("Great", "checkmark.seal.fill", .green)
-        case .good: ("Good", "hand.thumbsup.fill", .teal)
-        case .okay: ("Okay", "minus.circle.fill", .secondary)
-        case .poor: ("Poor", "exclamationmark.triangle.fill", .orange)
+        case .great: (String(localized: "Great"), "checkmark.seal.fill", .green)
+        case .good: (String(localized: "Good"), "hand.thumbsup.fill", .teal)
+        case .okay: (String(localized: "Okay"), "minus.circle.fill", .secondary)
+        case .poor: (String(localized: "Poor"), "exclamationmark.triangle.fill", .orange)
         case .unknown: nil
         }
     }
@@ -963,11 +963,11 @@ private struct MacLCStreamRowCard: View {
 
     private var healthDescription: String {
         switch facts.health {
-        case .excellent: "Excellent connection"
-        case .good: "Good connection"
-        case .fair: "Fair connection"
-        case .weak: "Weak connection"
-        case .none: "No connection"
+        case .excellent: String(localized: "Excellent connection")
+        case .good: String(localized: "Good connection")
+        case .fair: String(localized: "Fair connection")
+        case .weak: String(localized: "Weak connection")
+        case .none: String(localized: "No connection")
         case .unknown: ""
         }
     }
@@ -1012,7 +1012,7 @@ private struct MacLCStreamRowCard: View {
             }
 
             if !stream.isPlayable {
-                Label("Can't play on this device", systemImage: "exclamationmark.circle")
+                Label(String(localized: "Can't play on this device"), systemImage: "exclamationmark.circle")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.orange)
             }
@@ -1115,7 +1115,7 @@ private struct MacLCStreamRowCard: View {
 
     private var accessibilityLabelText: String {
         var parts: [String] = []
-        if isBestMatch { parts.append("Best Match") }
+        if isBestMatch { parts.append(String(localized: "Best Match")) }
         parts.append(stream.headline)
         if let verdict = verdictDisplay { parts.append(verdict.word) }
         if let resolution = facts.resolution { parts.append(resolution) }
@@ -1125,20 +1125,20 @@ private struct MacLCStreamRowCard: View {
         if let languageText { parts.append(languageText) }
         if let sizeText { parts.append(sizeText) }
         if facts.seeders >= 0 {
-            parts.append("\(facts.seeders) seeders")
+            parts.append(String(localized: "\(facts.seeders) seeders"))
         }
         if !healthDescription.isEmpty {
             parts.append(healthDescription)
         }
         if !stream.isPlayable {
-            parts.append("Can't play on this device")
+            parts.append(String(localized: "Can't play on this device"))
         }
         return parts.joined(separator: ", ")
     }
 
     private var accessibilityHintText: String {
         guard stream.isPlayable else { return "" }
-        return isCompact ? "Double-tap to play" : "Selects this stream; double-click to play"
+        return isCompact ? String(localized: "Double-tap to play") : String(localized: "Selects this stream; double-click to play")
     }
 
     private var accessibilityTraits: AccessibilityTraits {

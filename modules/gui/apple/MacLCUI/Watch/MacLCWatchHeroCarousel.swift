@@ -341,8 +341,8 @@ struct MacLCWatchHeroView: View {
     }
 
     private var accessibilitySummary: String {
-        guard let current else { return "Featured" }
-        var parts = ["Featured", current.title.name]
+        guard let current else { return String(localized: "Featured") }
+        var parts = [String(localized: "Featured"), current.title.name]
         let facts = maclcWatchHeroFacts(for: current.title)
         if !facts.isEmpty { parts.append(facts) }
         if let summary = current.title.summary, !summary.isEmpty { parts.append(summary) }

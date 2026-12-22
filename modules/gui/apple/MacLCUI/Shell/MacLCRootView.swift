@@ -360,6 +360,6 @@ struct MacLCPromptHost: ViewModifier {
 
     private var deleteTitle: String {
         guard case .delete(let items) = app.prompt else { return "" }
-        return items.count == 1 ? "Delete “\(items[0].title)”?" : "Delete \(items.count) items?"
+        return items.count == 1 ? String(localized: "Delete “\(items[0].title)”?") : String(localized: "Delete \(items.count) items?")
     }
 }

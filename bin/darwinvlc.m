@@ -27,7 +27,6 @@
 
 #include <vlc/vlc.h>
 #include <vlc_common.h>
-#include <vlc_charset.h>
 
 #include <stdlib.h>
 #include <locale.h>
@@ -47,6 +46,7 @@
 #endif
 
 #include "../lib/libvlc_internal.h"
+#import "../modules/gui/macosx/settings/MacLCInterfaceLanguage.h"
 
 struct vlc_context {
     libvlc_instance_t *vlc;
@@ -284,18 +284,11 @@ int main(int i_argc, const char *ppsz_argv[])
     argv[argc++] = "--no-ignore-config";
     argv[argc++] = "--media-library";
 
-    /* Overwrite system language */
-    CFPropertyListRef lang_pref = CFPreferencesCopyAppValue(CFSTR("language"),
-        kCFPreferencesCurrentApplication);
-
-    if (lang_pref) {
-        if (CFGetTypeID(lang_pref) == CFStringGetTypeID()) {
-            char *lang = FromCFString(lang_pref, kCFStringEncodingUTF8);
-            if (lang != NULL && strcmp(lang, "auto") != 0)
-                setenv("LANG", lang, 1);
-            free(lang);
-        }
-        CFRelease(lang_pref);
+    /* Use the same per-app language as the interface picker for gettext. */
+    @autoreleasepool {
+        NSString *language = MacLCInterfaceLanguage();
+        if (language.length)
+            setenv("LANG", language.UTF8String, 1);
     }
 
     ppsz_argv++; i_argc--; /* skip executable path */

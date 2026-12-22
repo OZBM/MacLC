@@ -358,7 +358,7 @@ public struct MacLCMessagesView: View {
         .alert("Could not save log", isPresented: exportErrorPresented) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(exportError ?? "The log file could not be written.")
+            Text(exportError ?? String(localized: "The log file could not be written."))
         }
         .onAppear {
             store.startLogging()

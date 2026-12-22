@@ -168,7 +168,9 @@ private struct MilestoneProgress: View {
                 Text("\(formatEuros(raised)) raised")
                     .font(.headline)
                 Spacer()
-                Text(status.map { $0.supporters == 1 ? "1 supporter" : "\($0.supporters) supporters" } ?? " ")
+                Text(status.map {
+                    $0.supporters == 1 ? String(localized: "1 supporter") : String(localized: "\($0.supporters) supporters")
+                } ?? " ")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -241,8 +243,8 @@ private struct SupportSheet: View {
     }
 
     private var footer: some View {
-        Text(model.openedChannel.map { "Thank you! \($0.displayName) is open in your browser." }
-             ?? "Buy Me a Coffee or GitHub Sponsors opens in your browser, where you choose the amount and pay. MacLC never sees your payment details. MacLC is a personal project, so gifts are not tax-deductible.")
+        Text(model.openedChannel.map { String(localized: "Thank you! \($0.displayName) is open in your browser.") }
+             ?? String(localized: "Buy Me a Coffee or GitHub Sponsors opens in your browser, where you choose the amount and pay. MacLC never sees your payment details. MacLC is a personal project, so gifts are not tax-deductible."))
             .font(.footnote)
             .foregroundStyle(model.opened ? .secondary : .tertiary)
             .fixedSize(horizontal: false, vertical: true)
@@ -253,7 +255,7 @@ private struct SupportSheet: View {
         MacLCGlassGroup(spacing: 10) {
             HStack(spacing: 10) {
                 if !isPage {
-                    Button(model.opened ? "Done" : "Not Now", action: close)
+                    Button(model.opened ? String(localized: "Done") : String(localized: "Not Now"), action: close)
                         .keyboardShortcut(.cancelAction)
                         .controlSize(.large)
                         .maclcGlassButton()
@@ -318,7 +320,9 @@ private struct SupportGoals: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(goal.title).font(.body.weight(isNext ? .semibold : .regular))
-                        Text(reached ? "Reached" : isNext ? "\(formatEuros(raised)) of \(formatEuros(goal.euros * 100))" : formatEuros(goal.euros * 100))
+                        Text(reached ? String(localized: "Reached")
+                             : isNext ? String(localized: "\(formatEuros(raised)) of \(formatEuros(goal.euros * 100))")
+                             : formatEuros(goal.euros * 100))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }

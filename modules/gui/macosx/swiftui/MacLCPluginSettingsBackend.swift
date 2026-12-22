@@ -41,7 +41,10 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
 
     func value(for id: String) -> SettingValue? {
         if id == "language" {
-            return .string(UserDefaults.standard.string(forKey: id) ?? "auto")
+            guard let language = MacLCInterfaceLanguage(),
+                  case .choice(let choices) = kinds[id],
+                  choices.contains(where: { $0.value == language }) else { return .string("auto") }
+            return .string(language)
         }
         guard let kind = kinds[id] else { return nil }
         if let (list, module) = Self.moduleSwitch(id) {
@@ -54,8 +57,9 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
             let core = Double(MacLCConfigGetInt(id, 0))
             return .int(Int((core / (MacLCSettingsCatalog.coreScale[id] ?? 1)).rounded()))
         case .decimal: return .double(Double(MacLCConfigGetFloat(id, 0)))
+        case .text, .path: return .string(Self.string(id) ?? "")
         // Choices of integer options keep their value as text, like the catalog.
-        case .text, .path, .choice, .hotkey: return .string(Self.string(id) ?? String(MacLCConfigGetInt(id, 0)))
+        case .choice, .hotkey: return .string(Self.string(id) ?? String(MacLCConfigGetInt(id, 0)))
         }
     }
 
@@ -85,9 +89,7 @@ final class MacLCPluginSettingsBackend: SettingsBackend {
     }
 
     func resetAll() {
-        if UserDefaults.standard.string(forKey: "language") != nil {
-            setInterfaceLanguage("auto")
-        }
+        setInterfaceLanguage("auto")
         MacLCConfigResetAll()
     }
 

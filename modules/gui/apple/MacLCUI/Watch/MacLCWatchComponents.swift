@@ -39,9 +39,50 @@ public enum MacLCWatchPersonRole: String, Hashable, Sendable {
 /// "Movies", "TV Shows" for a type.
 public func maclcWatchPlural(_ type: WatchMediaType) -> String {
     switch type {
-    case "movie": "Movies"
-    case "series": "TV Shows"
+    case "movie": String(localized: "Movies")
+    case "series": String(localized: "TV Shows")
     default: AddonInfo.label(forType: type)
+    }
+}
+
+func maclcWatchTitleCount(_ count: Int) -> String {
+    count == 1 ? String(localized: "1 title") : String(localized: "\(count) titles")
+}
+
+func maclcWatchGenreHeading(_ genre: String, type: WatchMediaType) -> String {
+    String(localized: "\(genre) \(maclcWatchPlural(type))")
+}
+
+extension WatchCatalog {
+    var topHeading: String {
+        String(localized: "Top 10 \(maclcWatchPlural(type))")
+    }
+
+    // An add-on can supply an English category even when the app runs in Chinese.
+    private var nameIncludesType: Bool {
+        let pattern: String
+        switch type {
+        case "movie": pattern = #"\bmovies?\b"#
+        case "series": pattern = #"\b(tv shows?|series)\b"#
+        default: return name.localizedCaseInsensitiveContains(AddonInfo.label(forType: type))
+        }
+        return name.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+            || name.localizedCaseInsensitiveContains(maclcWatchPlural(type))
+    }
+
+    var shelfHeading: String {
+        nameIncludesType ? name : String(localized: "\(name) \(maclcWatchPlural(type))")
+    }
+
+    var heroEyebrow: String {
+        let upperName = name.uppercased()
+        guard !nameIncludesType else { return upperName }
+        let singular = switch type {
+        case "movie": String(localized: "MOVIE")
+        case "series", "tv": String(localized: "TV SHOW")
+        default: type.uppercased()
+        }
+        return String(localized: "\(upperName) \(singular)")
     }
 }
 

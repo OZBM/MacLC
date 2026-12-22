@@ -474,14 +474,14 @@ public struct MacLCConvertView: View {
         Section {
             Picker("Output", selection: $outputMode) {
                 ForEach(OutputMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(LocalizedStringKey(mode.rawValue)).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
 
             if outputMode == .file {
                 LabeledContent("Folder") {
-                    Text(destinationFolderURL?.lastPathComponent ?? "Not chosen")
+                    Text(destinationFolderURL?.lastPathComponent ?? String(localized: "Not chosen"))
                         .foregroundStyle(destinationFolderURL == nil ? .secondary : .primary)
                         .lineLimit(1)
                 }

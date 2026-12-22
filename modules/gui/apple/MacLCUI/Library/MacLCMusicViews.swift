@@ -286,10 +286,10 @@ struct MacLCGroupCollectionSectionView: View {
 
     private var emptyTitle: String {
         switch kind {
-        case .artist: "No Artists"
-        case .album: "No Albums"
-        case .genre: "No Genres"
-        default: "No Items"
+        case .artist: String(localized: "No Artists")
+        case .album: String(localized: "No Albums")
+        case .genre: String(localized: "No Genres")
+        default: String(localized: "No Items")
         }
     }
 

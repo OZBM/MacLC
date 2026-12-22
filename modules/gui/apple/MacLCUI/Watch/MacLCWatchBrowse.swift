@@ -33,7 +33,15 @@ final class MacLCWatchBrowseModel {
     var catalogTitles: [String: [WatchTitle]] = [:]
     var failedCatalogIDs: Set<String> = []
     var isLoadingCatalogs = false
-    var lastError: WatchError?
+    var lastError: Error?
+
+    var failureMessage: String {
+        guard let lastError else {
+            return String(localized: "Check your internet connection and try again.")
+        }
+        guard let error = lastError as? WatchError else { return lastError.localizedDescription }
+        return String(localized: "\(error.title). \(error.detail)")
+    }
 
     var genreShelfTitles: [String: [WatchTitle]] = [:]
     var genreShelfFailed: Set<String> = []
@@ -152,11 +160,7 @@ final class MacLCWatchBrowseModel {
                 case .failure(let error):
                     if error is CancellationError { continue }
                     failedCatalogIDs.insert(catalogID)
-                    if let watchError = error as? WatchError {
-                        lastError = watchError
-                    } else {
-                        lastError = WatchError(title: "Can't Load Add-ons", detail: error.localizedDescription)
-                    }
+                    lastError = error
                 }
             }
         }
@@ -297,7 +301,7 @@ final class MacLCWatchBrowseModel {
 
     func heroItems(using watch: WatchStore) -> [MacLCWatchHeroItem] {
         if let service = selectedService(in: watch) {
-            let eyebrow = "POPULAR ON \(service.name.uppercased())"
+            let eyebrow = String(localized: "POPULAR ON \(service.name.uppercased())")
             return serviceTitles(for: service, using: watch).prefix(6).map {
                 MacLCWatchHeroItem(title: $0, eyebrow: eyebrow)
             }
@@ -311,20 +315,10 @@ final class MacLCWatchBrowseModel {
                 guard let list = catalogTitles[catalog.id], index < list.count, result.count < 6 else { continue }
                 let title = list[index]
                 guard seen.insert(title.id).inserted else { continue }
-                result.append(MacLCWatchHeroItem(title: title, eyebrow: heroEyebrow(for: catalog)))
+                result.append(MacLCWatchHeroItem(title: title, eyebrow: catalog.heroEyebrow))
             }
         }
         return result
-    }
-
-    private func heroEyebrow(for catalog: WatchCatalog) -> String {
-        let singular = switch catalog.type {
-        case "movie": "MOVIE"
-        case "series", "tv": "TV SHOW"
-        default: catalog.type.uppercased()
-        }
-        let upperName = catalog.name.uppercased()
-        return upperName.contains(singular) ? upperName : "\(upperName) \(singular)"
     }
 
     func posters(forGenre genre: String, using watch: WatchStore) -> [WatchTitle] {
@@ -476,7 +470,7 @@ struct MacLCWatchBrowseView: View {
                 let continueEntries = model.continueEntries(using: watch)
                 if !continueEntries.isEmpty {
                     MacLCWatchShelf(
-                        "Continue Watching",
+                        String(localized: "Continue Watching"),
                         items: continueEntries,
                         placeholderSize: CGSize(width: isCompact ? 230 : 300, height: isCompact ? 129 : 169)
                     ) { entry in
@@ -519,7 +513,7 @@ struct MacLCWatchBrowseView: View {
         let collections = watch.edit(for: model.mediaType)
         if !collections.isEmpty {
             MacLCWatchShelf(
-                "The Edit",
+                String(localized: "The Edit"),
                 subtitle: editSubtitle,
                 items: collections,
                 placeholderSize: CGSize(width: isCompact ? 300 : 356, height: isCompact ? 190 : 216)
@@ -534,7 +528,7 @@ struct MacLCWatchBrowseView: View {
         let tops = model.topCatalogs(using: watch)
         ForEach(tops) { catalog in
             if !model.failedCatalogIDs.contains(catalog.id) {
-                let heading = "Top 10 \(maclcWatchPlural(catalog.type))"
+                let heading = catalog.topHeading
                 let titles = (model.catalogTitles[catalog.id] ?? []).prefix(10)
                 let ranked = Array(titles.enumerated()).map { RankedTitle(rank: $0.offset + 1, title: $0.element) }
                 MacLCWatchShelf(
@@ -561,13 +555,11 @@ struct MacLCWatchBrowseView: View {
         if !genres.isEmpty {
             let genreCatalog = genreDestinationCatalog(using: watch)
             MacLCWatchShelf(
-                "Browse by Genre",
+                String(localized: "Browse by Genre"),
                 items: genres.map { GenreTileItem(name: $0) },
                 placeholderSize: CGSize(width: isCompact ? 164 : 196, height: isCompact ? 96 : 110)
             ) { genre in
-                let heading = model.mediaType == "series"
-                    ? "\(genre.name) TV Shows"
-                    : "\(genre.name) Movies"
+                let heading = maclcWatchGenreHeading(genre.name, type: model.mediaType ?? genreCatalog?.type ?? "movie")
                 MacLCWatchGenreTile(
                     genre: genre.name,
                     posters: model.posters(forGenre: genre.name, using: watch),
@@ -584,7 +576,7 @@ struct MacLCWatchBrowseView: View {
             if index == 2, collections.count > 1 {
                 MacLCWatchSpotlightShelf(collection: collections[1], posterWidth: posterWidth)
             }
-            let title = shelfHeading(for: catalog)
+            let title = catalog.shelfHeading
             let titles = model.catalogTitles[catalog.id] ?? []
             if model.isCatalogLoading(catalog) || !titles.isEmpty {
                 MacLCWatchShelf(
@@ -606,7 +598,7 @@ struct MacLCWatchBrowseView: View {
         if let mediaType = model.mediaType, let top = watch.topCatalog(for: mediaType) ?? tops.first {
             ForEach(top.genres, id: \.self) { genre in
                 if !model.genreShelfFailed.contains(genre) {
-                    let heading = "Popular in \(genre)"
+                    let heading = String(localized: "Popular in \(genre)")
                     let titles = model.genreShelfTitles[genre]
                     MacLCWatchShelf(
                         heading,
@@ -641,7 +633,7 @@ struct MacLCWatchBrowseView: View {
             )
             .padding(.vertical, 32)
         } else {
-            let topHeading = "Top on \(service.name)"
+            let topHeading = String(localized: "Top on \(service.name)")
             let ranked = Array(allTitles.prefix(10).enumerated()).map {
                 RankedTitle(rank: $0.offset + 1, title: $0.element)
             }
@@ -718,13 +710,10 @@ struct MacLCWatchBrowseView: View {
     }
 
     private var allFailedView: some View {
-        let title = model.lastError?.title ?? "Can't Load Add-ons"
-        let detail = model.lastError?.detail ?? "Check your internet connection and try again."
-        let message = title == "Can't Load Add-ons" ? detail : "\(title). \(detail)"
         return ContentUnavailableView {
             Label("Can't Load Add-ons", systemImage: "wifi.exclamationmark")
         } description: {
-            Text(message)
+            Text(model.failureMessage)
         } actions: {
             Button("Try Again") {
                 Task { await model.reload(using: watch) }
@@ -778,15 +767,7 @@ struct MacLCWatchBrowseView: View {
         let nextDate = watch.nextEditDate()
         let formatter = DateFormatter()
         formatter.setLocalizedDateFormatFromTemplate("MMM d")
-        return "New collections every week · Next on \(formatter.string(from: nextDate))"
-    }
-
-    private func shelfHeading(for catalog: WatchCatalog) -> String {
-        let plural = maclcWatchPlural(catalog.type)
-        if !plural.isEmpty, !catalog.name.localizedCaseInsensitiveContains(plural) {
-            return "\(catalog.name) \(plural)"
-        }
-        return catalog.name
+        return String(localized: "New collections every week · Next on \(formatter.string(from: nextDate))")
     }
 
     private func genreDestinationCatalog(using watch: WatchStore) -> WatchCatalog? {

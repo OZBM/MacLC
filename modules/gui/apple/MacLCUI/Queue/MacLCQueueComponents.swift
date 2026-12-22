@@ -176,9 +176,9 @@ extension RepeatMode {
 
     public var accessibilityLabel: String {
         switch self {
-        case .off: "Repeat off"
-        case .all: "Repeat all"
-        case .one: "Repeat one"
+        case .off: String(localized: "Repeat off")
+        case .all: String(localized: "Repeat all")
+        case .one: String(localized: "Repeat one")
         }
     }
 }
@@ -566,7 +566,7 @@ public struct MacLCTitlesListView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel(isCurrent ? "Current title, \(title.name)" : title.name)
+                    .accessibilityLabel(isCurrent ? String(localized: "Current title, \(title.name)") : title.name)
                 }
             }
             .listStyle(.plain)

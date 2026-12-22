@@ -119,7 +119,7 @@ public struct MacLCGroupCard: View {
                          cornerRadius: group.kind == .artist ? 200 : MacLCMetrics.corner)
                 .aspectRatio(1, contentMode: .fit)
             Text(group.title).font(.callout.weight(.medium)).lineLimit(2)
-            Text(group.subtitle ?? "\(group.itemCount) items").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(group.subtitle ?? String(localized: "\(group.itemCount) items")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .contentShape(Rectangle())
         .maclcHover()
