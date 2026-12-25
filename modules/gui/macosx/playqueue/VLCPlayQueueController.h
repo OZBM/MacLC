@@ -134,6 +134,15 @@ extern NSString * const VLCPlayQueueItemsChanged;
             startPlayback:(BOOL)startPlayback;
 
 /**
+ * Add new items to the end of the playlist and start playback of the item at
+ * \c itemIndex within the added array, if the "macosx-autoplay" option is on.
+ * @param itemArray array of items. Each item is an instance of VLCOpenInputMetadata.
+ * @param itemIndex index of the item to start playback with in \c itemArray
+ */
+- (void)addPlayQueueItems:(NSArray <VLCOpenInputMetadata *> *)itemArray
+    startingWithItemIndex:(NSUInteger)itemIndex;
+
+/**
  * Add new item to the playlist if you already have an input item
  * @param p_inputItem the input item you already from somewhere
  * @param insertionIndex index for new item, -1 for appending at end

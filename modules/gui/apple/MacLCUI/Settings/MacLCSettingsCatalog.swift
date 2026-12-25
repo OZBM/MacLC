@@ -87,6 +87,7 @@ public enum MacLCSettingsCatalog {
         "rate": .double(1.0),
         "input-fast-seek": .bool(false),
         "playlist-autostart": .bool(true),
+        "macosx-load-folder-files": .bool(true),
         "loop": .bool(false),
         "repeat": .bool(false),
         "random": .bool(false),
@@ -472,6 +473,12 @@ public enum MacLCSettingsCatalog {
                     id: "playlist-autostart",
                     title: "Auto-start queue items",
                     help: "Automatically begin playback as soon as media items are added.",
+                    kind: .toggle
+                ),
+                SettingDescriptor(
+                    id: "macosx-load-folder-files",
+                    title: "Add files in the same folder automatically",
+                    help: "Opening a video or a song from Finder queues every media file in its folder, in name order, starting with the one you opened.",
                     kind: .toggle
                 ),
             ]),

@@ -407,6 +407,24 @@ static const struct vlc_playlist_callbacks playlist_callbacks = {
 }
 
 - (void)addPlayQueueItems:(NSArray <VLCOpenInputMetadata *> *)itemArray
+    startingWithItemIndex:(NSUInteger)itemIndex
+{
+    if (itemArray.count == 0)
+        return;
+
+    /* the new items go to the end: remember where that is, so that playback
+     * can start on the wanted one once they are all in the playlist */
+    vlc_playlist_Lock(_p_playlist);
+    const size_t firstInsertedItemIndex = vlc_playlist_Count(_p_playlist);
+    vlc_playlist_Unlock(_p_playlist);
+
+    [self addPlayQueueItems:itemArray atPosition:NSUIntegerMax startPlayback:NO];
+
+    if (var_InheritBool(getIntf(), "macosx-autoplay"))
+        [self playItemAtIndex:firstInsertedItemIndex + MIN(itemIndex, itemArray.count - 1)];
+}
+
+- (void)addPlayQueueItems:(NSArray <VLCOpenInputMetadata *> *)itemArray
               atPosition:(size_t)insertionIndex
            startPlayback:(BOOL)startPlayback
 {

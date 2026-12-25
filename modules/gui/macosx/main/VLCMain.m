@@ -718,6 +718,31 @@ static VLCMain *sharedInstance = nil;
 
     if (!_launched && o_result.count > 0)
         _launchedToOpenFiles = YES;
+
+    /* One media file opened from Finder (a double-click, Open With, a drop on
+     * the Dock icon or a startup item) brings the rest of its folder along:
+     * every media file sitting beside it joins the queue in name order and
+     * the file that was opened starts playing. */
+    if (o_sorted_names.count == 1 && var_InheritBool(getIntf(), "macosx-load-folder-files")) {
+        NSString * const openedPath = o_sorted_names.firstObject;
+        NSArray<NSURL *> * const folderPlaylist = [MacLCFolderPlaylistBridge playlistURLsOpeningFileURL:[NSURL fileURLWithPath:openedPath]];
+        if (folderPlaylist.count > 1) {
+            NSMutableArray<VLCOpenInputMetadata *> *items = [NSMutableArray arrayWithCapacity:folderPlaylist.count];
+            NSUInteger startIndex = 0;
+            for (NSURL *fileURL in folderPlaylist) {
+                VLCOpenInputMetadata *inputMetadata = [VLCOpenInputMetadata inputMetaWithPath:fileURL.path];
+                if (!inputMetadata)
+                    continue;
+                if ([fileURL.path isEqualToString:openedPath])
+                    startIndex = items.count;
+                [items addObject:inputMetadata];
+            }
+            if (items.count > 1) {
+                [_playQueueController addPlayQueueItems:items startingWithItemIndex:startIndex];
+                return;
+            }
+        }
+    }
     [_playQueueController addPlayQueueItems:o_result];
 }
 
