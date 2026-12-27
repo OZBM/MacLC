@@ -130,9 +130,9 @@ private enum GroupSortKey: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .title: "Title"
-        case .itemCount: "Item count"
-        case .duration: "Duration"
+        case .title: String(localized: "Title")
+        case .itemCount: String(localized: "Item count")
+        case .duration: String(localized: "Duration")
         }
     }
 }
@@ -170,7 +170,7 @@ private func matchesSearch(_ item: MediaItem, query: String) -> Bool {
 }
 
 private func groupSummaryText(count: Int, duration: Duration?) -> String {
-    let countText = count == 1 ? "1 item" : "\(count) items"
+    let countText = count == 1 ? String(localized: "1 item") : String(localized: "\(count) items")
     if let duration, duration > .zero {
         return "\(countText) · \(duration.clock)"
     }
@@ -335,7 +335,7 @@ public struct MacLCPlaylistsView: View {
             Text("Enter a new name for this playlist.")
         }
         .confirmationDialog(
-            deletingPlaylist.map { "Delete “\($0.title)”?" } ?? "Delete playlist?",
+            deletingPlaylist.map { String(localized: "Delete “\($0.title)”?") } ?? String(localized: "Delete playlist?"),
             isPresented: Binding(
                 get: { deletingPlaylist != nil },
                 set: { if !$0 { deletingPlaylist = nil } }

@@ -125,8 +125,8 @@ struct MacLCMusicOverviewView: View {
             if isLibraryEmpty {
                 MacLCMusicEmptyState(
                     symbol: "music.note",
-                    title: "No Music",
-                    message: "Music in your library folders appears here.",
+                    title: String(localized: "No Music"),
+                    message: String(localized: "Music in your library folders appears here."),
                     importingFolder: $importingFolder
                 )
             } else if isSearchActive && recentSongs.isEmpty && albums.isEmpty && artists.isEmpty && genres.isEmpty {
@@ -145,21 +145,21 @@ struct MacLCMusicOverviewView: View {
                         }
 
                         if !albums.isEmpty {
-                            groupShelf(title: "Albums", groups: albums) {
+                            groupShelf(title: String(localized: "Albums"), groups: albums) {
                                 MacLCGroupCollectionSectionView(kind: .album)
                                     .navigationTitle("Albums")
                             }
                         }
 
                         if !artists.isEmpty {
-                            groupShelf(title: "Artists", groups: artists) {
+                            groupShelf(title: String(localized: "Artists"), groups: artists) {
                                 MacLCGroupCollectionSectionView(kind: .artist)
                                     .navigationTitle("Artists")
                             }
                         }
 
                         if !genres.isEmpty {
-                            groupShelf(title: "Genres", groups: genres) {
+                            groupShelf(title: String(localized: "Genres"), groups: genres) {
                                 MacLCGroupCollectionSectionView(kind: .genre)
                                     .navigationTitle("Genres")
                             }
@@ -209,9 +209,9 @@ enum MusicSortKey: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .title: "Title"
-        case .artist: "Artist"
-        case .year: "Year"
+        case .title: String(localized: "Title")
+        case .artist: String(localized: "Artist")
+        case .year: String(localized: "Year")
         }
     }
 }
@@ -286,10 +286,10 @@ struct MacLCGroupCollectionSectionView: View {
 
     private var emptyTitle: String {
         switch kind {
-        case .artist: "No Artists"
-        case .album: "No Albums"
-        case .genre: "No Genres"
-        default: "No Items"
+        case .artist: String(localized: "No Artists")
+        case .album: String(localized: "No Albums")
+        case .genre: String(localized: "No Genres")
+        default: String(localized: "No Items")
         }
     }
 
@@ -488,8 +488,8 @@ struct MacLCSongsSectionView: View {
             if library.songs.isEmpty {
                 MacLCMusicEmptyState(
                     symbol: "music.note",
-                    title: "No Songs",
-                    message: "Music in your library folders appears here.",
+                    title: String(localized: "No Songs"),
+                    message: String(localized: "Music in your library folders appears here."),
                     importingFolder: $importingFolder
                 )
             } else if filteredSongs.isEmpty {
@@ -516,11 +516,11 @@ enum SongSortField: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .title: "Title"
-        case .artist: "Artist"
-        case .album: "Album"
-        case .duration: "Time"
-        case .plays: "Plays"
+        case .title: String(localized: "Title")
+        case .artist: String(localized: "Artist")
+        case .album: String(localized: "Album")
+        case .duration: String(localized: "Time")
+        case .plays: String(localized: "Plays")
         }
     }
 }

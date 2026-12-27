@@ -1,10 +1,11 @@
 /* Localized versions of Info.plist keys */
 
-"NSCameraUsageDescription" = "MacLC 希望按照用户的要求访问相机.";
-"NSMicrophoneUsageDescription" = "MacLC 希望按照用户的请求访问麦克风。";
-"NSAppleEventsUsageDescription" = "MacLC 想暂停和恢复外部媒体播放器。";
-"NSDesktopFolderUsageDescription" = "MacLC 希望按照用户的请求访问桌面文件夹。";
-"NSDocumentsFolderUsageDescription" = "MacLC 希望按照用户的请求访问文档文件夹。";
-"NSDownloadsFolderUsageDescription" = "MacLC 希望按照用户的请求访问下载文件夹。";
-"NSNetworkVolumesUsageDescription" = "MacLC 希望按照用户的请求访问网络卷。";
-"NSRemovableVolumesUsageDescription" = "MacLC 希望按照用户的请求访问一个可移动卷。";
+"NSCameraUsageDescription" = "MacLC 需要访问摄像头以播放采集的视频。";
+"NSMicrophoneUsageDescription" = "MacLC 需要访问麦克风以播放采集的音频。";
+"NSAppleEventsUsageDescription" = "MacLC 需要暂停和恢复其他媒体播放器中的播放。";
+"NSDesktopFolderUsageDescription" = "MacLC 需要访问“桌面”文件夹以打开其中的媒体文件。";
+"NSDocumentsFolderUsageDescription" = "MacLC 需要访问“文稿”文件夹以打开其中的媒体文件。";
+"NSDownloadsFolderUsageDescription" = "MacLC 需要访问“下载”文件夹以打开其中的媒体文件。";
+"NSNetworkVolumesUsageDescription" = "MacLC 需要访问网络宗卷以打开其中的媒体文件。";
+"NSRemovableVolumesUsageDescription" = "MacLC 需要访问可移动宗卷以打开其中的媒体文件。";
+"NSLocalNetworkUsageDescription" = "MacLC 会在本地网络中查找媒体服务器、共享文件夹和 Chromecast 设备。";

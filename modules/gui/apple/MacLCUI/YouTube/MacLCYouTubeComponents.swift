@@ -51,37 +51,37 @@ public enum MacLCYouTubeFormat {
 
     public static func viewCount(_ count: Int64, isLive: Bool = false) -> String {
         if count < 0 || (isLive && count == 0) { return "" }
-        if isLive { return "\(compactCount(count)) watching" }
-        if count == 0 { return "No views" }
-        if count == 1 { return "1 view" }
-        return "\(compactCount(count)) views"
+        if isLive { return String(localized: "\(compactCount(count)) watching") }
+        if count == 0 { return String(localized: "No views") }
+        if count == 1 { return String(localized: "1 view") }
+        return String(localized: "\(compactCount(count)) views")
     }
 
     public static func likeCount(_ count: Int64) -> String {
         if count <= 0 { return "" }
-        if count == 1 { return "1 like" }
-        return "\(compactCount(count)) likes"
+        if count == 1 { return String(localized: "1 like") }
+        return String(localized: "\(compactCount(count)) likes")
     }
 
     public static func subscriberCount(_ count: Int64) -> String {
         if count < 0 { return "" }
-        if count == 1 { return "1 subscriber" }
-        return "\(compactCount(count)) subscribers"
+        if count == 1 { return String(localized: "1 subscriber") }
+        return String(localized: "\(compactCount(count)) subscribers")
     }
 
     public static func relativeDate(_ date: Date, relativeTo now: Date = .now) -> String {
         if abs(now.timeIntervalSince(date)) < 60 {
-            return "just now"
+            return String(localized: "just now")
         }
         return relativeFormatter.localizedString(for: date, relativeTo: now)
     }
 
     /// "1.2M views · 3 days ago", "LIVE · 1.2K watching", or "Upcoming".
     public static func metadataLine(for video: YouTubeVideo, relativeTo now: Date = .now) -> String {
-        if video.isUpcoming { return "Upcoming" }
+        if video.isUpcoming { return String(localized: "Upcoming") }
         if video.isLive {
             let watching = viewCount(video.viewCount, isLive: true)
-            return watching.isEmpty ? "LIVE" : "LIVE · \(watching)"
+            return watching.isEmpty ? String(localized: "LIVE") : String(localized: "LIVE · \(watching)")
         }
         var parts: [String] = []
         let views = viewCount(video.viewCount)
@@ -98,9 +98,9 @@ public enum MacLCYouTubeFormat {
             parts.append(channel)
         }
         if video.isLive {
-            parts.append("Live")
+            parts.append(String(localized: "Live"))
         } else if video.isUpcoming {
-            parts.append("Upcoming")
+            parts.append(String(localized: "Upcoming"))
         } else {
             let dur = duration(video.duration)
             if !dur.isEmpty { parts.append(dur) }
@@ -748,7 +748,7 @@ public struct MacLCYouTubePlaylistCard: View {
     }
 
     private var videoCountText: String {
-        playlist.videoCount == 1 ? "1 video" : "\(playlist.videoCount) videos"
+        playlist.videoCount == 1 ? String(localized: "1 video") : String(localized: "\(playlist.videoCount) videos")
     }
 
     private var accessibilityText: String {
@@ -814,7 +814,7 @@ public struct MacLCYouTubePlaylistRow: View {
                     }
 
                     if playlist.videoCount >= 0 {
-                        Text(playlist.videoCount == 1 ? "1 video" : "\(playlist.videoCount) videos")
+                        Text(playlist.videoCount == 1 ? String(localized: "1 video") : String(localized: "\(playlist.videoCount) videos"))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -854,7 +854,7 @@ public struct MacLCYouTubePlaylistRow: View {
         var parts = [playlist.title]
         if let channel = playlist.channelName, !channel.isEmpty { parts.append(channel) }
         if playlist.videoCount >= 0 {
-            parts.append(playlist.videoCount == 1 ? "1 video" : "\(playlist.videoCount) videos")
+            parts.append(playlist.videoCount == 1 ? String(localized: "1 video") : String(localized: "\(playlist.videoCount) videos"))
         }
         return parts.joined(separator: ", ")
     }

@@ -104,7 +104,7 @@ public struct MacLCPlayQueueView: View {
         switch selectedTab {
         case .queue:
             let count = queue.items.count
-            let countLabel = count == 1 ? "1 item" : "\(count) items"
+            let countLabel = count == 1 ? String(localized: "1 item") : String(localized: "\(count) items")
             let total = queue.totalDuration
             return total > .zero ? "\(countLabel) · \(total.clock)" : countLabel
         case .chapters:

@@ -355,7 +355,7 @@ public struct MacLCYouTubeVideoView: View {
     private var moreFromChannelSection: some View {
         if !channelVideos.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                Text("More from \(video.channelName ?? "Channel")")
+                Text("More from \(video.channelName ?? String(localized: "Channel"))")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
 
@@ -429,7 +429,7 @@ public struct MacLCYouTubeVideoView: View {
         } catch {
             guard !Task.isCancelled else { return }
             isLoadingDetails = false
-            detailsError = YouTubeError(kind: .failed, title: "Couldn't Load Details", detail: error.localizedDescription)
+            detailsError = YouTubeError(kind: .failed, title: String(localized: "Couldn't Load Details"), detail: error.localizedDescription)
         }
     }
 }
@@ -499,7 +499,7 @@ public struct MacLCYouTubeChannelView: View {
         #if !os(visionOS)
         .scrollEdgeEffectStyle(.soft, for: .top)
         #endif
-        .navigationTitle(channel?.name ?? initialName ?? "Channel")
+        .navigationTitle(channel?.name ?? initialName ?? String(localized: "Channel"))
         #if !os(macOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -530,7 +530,7 @@ public struct MacLCYouTubeChannelView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
                 }
-                .navigationTitle(channel?.name ?? "About")
+                .navigationTitle(channel?.name ?? String(localized: "About"))
                 #if !os(macOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
@@ -575,7 +575,7 @@ public struct MacLCYouTubeChannelView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text(channel?.name ?? initialName ?? "Channel")
+                    Text(channel?.name ?? initialName ?? String(localized: "Channel"))
                         .font(isCompact ? .title2.bold() : .title.bold())
                         .lineLimit(2)
                     if channel?.isVerified == true {
@@ -614,9 +614,9 @@ public struct MacLCYouTubeChannelView: View {
     private var tabPicker: some View {
         MacLCGlassTabBar(
             items: [
-                .init(value: YouTubeChannelTab.videos, title: "Videos"),
-                .init(value: YouTubeChannelTab.live, title: "Live"),
-                .init(value: YouTubeChannelTab.playlists, title: "Playlists"),
+                .init(value: YouTubeChannelTab.videos, title: String(localized: "Videos")),
+                .init(value: YouTubeChannelTab.live, title: String(localized: "Live")),
+                .init(value: YouTubeChannelTab.playlists, title: String(localized: "Playlists")),
             ],
             selection: $tab
         )
@@ -626,7 +626,7 @@ public struct MacLCYouTubeChannelView: View {
     private var tabContent: some View {
         if let error, currentListIsEmpty {
             if error.kind == .signInRequired {
-                MacLCYouTubeSignInPrompt(feedTitle: "Channel")
+                MacLCYouTubeSignInPrompt(feedTitle: String(localized: "Channel"))
                     .frame(minHeight: 260)
             } else {
                 ContentUnavailableView {
@@ -893,7 +893,7 @@ public struct MacLCYouTubePlaylistView: View {
     private var videosSection: some View {
         if let error, videos.isEmpty {
             if error.kind == .signInRequired {
-                MacLCYouTubeSignInPrompt(feedTitle: "Playlist")
+                MacLCYouTubeSignInPrompt(feedTitle: String(localized: "Playlist"))
                     .frame(minHeight: 240)
             } else {
                 ContentUnavailableView {

@@ -136,7 +136,7 @@ public struct MacLCWatchFavoritesView: View {
                         Menu {
                             Picker("Sort By", selection: sortBinding) {
                                 ForEach(MacLCWatchFavoritesSort.allCases) { option in
-                                    Text(option.rawValue).tag(option)
+                                    Text(LocalizedStringKey(option.rawValue)).tag(option)
                                 }
                             }
                         } label: {
@@ -247,7 +247,7 @@ public struct MacLCWatchHistoryView: View {
                 } else {
                     List {
                         ForEach(groupedHistory) { group in
-                            Section(group.bucket.rawValue) {
+                            Section(LocalizedStringKey(group.bucket.rawValue)) {
                                 ForEach(group.entries) { entry in
                                     NavigationLink(value: MacLCWatchRoute.title(entry.title)) {
                                         MacLCWatchHistoryRow(
@@ -337,13 +337,13 @@ private struct MacLCWatchHistoryRow: View {
                     ? "S\(latest.season), E\(latest.episode)"
                     : nil
                 if latest.isWatched {
-                    let text = epTag.map { "\($0) · Watched" } ?? "Watched"
+                    let text = epTag.map { String(localized: "\($0) · Watched") } ?? String(localized: "Watched")
                     return (text, true, nil)
                 }
                 if latest.fraction > 0.01 {
                     let remaining = latest.remaining > 0 ? maclcWatchFormatRemaining(latest.remaining) : nil
                     let text = [epTag, remaining].compactMap { $0 }.joined(separator: " · ")
-                    return (text.isEmpty ? "In progress" : text, false, min(latest.fraction, 1))
+                    return (text.isEmpty ? String(localized: "In progress") : text, false, min(latest.fraction, 1))
                 }
             }
             if let resume = entry.resume {
@@ -351,21 +351,21 @@ private struct MacLCWatchHistoryRow: View {
                 return (resume.detailText, false, frac)
             }
             if entry.isWatched {
-                return ("Watched", true, nil)
+                return (String(localized: "Watched"), true, nil)
             }
             return (entry.title.releaseInfo, false, nil)
         } else {
             if entry.isWatched || latestProgress?.isWatched == true {
-                return ("Watched", true, nil)
+                return (String(localized: "Watched"), true, nil)
             }
             if let latest = latestProgress, latest.fraction > 0.01 {
                 let remaining = latest.remaining > 0
                     ? maclcWatchFormatRemaining(latest.remaining)
-                    : (entry.resume?.detailText ?? "In progress")
+                    : (entry.resume?.detailText ?? String(localized: "In progress"))
                 return (remaining, false, min(latest.fraction, 1))
             }
             if entry.fraction > 0.01 {
-                let text = entry.resume?.detailText ?? "In progress"
+                let text = entry.resume?.detailText ?? String(localized: "In progress")
                 return (text, false, min(entry.fraction, 1))
             }
             return (entry.title.releaseInfo, false, nil)
@@ -378,7 +378,7 @@ private struct MacLCWatchHistoryRow: View {
         case .today:
             return date.formatted(date: .omitted, time: .shortened)
         case .yesterday:
-            return "Yesterday, \(date.formatted(date: .omitted, time: .shortened))"
+            return String(localized: "Yesterday, \(date.formatted(date: .omitted, time: .shortened))")
         case .thisWeek:
             return date.formatted(.dateTime.weekday(.wide).hour().minute())
         case .earlier:
@@ -440,7 +440,7 @@ private struct MacLCWatchHistoryRow: View {
         let status = statusInfo
         var parts = [entry.title.name]
         if let text = status.text, !text.isEmpty { parts.append(text) }
-        if let lastPlayedText { parts.append("Last played \(lastPlayedText)") }
+        if let lastPlayedText { parts.append(String(localized: "Last played \(lastPlayedText)")) }
         return parts.joined(separator: ", ")
     }
 }

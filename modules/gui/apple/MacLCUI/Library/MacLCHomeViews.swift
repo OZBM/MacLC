@@ -146,7 +146,7 @@ public struct MacLCHomeView: View {
         if !continueWatching.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 MacLCShelfHeader("Continue watching") {
-                    MacLCItemsCollectionView(title: "Continue watching", items: continueWatching)
+                    MacLCItemsCollectionView(title: String(localized: "Continue watching"), items: continueWatching)
                 }
                 MacLCShelf(items: continueWatching)
             }
@@ -155,7 +155,7 @@ public struct MacLCHomeView: View {
         if !library.recentVideos.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 MacLCShelfHeader("Recent videos") {
-                    MacLCItemsCollectionView(title: "Videos", items: library.videos)
+                    MacLCItemsCollectionView(title: String(localized: "Videos"), items: library.videos)
                 }
                 MacLCShelf(items: library.recentVideos)
             }
@@ -164,7 +164,7 @@ public struct MacLCHomeView: View {
         if !library.recentSongs.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 MacLCShelfHeader("Recent audio") {
-                    MacLCItemsCollectionView(title: "Songs", items: library.songs)
+                    MacLCItemsCollectionView(title: String(localized: "Songs"), items: library.songs)
                 }
                 MacLCShelf(items: library.recentSongs, cardWidth: 160)
             }
@@ -173,7 +173,7 @@ public struct MacLCHomeView: View {
         if !library.albums.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 MacLCShelfHeader("Albums") {
-                    MacLCGroupsCollectionView(title: "Albums", groups: library.albums)
+                    MacLCGroupsCollectionView(title: String(localized: "Albums"), groups: library.albums)
                 }
                 albumsShelf(library.albums)
             }
@@ -189,7 +189,7 @@ public struct MacLCHomeView: View {
             if !filteredVideos.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     MacLCShelfHeader("Videos") {
-                        MacLCItemsCollectionView(title: "Videos", items: filteredVideos)
+                        MacLCItemsCollectionView(title: String(localized: "Videos"), items: filteredVideos)
                     }
                     MacLCShelf(items: filteredVideos)
                 }
@@ -198,7 +198,7 @@ public struct MacLCHomeView: View {
             if !filteredSongs.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     MacLCShelfHeader("Audio") {
-                        MacLCItemsCollectionView(title: "Audio", items: filteredSongs)
+                        MacLCItemsCollectionView(title: String(localized: "Audio"), items: filteredSongs)
                     }
                     MacLCShelf(items: filteredSongs, cardWidth: 160)
                 }
@@ -207,7 +207,7 @@ public struct MacLCHomeView: View {
             if !filteredAlbums.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     MacLCShelfHeader("Albums") {
-                        MacLCGroupsCollectionView(title: "Albums", groups: filteredAlbums)
+                        MacLCGroupsCollectionView(title: String(localized: "Albums"), groups: filteredAlbums)
                     }
                     albumsShelf(filteredAlbums)
                 }
@@ -356,7 +356,7 @@ public struct MacLCFavoritesView: View {
                 if !favoriteVideos.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         MacLCShelfHeader("Favorite videos") {
-                            MacLCItemsCollectionView(title: "Favorite videos", items: favoriteVideos)
+                            MacLCItemsCollectionView(title: String(localized: "Favorite videos"), items: favoriteVideos)
                         }
                         MacLCShelf(items: favoriteVideos)
                     }
@@ -365,7 +365,7 @@ public struct MacLCFavoritesView: View {
                 if !favoriteSongs.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         MacLCShelfHeader("Favorite songs") {
-                            MacLCItemsCollectionView(title: "Favorite songs", items: favoriteSongs)
+                            MacLCItemsCollectionView(title: String(localized: "Favorite songs"), items: favoriteSongs)
                         }
                         MacLCShelf(items: favoriteSongs, cardWidth: 160)
                     }

@@ -136,7 +136,7 @@ final class MacLCPluginYouTubeBackend: YouTubeBackend {
             return YouTubeCategory(id: id, title: category.title)
         }
         if !mapped.contains(where: { $0.id.isEmpty }) {
-            mapped.insert(YouTubeCategory(id: "", title: "All"), at: 0)
+            mapped.insert(YouTubeCategory(id: "", title: String(localized: "All")), at: 0)
         }
         return mapped
     }
@@ -145,7 +145,7 @@ final class MacLCPluginYouTubeBackend: YouTubeBackend {
         let objcCategory: MacLCYouTubeCategory?
         if let category, !category.id.isEmpty, category.id.caseInsensitiveCompare("all") != .orderedSame {
             guard let match = MacLCYouTubeCategory.homeCategories.first(where: { $0.identifier == category.id }) else {
-                throw YouTubeError(kind: .failed, title: "Couldn't load YouTube", detail: "Unknown topic.")
+                throw YouTubeError(kind: .failed, title: String(localized: "Couldn't load YouTube"), detail: String(localized: "Unknown topic."))
             }
             objcCategory = match
         } else {
@@ -193,8 +193,8 @@ final class MacLCPluginYouTubeBackend: YouTubeBackend {
         guard let native = videosByID[video.id] else {
             throw YouTubeError(
                 kind: .failed,
-                title: "Couldn't load video details",
-                detail: "Reload the page and try again."
+                title: String(localized: "Couldn't load video details"),
+                detail: String(localized: "Reload the page and try again.")
             )
         }
 
@@ -425,8 +425,8 @@ final class MacLCPluginYouTubeBackend: YouTubeBackend {
 
     private static let extractorMissingError = YouTubeError(
         kind: .extractorMissing,
-        title: "yt-dlp isn't installed",
-        detail: "Install it with Homebrew: brew install yt-dlp, then try again."
+        title: String(localized: "yt-dlp isn't installed"),
+        detail: String(localized: "Install it with Homebrew: brew install yt-dlp, then try again.")
     )
 
     private func youtubeError(for error: (any Error)?) -> YouTubeError {
@@ -439,12 +439,12 @@ final class MacLCPluginYouTubeBackend: YouTubeBackend {
                     let detail = nsError.localizedDescription.isEmpty
                         ? "Sign in with Google or use a browser session to see this."
                         : nsError.localizedDescription
-                    return YouTubeError(kind: .signInRequired, title: "Sign in to YouTube", detail: detail)
+                    return YouTubeError(kind: .signInRequired, title: String(localized: "Sign in to YouTube"), detail: detail)
                 case MacLCYouTubeError.network.rawValue:
                     return YouTubeError(
                         kind: .network,
-                        title: "Can't reach YouTube",
-                        detail: "Check your internet connection and try again."
+                        title: String(localized: "Can't reach YouTube"),
+                        detail: String(localized: "Check your internet connection and try again.")
                     )
                 case MacLCYouTubeError.browserCookies.rawValue:
                     let browser = account.browserDisplayName
@@ -464,21 +464,21 @@ final class MacLCPluginYouTubeBackend: YouTubeBackend {
                     let detail = nsError.localizedDescription.isEmpty
                         ? "Something went wrong. Try again in a moment."
                         : nsError.localizedDescription
-                    return YouTubeError(kind: .failed, title: "Couldn't load YouTube", detail: detail)
+                    return YouTubeError(kind: .failed, title: String(localized: "Couldn't load YouTube"), detail: detail)
                 }
             }
             if nsError.domain == NSURLErrorDomain {
                 return YouTubeError(
                     kind: .network,
-                    title: "Can't reach YouTube",
-                    detail: "Check your internet connection and try again."
+                    title: String(localized: "Can't reach YouTube"),
+                    detail: String(localized: "Check your internet connection and try again.")
                 )
             }
         }
         let detail = error?.localizedDescription
         return YouTubeError(
             kind: .failed,
-            title: "Couldn't load YouTube",
+            title: String(localized: "Couldn't load YouTube"),
             detail: (detail?.isEmpty == false ? detail! : "Something went wrong. Try again in a moment.")
         )
     }

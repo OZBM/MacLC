@@ -411,7 +411,7 @@ struct MacLCPlaybackMenu: View {
             .pickerStyle(.menu)
             if player.isVideo {
                 Picker("Aspect Ratio", selection: Binding(get: { player.aspectRatio }, set: { player.setAspectRatio($0) })) {
-                    ForEach(Self.ratios, id: \.self) { Text($0 ?? "Default").tag($0) }
+                    ForEach(Self.ratios, id: \.self) { Text($0 ?? String(localized: "Default")).tag($0) }
                 }
                 .pickerStyle(.menu)
             }

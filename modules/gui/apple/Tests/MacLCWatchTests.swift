@@ -4,6 +4,33 @@ import Testing
 @testable import MacLCUI
 
 @MainActor @Suite struct MacLCWatchTests {
+    @Test func catalogHeadingsRespectProviderNames() {
+        var catalog = WatchCatalog(id: "a", catalogID: "top", type: "movie",
+                                   name: "Popular Movies", addonName: "Example")
+        #expect(catalog.shelfHeading == "Popular Movies")
+        #expect(catalog.heroEyebrow == "POPULAR MOVIES")
+        catalog.name = "Movie Picks"
+        #expect(catalog.shelfHeading == "Movie Picks")
+        catalog.name = "Popular"
+        #expect(catalog.shelfHeading == "Popular Movies")
+        #expect(catalog.heroEyebrow == "POPULAR MOVIE")
+        #expect(catalog.topHeading == "Top 10 Movies")
+        catalog.type = "series"
+        catalog.name = "Popular TV Shows"
+        #expect(catalog.shelfHeading == "Popular TV Shows")
+        #expect(catalog.heroEyebrow == "POPULAR TV SHOWS")
+        #expect(maclcWatchGenreHeading("Drama", type: catalog.type) == "Drama TV Shows")
+    }
+
+    @Test func catalogFailureDoesNotRepeatTheHeading() {
+        let model = MacLCWatchBrowseModel(section: .watchHome, mediaType: nil)
+        #expect(model.failureMessage == "Check your internet connection and try again.")
+        model.lastError = NSError(domain: "Test", code: 1, userInfo: [NSLocalizedDescriptionKey: "Offline"])
+        #expect(model.failureMessage == "Offline")
+        model.lastError = WatchError(title: "Source unavailable", detail: "Try later.")
+        #expect(model.failureMessage == "Source unavailable. Try later.")
+    }
+
     private static func makeTempLibraryURL() -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("MacLCWatchTests-\(UUID().uuidString)", isDirectory: true)

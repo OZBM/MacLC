@@ -273,7 +273,7 @@ public struct MacLCWatchTitleView: View {
 
                 if !related.isEmpty {
                     MacLCWatchShelf(
-                        "More Like This",
+                        String(localized: "More Like This"),
                         items: related,
                         placeholderSize: CGSize(width: isCompact ? 120 : 150, height: isCompact ? 180 : 225)
                     ) { item in
@@ -574,7 +574,7 @@ public struct MacLCWatchTitleView: View {
                     let allWatched = !target.isEmpty && target.allSatisfy {
                         entry?.progress(for: $0.id)?.isWatched == true
                     }
-                    let seasonName = selectedSeason == 0 ? "Specials" : "Season \(selectedSeason)"
+                    let seasonName = selectedSeason == 0 ? String(localized: "Specials") : String(localized: "Season \(selectedSeason)")
                     Button {
                         store.markWatched(effectiveTitle, episodes: target, !allWatched)
                     } label: {
@@ -636,15 +636,15 @@ public struct MacLCWatchTitleView: View {
                 }
 
                 if let directors = meta?.directors, !directors.isEmpty {
-                    peopleGroup(label: "Directed by", names: directors, role: .director)
+                    peopleGroup(label: String(localized: "Directed by"), names: directors, role: .director)
                 }
 
                 if let writers = meta?.writers, !writers.isEmpty {
-                    peopleGroup(label: "Written by", names: writers, role: .writer)
+                    peopleGroup(label: String(localized: "Written by"), names: writers, role: .writer)
                 }
 
                 if let cast = meta?.cast, !cast.isEmpty {
-                    peopleGroup(label: "Starring", names: cast, role: .actor)
+                    peopleGroup(label: String(localized: "Starring"), names: cast, role: .actor)
                 }
             }
         }
@@ -926,7 +926,7 @@ public struct MacLCWatchTitleView: View {
                 if !seasons.isEmpty {
                     Picker("Season", selection: $selectedSeason) {
                         ForEach(seasons, id: \.self) { season in
-                            Text(season == 0 ? "Specials" : "Season \(season)").tag(season)
+                            Text(season == 0 ? String(localized: "Specials") : String(localized: "Season \(season)")).tag(season)
                         }
                     }
                     .pickerStyle(.menu)
@@ -1267,7 +1267,7 @@ private struct MacLCWatchSceneViewer: View {
                 HStack {
                     navigationButton(
                         symbol: "chevron.left",
-                        label: "Previous Scene",
+                        label: String(localized: "Previous Scene"),
                         enabled: canGoPrevious,
                         shortcut: .leftArrow,
                         action: goPrevious
@@ -1275,7 +1275,7 @@ private struct MacLCWatchSceneViewer: View {
                     Spacer()
                     navigationButton(
                         symbol: "chevron.right",
-                        label: "Next Scene",
+                        label: String(localized: "Next Scene"),
                         enabled: canGoNext,
                         shortcut: .rightArrow,
                         action: goNext
@@ -1434,7 +1434,7 @@ private struct MacLCWatchEpisodeRow: View {
             if let baseName, !baseName.isEmpty {
                 return "\(episode.episode). \(baseName)"
             }
-            return "Episode \(episode.episode)"
+            return String(localized: "Episode \(episode.episode)")
         }
         if let baseName, !baseName.isEmpty {
             return baseName
@@ -1444,7 +1444,7 @@ private struct MacLCWatchEpisodeRow: View {
 
     private var airDateText: String? {
         guard let released = episode.released else { return nil }
-        if released > Date() { return "Upcoming" }
+        if released > Date() { return String(localized: "Upcoming") }
         return released.formatted(date: .abbreviated, time: .omitted)
     }
 
@@ -1562,9 +1562,9 @@ private struct MacLCWatchEpisodeRow: View {
     }
 
     private var accessibilityValueText: String {
-        if isWatched { return "Watched" }
+        if isWatched { return String(localized: "Watched") }
         if fraction > 0 {
-            return "In progress, \(Int((fraction * 100).rounded())) percent"
+            return String(localized: "In progress, \(Int((fraction * 100).rounded())) percent")
         }
         return ""
     }
@@ -1574,7 +1574,7 @@ private struct MacLCWatchEpisodeRow: View {
 func maclcWatchFormatRemaining(_ seconds: Double) -> String {
     let minutes = max(1, Int((seconds / 60).rounded(.up)))
     if minutes < 60 {
-        return "\(minutes) min left"
+        return String(localized: "\(minutes) min left")
     }
     let hours = minutes / 60
     let rem = minutes % 60

@@ -39,6 +39,7 @@
 #import "youtube/MacLCYouTubeModel.h"
 #import "youtube/MacLCYouTubeService.h"
 #import "settings/MacLCConfigSafe.h"
+#import "settings/MacLCInterfaceLanguage.h"
 #import "swiftui/MacLCExtrasLibraryBridge.h"
 #import "swiftui/MacLCExtrasToolsBridge.h"
 #import "swiftui/MacLCLibraryBridge.h"

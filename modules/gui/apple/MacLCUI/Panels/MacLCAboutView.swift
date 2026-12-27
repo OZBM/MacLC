@@ -143,9 +143,9 @@ public struct MacLCAboutView: View {
 
     private var versionLabel: String {
         if let build = info.build, !build.isEmpty, build != info.version {
-            return "Version \(info.version) (\(build))"
+            return String(localized: "Version \(info.version) (\(build))")
         }
-        return "Version \(info.version)"
+        return String(localized: "Version \(info.version)")
     }
 
     public var body: some View {

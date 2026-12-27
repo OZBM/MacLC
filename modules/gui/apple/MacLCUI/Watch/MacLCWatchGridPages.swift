@@ -253,7 +253,7 @@ struct MacLCWatchCollectionPage: View {
         let lastDay = watch.nextEditDate().addingTimeInterval(-86_400)
         let formatter = DateFormatter()
         formatter.setLocalizedDateFormatFromTemplate("MMM d")
-        return "THE EDIT · UNTIL \(formatter.string(from: lastDay).uppercased())"
+        return String(localized: "THE EDIT · UNTIL \(formatter.string(from: lastDay).uppercased())")
     }
 
     var body: some View {
@@ -314,7 +314,7 @@ struct MacLCWatchCollectionHeader: View {
 
     private var countText: String {
         let count = collection.entryCount > 0 ? collection.entryCount : titles.count
-        return "\(count) \(count == 1 ? "title" : "titles")"
+        return maclcWatchTitleCount(count)
     }
 
     var body: some View {
@@ -452,9 +452,9 @@ struct MacLCWatchCollectionHeader: View {
 extension MacLCWatchPersonRole {
     var displayTitle: String {
         switch self {
-        case .actor: "Actor"
-        case .director: "Director"
-        case .writer: "Writer"
+        case .actor: String(localized: "Actor")
+        case .director: String(localized: "Director")
+        case .writer: String(localized: "Writer")
         }
     }
 }
@@ -604,7 +604,7 @@ struct MacLCWatchPersonPage: View {
                     .accessibilityAddTraits(.isHeader)
 
                 if let sections, !sections.isEmpty {
-                    let countText = totalTitleCount == 1 ? "1 title" : "\(totalTitleCount) titles"
+                    let countText = maclcWatchTitleCount(totalTitleCount)
                     Text("\(role.displayTitle) · \(countText)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

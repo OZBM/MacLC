@@ -39,15 +39,15 @@ public enum ConvertContainer: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .mp4: "MP4 / MOV"
-        case .mkv: "Matroska (MKV)"
-        case .webm: "WebM"
-        case .ts: "MPEG-TS"
-        case .ogg: "Ogg / OGM"
-        case .avi: "AVI"
-        case .wav: "WAV"
-        case .flac: "FLAC"
-        case .raw: "Raw"
+        case .mp4: String(localized: "MP4 / MOV")
+        case .mkv: String(localized: "Matroska (MKV)")
+        case .webm: String(localized: "WebM")
+        case .ts: String(localized: "MPEG-TS")
+        case .ogg: String(localized: "Ogg / OGM")
+        case .avi: String(localized: "AVI")
+        case .wav: String(localized: "WAV")
+        case .flac: String(localized: "FLAC")
+        case .raw: String(localized: "Raw")
         }
     }
 
@@ -474,14 +474,14 @@ public struct MacLCConvertView: View {
         Section {
             Picker("Output", selection: $outputMode) {
                 ForEach(OutputMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(LocalizedStringKey(mode.rawValue)).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
 
             if outputMode == .file {
                 LabeledContent("Folder") {
-                    Text(destinationFolderURL?.lastPathComponent ?? "Not chosen")
+                    Text(destinationFolderURL?.lastPathComponent ?? String(localized: "Not chosen"))
                         .foregroundStyle(destinationFolderURL == nil ? .secondary : .primary)
                         .lineLimit(1)
                 }
