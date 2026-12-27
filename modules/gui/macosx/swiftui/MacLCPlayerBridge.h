@@ -103,7 +103,8 @@ typedef NS_ENUM(NSInteger, MacLCBridgeTrackKind) {
 - (void)selectTrackWithIdentifier:(nullable NSString *)identifier kind:(MacLCBridgeTrackKind)kind;
 /// First identifier is primary, second is secondary; empty unselects subtitles.
 - (void)selectSubtitleTracksWithIdentifiers:(NSArray<NSString *> *)identifiers;
-- (void)setSubtitleStyleTextScale:(NSInteger)scale margin:(NSInteger)margin
+- (void)setSubtitleStyleTextScale:(NSInteger)scale
+                 primaryAlignment:(NSInteger)primaryAlignment margin:(NSInteger)margin
                secondaryAlignment:(NSInteger)alignment secondaryMargin:(NSInteger)secondaryMargin
                             color:(NSInteger)color outline:(NSInteger)outline
                 backgroundOpacity:(NSInteger)opacity;

@@ -2689,9 +2689,10 @@ LIBVLC_API void libvlc_video_set_spu_text_scale( libvlc_media_player_t *p_mi, fl
  * Set a subtitle layout or look option, live and for later videos.
  *
  * \param p_mi media player
- * \param psz_name one of "sub-margin" and "secondary-sub-margin" (pixels up
- * from the bottom), "secondary-sub-alignment" (-1 to follow the first
- * subtitle, else a combination of 0 center, 1 left, 2 right, 4 top, 8 bottom),
+ * \param psz_name one of "sub-margin" (pixels up, or down for a primary
+ * top override), "secondary-sub-margin" (pixels up), "primary-sub-alignment"
+ * or "secondary-sub-alignment" (-1 for decoder placement, else a combination
+ * of 0 center, 1 left, 2 right, 4 top, 8 bottom),
  * "freetype-color" (0xRRGGBB), "freetype-outline-thickness" (0, 2, 4 or 6),
  * "freetype-background-opacity" (0 to 255)
  * \param i_value the value

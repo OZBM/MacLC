@@ -85,7 +85,7 @@ struct libvlc_equalizer_t
 
 /* Subtitle options libvlc_video_set_spu_option() accepts. */
 static const char libvlc_spu_options[][sizeof("freetype-background-opacity")] = {
-    "sub-margin", "secondary-sub-margin", "secondary-sub-alignment",
+    "sub-margin", "primary-sub-alignment", "secondary-sub-margin", "secondary-sub-alignment",
     "freetype-color", "freetype-outline-thickness", "freetype-background-opacity",
 };
 

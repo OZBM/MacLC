@@ -802,10 +802,15 @@ static const char* const ppsz_restore_playback_desc[] = {
     "\"subsources filters\" modules section. You can also set many " \
     "miscellaneous subpictures options." )
 
+#define PRIMARY_SUB_POSITION_TEXT N_("Position of primary subtitles")
+#define PRIMARY_SUB_POSITION_LONGTEXT N_( \
+    "Override the alignment of relative subtitles on the first track. " \
+    "Unset keeps the alignment supplied by the subtitle decoder.")
+
 #define SUB_MARGIN_TEXT N_("Force subtitle position")
 #define SUB_MARGIN_LONGTEXT N_( \
-    "You can use this option to place the subtitles under the movie, " \
-    "instead of over the movie. Try several positions.")
+    "Move subtitles up in pixels. When primary subtitles are aligned " \
+    "at the top, move them down from the top edge instead.")
 
 #define SUB_TEXT_SCALE_TEXT N_("Subtitles text scaling factor")
 #define SUB_TEXT_SCALE_LONGTEXT N_("Changes the subtitles size where possible")
@@ -1811,6 +1816,9 @@ vlc_module_begin ()
 #endif
     add_string( "sub-autodetect-path", SUB_PATH,
                  SUB_PATH_TEXT, SUB_PATH_LONGTEXT )
+    add_integer( "primary-sub-alignment", -1, PRIMARY_SUB_POSITION_TEXT,
+                 PRIMARY_SUB_POSITION_LONGTEXT )
+        change_integer_list( pi_sub_align_values, ppsz_sub_align_descriptions )
     add_integer( "sub-margin", 0, SUB_MARGIN_TEXT,
                  SUB_MARGIN_LONGTEXT )
     add_integer_with_range( "sub-text-scale", 100, 10, 500,

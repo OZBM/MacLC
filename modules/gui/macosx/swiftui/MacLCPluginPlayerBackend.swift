@@ -159,7 +159,8 @@ final class MacLCPluginPlayerBackend: PlayerBackend, PlayQueueBackend {
     func setSubtitleStyle(_ style: SubtitleStyle) {
         bridge.setSubtitleStyleTextScale(
             style.textScale,
-            margin: style.margin,
+            primaryAlignment: style.primaryAlignment,
+            margin: style.primaryMargin,
             secondaryAlignment: style.secondaryAlignment.rawValue,
             secondaryMargin: style.secondaryMargin,
             color: style.color,

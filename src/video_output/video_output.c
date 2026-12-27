@@ -647,14 +647,15 @@ void vout_ChangeSpuChannelMargin(vout_thread_t *vout,
         spu_ChangeChannelOrderMargin(sys->spu, order, margin);
 }
 
-void vout_ChangeSpuSecondaryAlignment(vout_thread_t *vout, int alignment)
+void vout_ChangeSpuChannelAlignment(vout_thread_t *vout,
+                                    enum vlc_vout_order order, int alignment)
 {
     vout_thread_sys_t *sys = VOUT_THREAD_TO_SYS(vout);
     /* Interfaces set it on the dummy output too, which has no subpictures */
     if (sys->dummy)
         return;
     if (likely(sys->spu != NULL))
-        spu_ChangeSecondaryAlignment(sys->spu, alignment);
+        spu_ChangeChannelOrderAlignment(sys->spu, order, alignment);
 }
 
 void vout_ChangeViewpoint(vout_thread_t *vout,
