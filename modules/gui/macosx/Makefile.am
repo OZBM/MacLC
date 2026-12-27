@@ -135,6 +135,7 @@ libmacosx_plugin_la_SWIFT_srcs = \
 	gui/macosx/support/MacLCSupport.swift \
 	gui/macosx/support/MacLCSupportNudge.swift \
 	gui/macosx/support/MacLCWhatsNew.swift \
+	gui/macosx/swiftui/MacLCFolderPlaylistBridge.swift \
 	gui/macosx/swiftui/MacLCPluginAddonsBackend.swift \
 	gui/macosx/swiftui/MacLCPluginExtrasLibrary.swift \
 	gui/macosx/swiftui/MacLCPluginExtrasTools.swift \
@@ -180,6 +181,7 @@ libmacosx_plugin_la_MACLCUI_srcs = \
 	gui/apple/MacLCUI/Browse/MacLCOpenMediaView.swift \
 	gui/apple/MacLCUI/Core/MacLCBackend.swift \
 	gui/apple/MacLCUI/Core/MacLCExtras.swift \
+	gui/apple/MacLCUI/Core/MacLCFolderPlaylist.swift \
 	gui/apple/MacLCUI/Core/MacLCLibraryLocation.swift \
 	gui/apple/MacLCUI/Core/MacLCModels.swift \
 	gui/apple/MacLCUI/Core/MacLCPortableBackends.swift \

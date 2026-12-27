@@ -110,6 +110,9 @@ int  WindowOpen   (vlc_window_t *);
 #define AUTOLOAD_EXTENSIONS_TEXT N_("Automatically load extensions on startup")
 #define AUTOLOAD_EXTENSIONS_LONGTEXT N_("Automatically load and enable MacLC extensions when the application starts.")
 
+#define LOAD_FOLDER_FILES_TEXT N_("Add files in the same folder automatically")
+#define LOAD_FOLDER_FILES_LONGTEXT N_("When a video or a song is opened from Finder, every media file sitting beside it in the same folder joins the queue in name order, starting with the file that was opened. Files in subfolders are left out.")
+
 static const int itunes_list[] =
     { 0, 1, 2 };
 static const char *const itunes_list_text[] = {
@@ -144,6 +147,7 @@ vlc_module_begin()
 
     set_section(N_("Behavior"), 0)
         add_bool("macosx-autoplay", true, AUTOPLAY_OSX_TEST, AUTOPLAY_OSX_LONGTEXT)
+        add_bool("macosx-load-folder-files", true, LOAD_FOLDER_FILES_TEXT, LOAD_FOLDER_FILES_LONGTEXT)
         add_bool("macosx-recentitems", true, RECENT_ITEMS_TEXT, RECENT_ITEMS_LONGTEXT)
         add_bool("macosx-video-autoresize", true, KEEPSIZE_TEXT, KEEPSIZE_LONGTEXT)
         add_bool("macosx-pause-minimized", false, PAUSE_MINIMIZED_TEXT, PAUSE_MINIMIZED_LONGTEXT)
